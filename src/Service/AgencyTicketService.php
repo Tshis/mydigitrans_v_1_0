@@ -27,8 +27,9 @@ final class AgencyTicketService
         private readonly AgencyCashierService $cashierService
     ) {}
 
+
     /**
-     * Liste les billets de l'agence (par défaut : départs du jour et à venir ; historique complet via filtres).
+     * Liste les billets de l'agence (par défaut : 50 derniers billets valides à venir ; historique complet via filtres).
      *
      * @param array{status: ?string, date: ?string, query: ?string} $filters
      * @return list<array<string, mixed>>
@@ -53,8 +54,7 @@ final class AgencyTicketService
             ->leftJoin('res.createdBy', 'cb')
             ->andWhere('tk.agency = :agency')
             ->setParameter('agency', $agency)
-            ->orderBy('tk.createdAt', 'DESC')
-            ->setMaxResults(300);
+            ->orderBy('tk.createdAt', 'DESC');
 
         if (null !== $branch && 'SIEGE' !== $branch->getCode()) {
             $qb->andWhere('(dep.city = :branchCity OR arr.city = :branchCity OR cb.branch = :branch)')
@@ -65,8 +65,16 @@ final class AgencyTicketService
         $hasActiveFilter = !empty($filters['status']) || !empty($filters['date']) || !empty($filters['query']);
 
         if (!$hasActiveFilter) {
-            $qb->andWhere('t.departureDate >= :today')
-                ->setParameter('today', $now->setTime(0, 0), Types::DATE_IMMUTABLE);
+            // Vue par défaut : uniquement les 50 derniers billets valides (Paid) pour les voyages à venir
+            $qb->andWhere('tk.status = :paidStatus')
+                ->andWhere('(t.departureDate > :today OR (t.departureDate = :today AND t.departureTime >= :nowTime))')
+                ->setParameter('paidStatus', TicketStatus::Paid->value)
+                ->setParameter('today', $now->setTime(0, 0), Types::DATE_IMMUTABLE)
+                ->setParameter('nowTime', $now->format('H:i:s'))
+                ->setMaxResults(50);
+        } else {
+            // Vue filtrée : historique complet (jusqu'à 300 résultats)
+            $qb->setMaxResults(300);
         }
 
         if (!empty($filters['status'])) {
@@ -149,6 +157,7 @@ final class AgencyTicketService
     }
 
 
+
     public function findAgencyTicketByNumber(Agency $agency, string $ticketNumber): ?Ticket
     {
         return $this->em->createQueryBuilder()
@@ -222,8 +231,10 @@ final class AgencyTicketService
         ];
     }
 
+
     /**
-     * Annule un billet payé et libère le siège.
+     * Annule un billet payé, libère le siège, enregistre un Refund (ProcessStatus::Completed)
+     * et débite la session ouverte du caissier via FinancialOperation (FlowType::Out).
      *
      * @throws \DomainException
      */
@@ -233,6 +244,47 @@ final class AgencyTicketService
             throw new \DomainException('Seul un billet valide (payé) peut être annulé.');
         }
 
+        $agency = $actor->getAgency() ?? throw new \DomainException('Agence introuvable.');
+        $session = $this->cashierService->findCurrentSessionForCashier($actor);
+
+        if (!$session instanceof \App\Entity\CashSession || \App\Enum\CashSessionStatus::Opened !== $session->getStatus()) {
+            throw new \DomainException('Vous devez disposer d\'une session de caisse ouverte pour annuler un billet payé et rembourser le passager.');
+        }
+
+        $res = $ticket->getReservation();
+        $payment = null !== $res
+            ? $this->em->getRepository(\App\Entity\AgencyPayment::class)->findOneBy([
+                'agency'    => $agency,
+                'type'      => \App\Enum\PaymentType::Reservation,
+                'reference' => (string) $res->getReference(),
+                'status'    => \App\Enum\PaymentStatus::Confirmed,
+            ])
+            : null;
+
+        if (!$payment instanceof \App\Entity\AgencyPayment) {
+            throw new \DomainException('Aucun paiement confirmé trouvé pour ce billet : remboursement impossible.');
+        }
+
+        $currency = $ticket->getCurrency() ?? $payment->getCurrency() ?? throw new \DomainException('Devise introuvable.');
+        $refundAmount = round((float) $ticket->getPrice(), 2);
+
+        if ($refundAmount > 0.0) {
+            $balances = $this->cashierService->computeSessionTheoreticalBalances($session);
+            $available = $balances['byCurrency'][(string) $currency->getCode()]['expected'] ?? 0.0;
+
+            if ($available + 0.01 < $refundAmount) {
+                throw new \DomainException(sprintf(
+                    'Solde insuffisant en %s dans votre tiroir pour rembourser ce billet (%s %s disponibles, %s %s requis).',
+                    $currency->getCode(),
+                    number_format($available, 2, ',', ' '),
+                    $currency->getCode(),
+                    number_format($refundAmount, 2, ',', ' '),
+                    $currency->getCode()
+                ));
+            }
+        }
+
+        // 1. Annulation du billet et libération du siège
         $ticket->setStatus(TicketStatus::Cancelled);
         $ts = $ticket->getTripSeat();
         if (null !== $ts) {
@@ -241,18 +293,71 @@ final class AgencyTicketService
                 ->setHeldUntil(null);
         }
 
+        // 2. Si plus aucun billet valide sur la réservation -> Réservation Cancelled & Paiement Refunded
+        if (null !== $res) {
+            $hasRemainingPaidTicket = false;
+            foreach ($res->getTickets() as $otherTicket) {
+                if ($otherTicket->getId() !== $ticket->getId() && TicketStatus::Paid === $otherTicket->getStatus()) {
+                    $hasRemainingPaidTicket = true;
+                    break;
+                }
+            }
+            if (!$hasRemainingPaidTicket) {
+                $res->setStatus(\App\Enum\ReservationStatus::Cancelled);
+                $payment->setStatus(\App\Enum\PaymentStatus::Refunded);
+            }
+        }
+
+        // 3. Création de l'entité Refund + sortie de caisse FinancialOperation
+        if ($refundAmount > 0.0) {
+            $refund = (new \App\Entity\Refund())
+                ->setPayment($payment)
+                ->setAgency($agency)
+                ->setAmount(number_format($refundAmount, 2, '.', ''))
+                ->setCurrency($currency)
+                ->setReason(sprintf('Annulation billet [%s] — Passager : %s', $ticket->getTicketNumber(), $ticket->getTravelerName()))
+                ->setStatus(\App\Enum\ProcessStatus::Success)
+                ->setCreatedBy($actor);
+
+            $this->em->persist($refund);
+            $this->em->flush();
+
+            $operation = (new \App\Entity\FinancialOperation())
+                ->setCashSession($session)
+                ->setType(\App\Enum\FlowType::Out)
+                ->setReferenceType(\App\Enum\FinancialReferenceType::Refund)
+                ->setReferenceId((int) $refund->getId())
+                ->setAmount(number_format($refundAmount, 2, '.', ''))
+                ->setCurrency($currency)
+                ->setCreatedBy($actor)
+                ->setDescription(sprintf(
+                    'Remboursement billet annulé [%s] (Réf paiement PAY-%04d)',
+                    $ticket->getTicketNumber(),
+                    (int) $payment->getId()
+                ));
+
+            $this->em->persist($operation);
+        }
+
         $this->auditLogger->log(
             action: AuditAction::Update,
             entityName: 'Ticket',
             entityId: $ticket->getId(),
             oldValues: ['status' => TicketStatus::Paid->value],
-            newValues: ['status' => TicketStatus::Cancelled->value, 'ticket' => $ticket->getTicketNumber()],
+            newValues: [
+                'status'       => TicketStatus::Cancelled->value,
+                'ticket'       => $ticket->getTicketNumber(),
+                'refundAmount' => $refundAmount,
+                'currency'     => $currency->getCode(),
+            ],
             actor: $actor,
             flush: false
         );
 
         $this->em->flush();
     }
+
+
 
     /**
      * Contrôle et valide un billet lors de l'embarquement (QR Code ou saisie manuelle).

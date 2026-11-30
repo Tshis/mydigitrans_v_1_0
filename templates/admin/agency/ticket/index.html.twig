@@ -4,6 +4,7 @@
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/datatable.js" defer></script>
+    <script src="/js/admin/ticket-cancel-modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -121,7 +122,14 @@
                                                 <i class="fa-solid fa-print"></i>
                                             </a>
                                             {% if ticket.status == 'paid' and is_granted('ticket.write') %}
-                                                <a href="{{ path('admin_agency_ticket_cancel', {'ticketNumber': ticket.reference}) }}" class="action-link refund" title="Annuler le billet" onclick="return confirm('Annuler ce billet et libérer le siège ?');">
+                                                <a
+                                                    href="{{ path('admin_agency_ticket_cancel', {'ticketNumber': ticket.reference}) }}"
+                                                    class="action-link refund js-open-cancel-ticket-modal"
+                                                    data-ref="#{{ ticket.reference }}"
+                                                    data-passenger="{{ ticket.passengerName }}"
+                                                    data-seat="Siège n°{{ ticket.seatNumber }}"
+                                                    title="Annuler et rembourser le billet"
+                                                >
                                                     <i class="fa-solid fa-rotate-left"></i>
                                                 </a>
                                             {% endif %}
@@ -139,5 +147,23 @@
             </div>
 
         </div>
+
+        {# --- MODALE DE CONFIRMATION D'ANNULATION & REMBOURSEMENT --- #}
+        <div class="confirm-modal-backdrop is-hidden" id="js-cancel-ticket-modal">
+            <div class="confirm-modal-card">
+                <div class="confirm-modal-icon">
+                    <i class="fa-solid fa-rotate-left"></i>
+                </div>
+                <h3>Annuler et rembourser ce billet ?</h3>
+                <p>
+                    Vous allez annuler définitivement le billet <strong id="js-modal-ticket-ref"></strong> (<span id="js-modal-ticket-passenger"></span>, <span id="js-modal-ticket-seat"></span>), libérer la place dans le bus et débiter le remboursement depuis votre session de caisse ouverte.
+                </p>
+                <div class="confirm-modal-actions">
+                    <button type="button" id="js-btn-close-ticket-modal" class="btn-refined btn-gray-gradient">Fermer</button>
+                    <button type="button" id="js-btn-confirm-ticket-cancel" class="btn-refined btn-danger-gradient">Confirmer l'annulation</button>
+                </div>
+            </div>
+        </div>
+
     </div>
 {% endblock %}

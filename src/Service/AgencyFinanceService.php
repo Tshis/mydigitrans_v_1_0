@@ -172,6 +172,29 @@ final class AgencyFinanceService
             $expensesByCode[(string) $r['code']] = (float) $r['total'];
         }
 
+        $refQb = $this->em->createQueryBuilder()
+            ->select('c.code AS code', 'COALESCE(SUM(rf.amount), 0) AS total')
+            ->from(\App\Entity\Refund::class, 'rf')
+            ->join('rf.currency', 'c')
+            ->join('rf.payment', 'p')
+            ->andWhere('rf.agency = :agency')
+            ->andWhere('rf.createdAt >= :start')
+            ->andWhere('rf.createdAt < :end')
+            ->setParameter('agency', $agency)
+            ->setParameter('start', $statsDate)
+            ->setParameter('end', $nextDay)
+            ->groupBy('c.code');
+
+        if (null !== $filters['branchId']) {
+            $refQb->andWhere('IDENTITY(p.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
+        }
+
+        foreach ($refQb->getQuery()->getArrayResult() as $r) {
+            $code = (string) $r['code'];
+            $expensesByCode[$code] = ($expensesByCode[$code] ?? 0.0) + (float) $r['total'];
+        }
+
+
         $allCodes = array_unique(array_merge(array_keys($revenuesByCode), array_keys($expensesByCode)));
         $dailyRevenues = [];
         $dailyExpenses = [];
@@ -275,6 +298,49 @@ final class AgencyFinanceService
                     'currency'  => (string) $exp->getCurrency()?->getCode(),
                     'status'    => ExpenseStatus::Paid === $exp->getStatus() ? 'Décaissé' : 'En attente',
                 ];
+            }
+
+            if (null === $filters['type'] || '' === $filters['type'] || 'expense' === $filters['type']) {
+                $rQb = $this->em->createQueryBuilder()
+                    ->select('rf', 'c', 'p', 'br')
+                    ->from(\App\Entity\Refund::class, 'rf')
+                    ->join('rf.currency', 'c')
+                    ->join('rf.payment', 'p')
+                    ->leftJoin('p.branch', 'br')
+                    ->andWhere('rf.agency = :agency')
+                    ->setParameter('agency', $agency)
+                    ->orderBy('rf.createdAt', 'DESC')
+                    ->setMaxResults(150);
+
+                if (null !== $targetDate) {
+                    $rQb->andWhere('rf.createdAt >= :start')->andWhere('rf.createdAt < :end')
+                        ->setParameter('start', $targetDate)->setParameter('end', $nextDay);
+                }
+                if (null !== $filters['branchId']) {
+                    $rQb->andWhere('IDENTITY(p.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
+                }
+
+                /** @var list<\App\Entity\Refund> $refunds */
+                $refunds = $rQb->getQuery()->getResult();
+                foreach ($refunds as $rf) {
+                    $dt = $rf->getCreatedAt();
+                    $operations[] = [
+                        'id'          => (int) $rf->getPayment()?->getId(),
+                        'timestamp'   => $dt?->getTimestamp() ?? 0,
+                        'date'        => $dt?->format('d/m/Y') ?? '-',
+                        'time'        => $dt?->format('H\hi') ?? '-',
+                        'reference'   => sprintf('RMB-%04d', (int) $rf->getId()),
+                        'type'        => 'expense',
+                        'detail_type' => 'payment',
+                        'label'       => 'Remboursement Billet Annulé',
+                        'sub_label'   => (string) $rf->getReason(),
+                        'mode'        => 'Espèces (Guichet)',
+                        'origin'      => $rf->getPayment()?->getBranch()?->getName() ?? 'Siège',
+                        'amount'      => number_format((float) $rf->getAmount(), 2, ',', ' '),
+                        'currency'    => (string) $rf->getCurrency()?->getCode(),
+                        'status'      => 'Remboursé',
+                    ];
+                }
             }
         }
         usort($operations, static fn(array $a, array $b): int => $b['timestamp'] <=> $a['timestamp']);

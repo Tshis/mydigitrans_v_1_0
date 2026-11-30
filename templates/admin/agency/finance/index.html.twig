@@ -183,7 +183,7 @@
 									</span>
 								</td>
 								<td class="text-right table-action-buttons">
-									<a href="{{ path('admin_agency_finance_show', {'id': operation.id, 'type': operation.type}) }}" class="table-action-trigger view" title="Voir les détails">
+									<a href="{{ path('admin_agency_finance_show', {'id': operation.id, 'type': operation.detail_type|default(operation.type)}) }}" class="table-action-trigger view" title="Voir les détails">
 										<i class="fa-solid fa-eye"></i>
 									</a>
 								</td>
