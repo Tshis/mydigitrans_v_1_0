@@ -74,40 +74,7 @@
 
 {% block javascripts %}
 	{{ parent() }}
-	<script>
-		document.addEventListener("DOMContentLoaded", () => {
-			const form = document.getElementById("session-close-form");
-			const openModalBtn = document.getElementById("btn-open-close-modal");
-			const modal = document.getElementById("closeSessionModal");
-			const cancelBtn = document.getElementById("btn-cancel-close-modal");
-			const confirmBtn = document.getElementById("btn-confirm-close-modal");
-
-			if (!form || !openModalBtn || !modal) return;
-
-			openModalBtn.addEventListener("click", (e) => {
-				e.preventDefault();
-				if (!form.reportValidity()) return;
-				modal.classList.add("is-open");
-			});
-
-			cancelBtn?.addEventListener("click", (e) => {
-				e.preventDefault();
-				modal.classList.remove("is-open");
-			});
-
-			modal.addEventListener("click", (e) => {
-				if (e.target === modal) {
-					modal.classList.remove("is-open");
-				}
-			});
-
-			confirmBtn?.addEventListener("click", (e) => {
-				e.preventDefault();
-				confirmBtn.disabled = true;
-				form.submit();
-			});
-		});
-	</script>
+	<script src="/js/admin/session-close.js" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -181,6 +148,8 @@
 										min="0"
 										value="{{ balance_summary.consolidatedExpected }}"
 										required
+										data-expected="{{ balance_summary.consolidatedExpected }}" 
+										data-currency="{{ balance_summary.baseCode }}
 									>
 									<span class="currency-badge-suffix">{{ balance_summary.baseCode }}</span>
 								</div>
@@ -230,6 +199,7 @@
 				<h3>Confirmer la clôture de caisse ?</h3>
 				<p>
 					Vous êtes sur le point de clôturer définitivement la session <strong>{{ sessionCode }}</strong> en <strong>{{ balance_summary.baseCode }}</strong>. Cette action verrouille le tiroir et ne peut pas être annulée.
+					<span id="js-close-modal-summary" class="d-block mt-10"></span>
 				</p>
 				<div class="close-session-modal-actions">
 					<button type="button" id="btn-cancel-close-modal" class="btn-refined btn-primary-gradient">Annuler</button>

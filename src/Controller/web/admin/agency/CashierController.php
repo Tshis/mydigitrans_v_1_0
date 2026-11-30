@@ -478,19 +478,22 @@ final class CashierController extends AbstractAdminController
             throw $this->createAccessDeniedException('Vous ne pouvez arbitrer que les sessions de votre succursale.');
         }
 
-
         $validateData = new CashSessionValidateData();
         $form = $this->createForm(CashSessionValidateType::class, $validateData);
         $form->handleRequest($request);
+
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->cashierService->validateClosedSession($session, $validateData, $actor);
+                $rectifiedBalances = (array) $request->request->all('rectified_balances');
+                $this->cashierService->validateClosedSession($session, $validateData, $actor, $rectifiedBalances);
                 $this->addFlash('success', 'Arbitrage signé et session définitivement validée.');
+
                 return $this->redirectToRoute('admin_agency_cashier_dashboard_branch');
             } catch (\DomainException $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
+
         return $this->render('admin/agency/cashier/session_closing_validation.html.twig', [
             'page'        => 'cashier',
             'session'     => $session,
@@ -498,6 +501,7 @@ final class CashierController extends AbstractAdminController
             'form'        => $form->createView(),
         ]);
     }
+
 
     #[Route('/admin/agency/cash-register/session/initialization', name: 'admin_agency_cashier_session_init', methods: ['GET', 'POST'])]
     public function sessionInit(Request $request): Response

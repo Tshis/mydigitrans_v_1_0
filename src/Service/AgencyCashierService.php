@@ -438,35 +438,81 @@ final class AgencyCashierService
 
 
     /**
-     * Arbitrage final du gérant sur une session clôturée (enregistre closedBy et managerConclusion).
+     * Arbitrage final du gérant / admin : permet de rectifier le montant physique recompté
+     * si le caissier a commis une erreur de saisie lors de sa déclaration, recalcule l'écart
+     * et passe la session au statut définitif Closed.
      *
+     * @param array<string, mixed> $rectifiedBalances Ex: ['CDF' => '120000']
      * @throws \DomainException
      */
-    public function validateClosedSession(CashSession $session, CashSessionValidateData $data, User $manager): void
+    public function validateClosedSession(CashSession $session, CashSessionValidateData $data, User $validator, array $rectifiedBalances = []): void
     {
         if (CashSessionStatus::ClosingPending !== $session->getStatus()) {
             throw new \DomainException('Cette session n\'est pas en attente d\'arbitrage.');
         }
 
-        foreach ($session->getBalances() as $bal) {
-            $bal->setManagerConclusion(trim((string) $data->managerConclusion));
+        if ($session->getOpenedBy()?->getId() === $validator->getId()) {
+            throw new \DomainException('Vous ne pouvez pas arbitrer votre propre session de caisse.');
         }
 
-        $session->setClosedBy($manager)
-            ->setStatus(CashSessionStatus::Closed);
+        $auditChanges = [];
+
+        foreach ($session->getBalances() as $bal) {
+            $code = (string) $bal->getCurrency()?->getCode();
+            if ('' === $code || !isset($rectifiedBalances[$code]) || '' === trim((string) $rectifiedBalances[$code])) {
+                continue;
+            }
+
+            $newDeclared = round(max(0.0, (float) $rectifiedBalances[$code]), 2);
+            $oldDeclared = round((float) ($bal->getClosingBalanceDeclared() ?? 0.0), 2);
+
+            if (abs($newDeclared - $oldDeclared) >= 0.01) {
+                $expected = round((float) ($bal->getClosingBalanceExpected() ?? 0.0), 2);
+                $newDiff = round($newDeclared - $expected, 2);
+
+                $bal->setClosingBalanceDeclared(number_format($newDeclared, 2, '.', ''))
+                    ->setClosingBalanceDifference(number_format($newDiff, 2, '.', ''));
+
+                $auditChanges[$code] = [
+                    'declaredByCashier' => $oldDeclared,
+                    'rectifiedByManager' => $newDeclared,
+                    'newDifference'     => $newDiff,
+                ];
+            }
+        }
+
+        $conclusion = trim((string) $data->managerConclusion);
+        foreach ($session->getBalances() as $bal) {
+            $existingObs = $bal->getClosingObservation();
+            $bal->setClosingObservation(
+                null !== $existingObs && '' !== $existingObs
+                    ? $existingObs . "\n[Arbitrage Gérant] " . $conclusion
+                    : '[Arbitrage Gérant] ' . $conclusion
+            );
+        }
+
+        $session->setStatus(CashSessionStatus::Closed)
+            ->setClosedBy($validator)
+            ->setClosedAt(new \DateTimeImmutable());
 
         $this->auditLogger->log(
             action: AuditAction::Update,
             entityName: 'CashSession',
             entityId: $session->getId(),
             oldValues: ['status' => CashSessionStatus::ClosingPending->value],
-            newValues: ['status' => CashSessionStatus::Closed->value, 'arbitratedBy' => $manager->getFullName(), 'conclusion' => $data->managerConclusion],
-            actor: $manager,
+            newValues: [
+                'status'        => CashSessionStatus::Closed->value,
+                'validator'     => $validator->getFullName(),
+                'conclusion'    => $conclusion,
+                'rectifications' => $auditChanges,
+            ],
+            actor: $validator,
             flush: false
         );
 
         $this->em->flush();
     }
+
 
 
     /**

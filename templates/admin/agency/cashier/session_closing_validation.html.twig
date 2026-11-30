@@ -28,7 +28,8 @@
 				{# PANNEAU MAÎTRE (GAUCHE) #}
 				<div class="layout-main-panel">
 					<div class="card mb-20">
-						<h2>Comparatif des Écarts par Devise</h2>
+						<h2>Comparatif & Rectification du Comptage Physique</h2>
+						<p class="sub-meta-text mb-15">En cas d'erreur de saisie du caissier lors de sa déclaration, corrigez directement le montant physique recompté ci-dessous avant de signer.</p>
 
 						<div class="dynamic-discrepancy-grid">
 							{% set activeBalances = session.balances|filter(b => b.closingBalanceExpected is not null and (b.closingBalanceExpected + 0 > 0 or b.closingBalanceDeclared + 0 > 0)) %}
@@ -38,13 +39,13 @@
 								{% set diff = bal.closingBalanceDifference + 0 %}
 								<div class="currency-discrepancy-block mb-15">
 									<div class="block-header">
-										<h3>Devise de transaction :
+										<h3>Devise de référence :
 											<strong>{{ bal.currency.code }}</strong>
 										</h3>
 									</div>
 									<div class="field-group">
 										<div class="field">
-											<label>Solde Attendu</label>
+											<label>Solde Attendu (Système)</label>
 											<input
 												type="text"
 												class="input-readonly font-bold"
@@ -53,16 +54,19 @@
 											>
 										</div>
 										<div class="field">
-											<label>Solde Déclaré</label>
+											<label>Montant Physique Recompté ({{ bal.currency.code }}) *</label>
 											<input
-												type="text"
-												class="input-readonly text-highlight-input"
-												value="{{ (bal.closingBalanceDeclared ?? 0)|number_format(2, ',', ' ') }} {{ bal.currency.code }}"
-												readonly
+												type="number"
+												step="0.01"
+												min="0"
+												name="rectified_balances[{{ bal.currency.code }}]"
+												class="admin-bus-layout-add-input text-highlight-input font-bold"
+												value="{{ bal.closingBalanceDeclared ?? 0 }}"
+												required
 											>
 										</div>
 										<div class="field">
-											<label>Écart constaté</label>
+											<label>Écart Initial Déclaré</label>
 											<input
 												type="text"
 												class="input-readonly {{ diff < 0 ? 'text-danger-mode' : 'text-success-mode' }} font-bold"
@@ -99,7 +103,7 @@
 								<i class="fa-solid fa-triangle-exclamation"></i>
 								Action irréversible
 							</p>
-							<p class="notice-text">La signature de cette décharge gèle définitivement les écritures comptables de la journée.</p>
+							<p class="notice-text">La signature de cette décharge gèle définitivement les écritures comptables et met à jour le solde du coffre.</p>
 						</div>
 
 						<ul class="billing-details-list">
