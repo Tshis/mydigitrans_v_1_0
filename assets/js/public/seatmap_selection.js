@@ -1,37 +1,56 @@
+// public/js/public/seatmap_selection.js
+
 document.addEventListener('DOMContentLoaded', () => {
-    const seatRadios = document.querySelectorAll('.js-seat-btn'); 
+    const form = document.getElementById('dynamic-booking-form') || document.querySelector('.settings-form-layout');
+    if (!form) return;
+
+    const seatInputs = Array.from(form.querySelectorAll('[data-seat-input]'));
+    const maxSeats = Math.max(1, seatInputs.length);
     const summaryBadge = document.getElementById('js-summary-seat-badge');
-    
-    // On sélectionne TOUS les inputs masqués générés par Symfony 8 pour la collection de sièges
-    const allSeatInputs = document.querySelectorAll('input[name^="booking[seats]"]');
-    const maxPassengersCount = allSeatInputs.length; 
 
-    seatRadios.forEach(radio => {
-        radio.addEventListener('change', () => {
-            // Récupérer la liste de tous les sièges cochés
-            const checkedBoxes = document.querySelectorAll('.js-seat-btn:checked');
-            let selectedSeats = Array.from(checkedBoxes).map(cb => cb.getAttribute('data-seat-label'));
+    function syncSeatInputs() {
+        const checkedBoxes = Array.from(form.querySelectorAll('.js-seat-btn:checked'));
 
-            // Sécurité : Si l'utilisateur dépasse son quota, on décoche le dernier cliqué
-            if (selectedSeats.length > maxPassengersCount) {
-                alert(`Vous ne pouvez sélectionner que ${maxPassengersCount} siège(s) pour cette réservation.`);
-                radio.checked = false;
-                return;
+        // Si on dépasse maxSeats (ex: 1 place au guichet), décocher les plus anciens
+        while (checkedBoxes.length > maxSeats) {
+            const oldest = checkedBoxes.shift();
+            if (oldest) oldest.checked = false;
+        }
+
+        const selectedLabels = [];
+        checkedBoxes.forEach((chk, index) => {
+            const labelEl = form.querySelector(`label[for="${chk.id}"]`);
+            const labelText = labelEl?.querySelector('.-number')?.textContent?.trim()
+                || labelEl?.textContent?.trim()
+                || chk.value;
+            selectedLabels.push(labelText);
+
+            if (seatInputs[index]) {
+                seatInputs[index].value = labelText;
             }
-
-            // Mise à jour de l'affichage dans la barre latérale (ex: "5, 6")
-            if (summaryBadge) {
-                summaryBadge.innerText = selectedSeats.length > 0 ? selectedSeats.join(', ') : 'Aucun choisi';
-            }
-
-            // ◄ ALIGNEMENT SYMFONY 8 : On distribue les valeurs dans chaque case de la collection
-            allSeatInputs.forEach((input, index) => {
-                if (selectedSeats[index]) {
-                    input.value = selectedSeats[index]; // ex: "5" puis "6"
-                } else {
-                    input.value = ''; // On nettoie si l'utilisateur a décoché
-                }
-            });
         });
+
+        // Vider les inputs cachés restants
+        for (let i = selectedLabels.length; i < seatInputs.length; i++) {
+            seatInputs[i].value = '';
+        }
+
+        if (summaryBadge) {
+            if (selectedLabels.length === 0) {
+                summaryBadge.textContent = 'Aucun choisi';
+                summaryBadge.className = 'font-bold text-danger-color';
+            } else {
+                summaryBadge.textContent = `N° ${selectedLabels.join(', ')}`;
+                summaryBadge.className = 'font-bold text-success';
+            }
+        }
+    }
+
+    form.addEventListener('change', (e) => {
+        if (e.target.classList.contains('js-seat-btn')) {
+            syncSeatInputs();
+        }
     });
+
+    syncSeatInputs();
 });

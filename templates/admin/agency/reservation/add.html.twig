@@ -4,50 +4,9 @@
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/public/seatmap_selection.js" defer></script>
-	<script>
-		document.addEventListener("DOMContentLoaded", () => {
-			const form = document.getElementById("dynamic-booking-form");
-			if (!form) return;
-
-			const pricingMatrix = JSON.parse(form.dataset.pricing || "{}");
-			const fareCategories = JSON.parse(form.dataset.fares || "{}");
-			const currencyCode = form.dataset.currencyCode || "CDF";
-
-			const depSelect = document.getElementById("departure-stop");
-			const arrSelect = document.getElementById("arrival-stop");
-			const summaryFare = document.getElementById("summary-fare-type");
-			const summaryTotal = document.getElementById("summary-total-price");
-
-			function refreshPrice() {
-				const checked = form.querySelector(".js-seat-btn:checked");
-				const labelEl = checked
-					? form.querySelector(`label[for="${checked.id}"]`)
-					: null;
-				const isVip = labelEl && labelEl.dataset.type === "vip";
-
-				if (summaryFare) summaryFare.textContent = isVip ? "VIP" : "Standard";
-
-				const key = `${depSelect.value}-${arrSelect.value}`;
-				const base = parseFloat(pricingMatrix[key] || 0);
-				const extra = isVip ? parseFloat(fareCategories.vip || 0) : 0;
-				const total = checked ? base + extra : 0;
-
-				if (summaryTotal)
-					summaryTotal.textContent = `${total.toLocaleString("fr-FR")} ${currencyCode}`;
-			}
-
-			form.addEventListener("change", (e) => {
-				if (
-					e.target.classList.contains("js-seat-btn") ||
-					e.target === depSelect ||
-					e.target === arrSelect
-				) {
-					refreshPrice();
-				}
-			});
-		});
-	</script>
+	<script src="/js/admin/direct-purchase.js" defer></script>
 {% endblock %}
+
 
 {% block body %}
 	<div class="admin-booking-creation-scope container">
@@ -101,7 +60,7 @@
 							<label>Arrêt de Montée (Départ)</label>
 							<select name="departure_stop_id" id="departure-stop" required>
 								{% for stop in stops %}
-									<option value="{{ stop.id }}" {{ loop.first ? 'selected' : '' }}>{{ stop.city }}</option>
+									<option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.first ? 'selected' : '' }}>{{ stop.city }}</option>
 								{% endfor %}
 							</select>
 						</div>
@@ -109,10 +68,11 @@
 							<label>Arrêt de Descente (Arrivée)</label>
 							<select name="arrival_stop_id" id="arrival-stop" required>
 								{% for stop in stops %}
-									<option value="{{ stop.id }}" {{ loop.last ? 'selected' : '' }}>{{ stop.city }}</option>
+									<option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.last ? 'selected' : '' }}>{{ stop.city }}</option>
 								{% endfor %}
 							</select>
 						</div>
+
 					</div>
 				</div>
 

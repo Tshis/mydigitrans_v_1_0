@@ -11,7 +11,6 @@ use App\Enum\TripStatus;
 use App\Exception\TripPlanningException;
 use App\Form\TripPlanningType;
 use App\Service\AgencyTripListing;
-use App\Service\BusLayoutGridBuilder;
 use App\Service\TripOperationService;
 use App\Service\TripPlanningService;
 use Dompdf\Dompdf;
@@ -197,58 +196,111 @@ final class TripController extends AbstractController
     }
 
     #[Route('/admin/agency/trips/{code}/direct-purchase', name: 'admin_agency_trip_direct_purchase', methods: ['GET'])]
-    public function directPurchase(string $code, Request $request, BusLayoutGridBuilder $busLayoutGridBuilder): Response
-    {
+    public function directPurchase(
+        string $code,
+        \App\Service\AgencyReservationService $reservationService,
+        \App\Service\AgencyCashierService $cashierService
+    ): Response {
         $this->denyAccessUnlessGranted('ticket.write');
+        $user = $this->agencyUser();
         $tripEntity = $this->requireAgencyTrip($code);
 
-        $busLayout = [
-            'id'               => 1,
-            'name'             => 'Yutong 50 places modele 3-2',
-            'agency'           => null,
-            'rows'             => 11,
-            'columns'          => 4,
-            'aisles'           => [0 => 2],
-            'specialPositions' => [
-                ['type' => 'driver', 'row' => 1, 'col' => 1],
-                ['type' => 'aisle', 'row' => 1, 'col' => 2],
-                ['type' => 'door', 'row' => 2, 'col' => 4],
-                ['type' => 'aisle', 'row' => 2, 'col' => 3],
-            ],
-            'hasBackExtraSeat' => true,
-            'isValided'        => false,
-            'createdAt'        => '2026-10-07 16:52:1',
-            'resolvedAt'       => null,
-        ];
+        $activeSession = $cashierService->findCurrentSessionForCashier($user);
+        $hasOpenedSession = null !== $activeSession && \App\Enum\CashSessionStatus::Opened === $activeSession->getStatus();
 
-        $trip = [
-            'id'         => $tripEntity->getId(),
-            'code'       => $tripEntity->getCode(),
-            'tripNumber' => strtoupper((string) $tripEntity->getCode()),
-            'route'      => (string) $tripEntity->getRoute()?->getName(),
-            'capacity'   => $tripEntity->getTripSeats()->count(),
-        ];
+        $viewData = $reservationService->buildCreateViewData($tripEntity);
+        $stops = $viewData['stops'];
 
-        $selectedSeat = $request->query->get('seat', '01');
+        $bookingData = new \App\Dto\public\line\BookingData();
+        $bookingData->seats = [null];
+        if ([] !== $stops) {
+            $bookingData->departureStop = (string) reset($stops)->getId();
+            $bookingData->arrivalStop   = (string) end($stops)->getId();
+        }
 
-        return $this->render('admin/agency/trip/direct_purchase.html.twig', [
-            'page'          => 'trip',
-            'trip'          => $trip,
-            'selected_seat' => $selectedSeat,
-            'fare_category' => 'VIP',
-            'price'         => 45.00,
-            'seatmap'       => $busLayoutGridBuilder->build($busLayout),
-            'currency_code' => 'USD',
+        $form = $this->createForm(\App\Form\BookingType::class, $bookingData, [
+            'action'          => $this->generateUrl('admin_agency_trip_direct_purchase_process', ['code' => $tripEntity->getCode()]),
+            'method'          => 'POST',
+            'csrf_protection' => false,
+        ]);
+
+        return $this->render('admin/agency/trip/direct_purchase.html.twig', $viewData + [
+            'page'               => 'trip',
+            'form'               => $form->createView(),
+            'has_opened_session' => $hasOpenedSession,
+            'active_currencies'  => $cashierService->getAgencyActiveCurrencies($user->getAgency()),
         ]);
     }
 
     #[Route('/admin/agency/trips/{code}/direct-purchase/process', name: 'admin_agency_trip_direct_purchase_process', methods: ['POST'])]
-    public function processDirectPurchase(string $code, Request $request): Response
-    {
+    public function processDirectPurchase(
+        string $code,
+        Request $request,
+        \App\Service\AgencyReservationService $reservationService,
+        \App\Service\AgencyCashierService $cashierService
+    ): Response {
         $this->denyAccessUnlessGranted('ticket.write');
-        $newTicketId = 84;
-        return $this->redirectToRoute('admin_agency_trip_ticket_print', ['id' => $newTicketId]);
+        $user = $this->agencyUser();
+        $tripEntity = $this->requireAgencyTrip($code);
+
+        if (!$this->isCsrfTokenValid('direct_purchase_' . $tripEntity->getCode(), (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $viewData = $reservationService->buildCreateViewData($tripEntity);
+        $stops = $viewData['stops'];
+
+        $bookingData = new \App\Dto\public\line\BookingData();
+        $bookingData->seats = [null];
+        if ([] !== $stops) {
+            $bookingData->departureStop = (string) reset($stops)->getId();
+            $bookingData->arrivalStop   = (string) end($stops)->getId();
+        }
+
+        $form = $this->createForm(\App\Form\BookingType::class, $bookingData, [
+            'csrf_protection' => false,
+        ]);
+        $form->handleRequest($request);
+
+        // Extraction robuste : soit depuis BookingData, soit depuis les checkbox/inputs du seatmap
+        $bookingInput = $request->request->all('booking');
+        $rawSeats = array_filter((array) ($bookingData->seats ?? []));
+        if ([] === $rawSeats) {
+            $rawSeats = (array) ($bookingInput['seats'] ?? $request->request->all('seats') ?? []);
+        }
+        $seatLabels = array_values(array_filter(array_map('trim', array_map('strval', $rawSeats))));
+
+        try {
+            $result = $cashierService->processDirectTripPurchase(
+                trip: $tripEntity,
+                departureStopId: $request->request->getInt('departure_stop_id'),
+                arrivalStopId: $request->request->getInt('arrival_stop_id'),
+                seatLabels: $seatLabels,
+                passengerName: (string) ($bookingData->fullName ?: ($bookingInput['fullName'] ?? '')),
+                passengerPhone: (string) ($bookingData->phone ?: ($bookingInput['phone'] ?? '')),
+                capturedCurrencyId: $request->request->getInt('received_currency_id'),
+                amountTendered: (float) $request->request->get('amount_tendered', 0),
+                cashier: $user
+            );
+
+            $this->addFlash('success', sprintf(
+                'Vente directe enregistrée (%d billet(s) émis) et encaissée en caisse.',
+                \count($result['tickets'])
+            ));
+
+            return $this->redirectToRoute('admin_agency_cashier_show_payment', [
+                'id'          => $result['payment']->getId(),
+                'printTicket' => 1,
+            ]);
+        } catch (\DomainException $e) {
+            $this->addFlash('error', $e->getMessage());
+
+            return $this->redirectToRoute('admin_agency_trip_direct_purchase', ['code' => $tripEntity->getCode()]);
+        }
     }
+
+
+
     #[Route('/admin/agency/trips/ticket/{id}/print', name: 'admin_agency_trip_ticket_print', methods: ['GET'])]
     public function printTicketPdf(int $id): Response
     {

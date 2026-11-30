@@ -37,6 +37,7 @@ use App\Enum\PaymentType;
 use App\Enum\ReservationStatus;
 use App\Enum\ShipmentStatus;
 use App\Enum\TicketStatus;
+use App\Enum\TripSeatStatus;
 use Doctrine\ORM\EntityManagerInterface;
 
 final class AgencyCashierService
@@ -892,6 +893,345 @@ final class AgencyCashierService
 
         return $payment;
     }
+
+
+
+    /**
+     * Vente directe au guichet (sans réservation préalable) :
+     * Vérifie que le caissier a une session ouverte, encaisse immédiatement dans sa caisse,
+     * marque les sièges comme Reserved, crée une Reservation Paid et génère les Ticket officiels.
+     *
+     * @param list<string> $seatLabels
+     * @return array{payment: \App\Entity\AgencyPayment, tickets: list<Ticket>}
+     *
+     * @throws \DomainException
+     */
+    public function processDirectTripPurchase(
+        \App\Entity\Trip $trip,
+        int $departureStopId,
+        int $arrivalStopId,
+        array $seatLabels,
+        string $passengerName,
+        string $passengerPhone,
+        int $capturedCurrencyId,
+        float $amountTendered,
+        User $cashier
+    ): array {
+        $agency = $cashier->getAgency() ?? throw new \DomainException('Agence introuvable.');
+        $session = $this->findCurrentSessionForCashier($cashier);
+
+        if (!$session instanceof CashSession || CashSessionStatus::Opened !== $session->getStatus()) {
+            throw new \DomainException('Vous devez disposer d\'une session de caisse ouverte pour effectuer une vente directe.');
+        }
+
+        if (!\in_array($trip->getStatus(), [\App\Enum\TripStatus::Scheduled, \App\Enum\TripStatus::Boarding], true)) {
+            throw new \DomainException('Ce voyage n\'est plus ouvert à la vente directe.');
+        }
+
+        $depStop = $this->em->getRepository(\App\Entity\RouteStop::class)->find($departureStopId);
+        $arrStop = $this->em->getRepository(\App\Entity\RouteStop::class)->find($arrivalStopId);
+        $route = $trip->getRoute();
+
+        if (
+            !$depStop instanceof \App\Entity\RouteStop
+            || !$arrStop instanceof \App\Entity\RouteStop
+            || $depStop->getRoute()?->getId() !== $route?->getId()
+            || $arrStop->getRoute()?->getId() !== $route?->getId()
+        ) {
+            throw new \DomainException('Les arrêts sélectionnés ne correspondent pas à l\'itinéraire de ce voyage.');
+        }
+
+        if ($depStop->getId() === $arrStop->getId() || $depStop->getStopOrder() >= $arrStop->getStopOrder()) {
+            throw new \DomainException('L\'arrêt d\'arrivée doit être situé après l\'arrêt de départ sur l\'itinéraire.');
+        }
+
+        $labels = array_values(array_unique(array_filter(array_map('trim', $seatLabels))));
+        if ([] === $labels) {
+            throw new \DomainException('Veuillez sélectionner au moins un siège sur le plan du bus.');
+        }
+
+        $capturedCurrency = $this->em->getRepository(\App\Entity\Currency::class)->find($capturedCurrencyId);
+        if (!$capturedCurrency instanceof \App\Entity\Currency) {
+            throw new \DomainException('Devise d\'encaissement invalide.');
+        }
+
+        // Recherche des tarifs actifs sur ce tronçon (Standard et VIP éventuel) via App\Entity\Fare
+        $now = new \DateTimeImmutable();
+        /** @var list<\App\Entity\Fare> $fares */
+        $fares = $this->em->createQueryBuilder()
+            ->select('f', 'cur')
+            ->from(\App\Entity\Fare::class, 'f')
+            ->join('f.currency', 'cur')
+            ->andWhere('f.targetType = :targetType')
+            ->andWhere('f.targetId = :targetId')
+            ->andWhere('f.departureStop = :depStop')
+            ->andWhere('f.arrivalStop = :arrStop')
+            ->andWhere('f.isActive = :active')
+            ->andWhere('f.validFrom <= :now')
+            ->andWhere('f.validUntil IS NULL OR f.validUntil >= :now')
+            ->setParameter('targetType', \App\Enum\FareTargetType::Route)
+            ->setParameter('targetId', (int) $route?->getId())
+            ->setParameter('depStop', $depStop)
+            ->setParameter('arrStop', $arrStop)
+            ->setParameter('active', true)
+            ->setParameter('now', $now)
+            ->orderBy('f.validFrom', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        $standardFare = null;
+        $vipFare = null;
+        foreach ($fares as $f) {
+            if (\App\Enum\FareType::Standard === $f->getFareType() && null === $standardFare) {
+                $standardFare = $f;
+            }
+            if (\App\Enum\FareType::Vip === $f->getFareType() && null === $vipFare) {
+                $vipFare = $f;
+            }
+        }
+
+        if (null === $standardFare && null === $vipFare) {
+            throw new \DomainException('Aucun tarif actif n\'est configuré pour ce tronçon.');
+        }
+
+        $baseCurrency = ($standardFare ?? $vipFare)?->getCurrency() ?? $agency->getDefaultCurrency();
+        $standardAmount = (float) (($standardFare ?? $vipFare)?->getAmount() ?? 0.0);
+        $vipAmount = null !== $vipFare ? (float) $vipFare->getAmount() : $standardAmount;
+
+        /** @var list<array{tripSeat: TripSeat, price: float}> $selectedTripSeats */
+        $selectedTripSeats = [];
+        $totalExpectedInBase = 0.0;
+
+        foreach ($labels as $label) {
+            $ts = $this->em->createQueryBuilder()
+                ->select('ts', 's')
+                ->from(TripSeat::class, 'ts')
+                ->join('ts.seat', 's')
+                ->andWhere('ts.trip = :trip')
+                ->andWhere('s.seatLabel = :label')
+                ->setParameter('trip', $trip)
+                ->setParameter('label', $label)
+                ->getQuery()
+                ->getOneOrNullResult();
+
+            if (!$ts instanceof TripSeat) {
+                throw new \DomainException(sprintf('Siège [%s] introuvable sur ce voyage.', $label));
+            }
+            if (TripSeatStatus::Available !== $ts->getSeatStatus()) {
+                throw new \DomainException(sprintf('Le siège [%s] n\'est plus disponible.', $label));
+            }
+
+            $seatPrice = \App\Enum\SeatType::Vip === $ts->getSeat()?->getType() ? $vipAmount : $standardAmount;
+            $totalExpectedInBase += $seatPrice;
+            $selectedTripSeats[] = ['tripSeat' => $ts, 'price' => $seatPrice];
+        }
+
+        // Conversion du montant attendu dans la devise perçue au comptoir
+        $expectedInCaptured = $totalExpectedInBase;
+        if (null !== $baseCurrency && $baseCurrency->getId() !== $capturedCurrency->getId()) {
+            $rate = $this->findActiveRate($agency, $baseCurrency, $capturedCurrency, $now);
+            $expectedInCaptured = round($totalExpectedInBase * $rate, 2);
+        }
+
+        if ($amountTendered + 0.01 < $expectedInCaptured) {
+            throw new \DomainException(sprintf(
+                'Montant remis insuffisant (%s %s requis pour ce billet).',
+                number_format($expectedInCaptured, 2, ',', ' '),
+                $capturedCurrency->getCode()
+            ));
+        }
+
+        $cleanName = trim($passengerName) ?: 'Passager Comptoir';
+        $cleanPhone = trim($passengerPhone) ?: '+243000000000';
+        $passengerUser = $this->resolveOrCreatePassengerUser($cleanName, $cleanPhone);
+        $this->em->flush();
+
+        // Création de la réservation immédiatement soldée (Paid)
+        $resRef = sprintf('RSV-%s-%04d', date('ym'), random_int(1000, 9999));
+        $reservation = (new Reservation())
+            ->setAgency($agency)
+            ->setReference($resRef)
+            ->setUser($passengerUser)
+            ->setTrip($trip)
+            ->setDepartureStop($depStop)
+            ->setArrivalStop($arrStop)
+            ->setCreatedBy($cashier)
+            ->setTotalAmount(number_format($totalExpectedInBase, 2, '.', ''))
+            ->setCurrency($baseCurrency)
+            ->setStatus(ReservationStatus::Paid);
+        $this->em->persist($reservation);
+
+        // Enregistrement du paiement en caisse
+        $payment = (new \App\Entity\AgencyPayment())
+            ->setAgency($agency)
+            ->setCashSession($session)
+            ->setType(\App\Enum\PaymentType::Reservation)
+            ->setReference($resRef)
+            ->setAmount(number_format($expectedInCaptured, 2, '.', ''))
+            ->setCurrency($capturedCurrency)
+            ->setPaymentMethod(\App\Enum\PaymentMethod::Cash)
+            ->setStatus(PaymentStatus::Confirmed)
+            ->setCreatedBy($cashier)
+            ->setConfirmedBy($cashier)
+            ->setConfirmedAt($now)
+            ->setBranch($session->getCashRegister()?->getBranch());
+        $this->em->persist($payment);
+        $this->em->flush();
+
+        // Mouvement financier IN dans le tiroir de la session ouverte
+        $operation = (new FinancialOperation())
+            ->setCashSession($session)
+            ->setType(FlowType::In)
+            ->setReferenceType(FinancialReferenceType::AgencyPayment)
+            ->setReferenceId((int) $payment->getId())
+            ->setAmount(number_format($expectedInCaptured, 2, '.', ''))
+            ->setCurrency($capturedCurrency)
+            ->setCreatedBy($cashier)
+            ->setDescription(sprintf('Vente directe guichet [%s] (%s)', $resRef, $cleanName));
+        $this->em->persist($operation);
+
+        // Génération immédiate des billets officiels et blocage des sièges
+        $createdTickets = [];
+        foreach ($selectedTripSeats as $item) {
+            /** @var TripSeat $ts */
+            $ts = $item['tripSeat'];
+            $ts->setSeatStatus(TripSeatStatus::Reserved)
+                ->setReservation($reservation)
+                ->setHeldUntil(null);
+
+            $ticket = (new Ticket())
+                ->setAgency($agency)
+                ->setTicketNumber($this->generateUniqueTicketNumber())
+                ->setReservation($reservation)
+                ->setTripSeat($ts)
+                ->setTravelerName($cleanName)
+                ->setTravelerPhone($cleanPhone)
+                ->setPrice(number_format((float) $item['price'], 2, '.', ''))
+                ->setCurrency($baseCurrency)
+                ->setStatus(TicketStatus::Paid);
+
+            $this->em->persist($ticket);
+            $createdTickets[] = $ticket;
+        }
+
+        $this->auditLogger->log(
+            action: AuditAction::Create,
+            entityName: 'AgencyPayment',
+            entityId: $payment->getId(),
+            oldValues: null,
+            newValues: [
+                'mode'     => 'direct_purchase',
+                'ref'      => $resRef,
+                'amount'   => $payment->getAmount(),
+                'currency' => $capturedCurrency->getCode(),
+                'seats'    => $labels,
+            ],
+            actor: $cashier,
+            flush: false
+        );
+
+        $this->em->flush();
+
+        return [
+            'payment' => $payment,
+            'tickets' => $createdTickets,
+        ];
+    }
+
+
+
+    private function findActiveRate(Agency $agency, \App\Entity\Currency $from, \App\Entity\Currency $to, \DateTimeImmutable $now): float
+    {
+        if ($from->getId() === $to->getId()) {
+            return 1.0;
+        }
+
+        // 1. Taux direct (from -> to)
+        $direct = $this->em->createQueryBuilder()
+            ->select('er.rate')
+            ->from(\App\Entity\ExchangeRate::class, 'er')
+            ->andWhere('er.agency = :agency')
+            ->andWhere('er.baseCurrency = :from')
+            ->andWhere('er.targetCurrency = :to')
+            ->andWhere('er.effectiveFrom <= :now')
+            ->setParameter('agency', $agency)
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->setParameter('now', $now)
+            ->orderBy('er.effectiveFrom', 'DESC')
+            ->addOrderBy('er.createdAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        if (null !== $direct && (float) $direct['rate'] > 0.0) {
+            return (float) $direct['rate'];
+        }
+
+        // 2. Taux inverse (to -> from)
+        $inverse = $this->em->createQueryBuilder()
+            ->select('er.rate')
+            ->from(\App\Entity\ExchangeRate::class, 'er')
+            ->andWhere('er.agency = :agency')
+            ->andWhere('er.baseCurrency = :to')
+            ->andWhere('er.targetCurrency = :from')
+            ->andWhere('er.effectiveFrom <= :now')
+            ->setParameter('agency', $agency)
+            ->setParameter('to', $to)
+            ->setParameter('from', $from)
+            ->setParameter('now', $now)
+            ->orderBy('er.effectiveFrom', 'DESC')
+            ->addOrderBy('er.createdAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        if (null !== $inverse && (float) $inverse['rate'] > 0.0) {
+            return 1.0 / (float) $inverse['rate'];
+        }
+
+        throw new \DomainException(sprintf(
+            'Aucun taux de change actif trouvé entre %s et %s.',
+            $from->getCode(),
+            $to->getCode()
+        ));
+    } //findActiveRate
+
+
+    private function resolveOrCreatePassengerUser(string $fullName, string $phone): User
+    {
+        $normalizedPhone = substr((string) preg_replace('/[^\d+]/', '', $phone), 0, 30);
+        if ('' !== $normalizedPhone) {
+            $existing = $this->em->getRepository(User::class)->findOneBy(['phone' => $normalizedPhone]);
+            if ($existing instanceof User) {
+                return $existing;
+            }
+        }
+
+        $parts = preg_split('/\s+/', trim($fullName), 2) ?: ['Passager', 'Comptoir'];
+        $firstname = $parts[0] ?: 'Passager';
+        $lastname = $parts[1] ?? 'Voyageur';
+
+        $code = 'USR-' . strtoupper(bin2hex(random_bytes(4)));
+        $dummyEmail = sprintf('passager.%s@guest.mydigitrans.local', strtolower(bin2hex(random_bytes(5))));
+
+        $guest = (new User())
+            ->setFirstname($firstname)
+            ->setLastname($lastname)
+            ->setPhone('' !== $normalizedPhone ? $normalizedPhone : '+243000000000')
+            ->setEmail($dummyEmail)
+            ->setUserType(\App\Enum\UserType::Client)
+            ->setCode($code)
+            ->setIsActive(true)
+            ->setPassword('$2y$13$guest.account.not.for.login.hash.placeholder');
+
+        $this->em->persist($guest);
+
+        return $guest;
+    } //resolveOrCreatePassengerUser
+
+
+
 
 
     private function generateUniqueTicketNumber(): string
