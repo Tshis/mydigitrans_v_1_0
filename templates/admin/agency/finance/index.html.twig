@@ -48,16 +48,8 @@
 					<i class="fa-solid fa-arrow-trend-up"></i>
 				</div>
 				<div class="stat-details">
-					<span class="stat-label">Recettes du jour</span>
-					<div class="currency-financial-stack">
-						{% for revenue in daily_revenues %}
-							<p>
-								<strong class="stat-value text-success">{{ revenue.amount }} {{ revenue.code }}</strong>
-							</p>
-						{% else %}
-							<strong class="stat-value text-muted">0,00</strong>
-						{% endfor %}
-					</div>
+					<span class="stat-label">Recettes du jour ({{ base_code }})</span>
+					<strong class="stat-value text-success">{{ daily_revenue_total }} <small>{{ base_code }}</small></strong>
 				</div>
 			</div>
 
@@ -66,16 +58,8 @@
 					<i class="fa-solid fa-arrow-trend-down"></i>
 				</div>
 				<div class="stat-details">
-					<span class="stat-label">Dépenses du jour</span>
-					<div class="currency-financial-stack">
-						{% for expense in daily_expenses %}
-							<p>
-								<strong class="stat-value text-danger">{{ expense.amount }} {{ expense.code }}</strong>
-							</p>
-						{% else %}
-							<strong class="stat-value text-muted">0,00</strong>
-						{% endfor %}
-					</div>
+					<span class="stat-label">Dépenses du jour ({{ base_code }})</span>
+					<strong class="stat-value text-danger">{{ daily_expense_total }} <small>{{ base_code }}</small></strong>
 				</div>
 			</div>
 
@@ -84,19 +68,12 @@
 					<i class="fa-solid fa-scale-balanced"></i>
 				</div>
 				<div class="stat-details">
-					<span class="stat-label">Solde Net Provisoire</span>
-					<div class="currency-financial-stack">
-						{% for net in daily_nets %}
-							<p>
-								<strong class="stat-value text-primary">{{ net.amount }} {{ net.code }}</strong>
-							</p>
-						{% else %}
-							<strong class="stat-value text-muted">0,00</strong>
-						{% endfor %}
-					</div>
+					<span class="stat-label">Résultat Net du Jour ({{ base_code }})</span>
+					<strong class="stat-value text-primary">{{ daily_net_total }} <small>{{ base_code }}</small></strong>
 				</div>
 			</div>
 		</div>
+
 
 		{# --- ZONE DE RECHERCHE ET DE FILTRE AVANCÉ --- #}
 		<div class="card trip-filters-card mb-20">

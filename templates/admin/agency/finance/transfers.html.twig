@@ -53,8 +53,8 @@
                     <i class="fa-solid fa-vault"></i>
                 </div>
                 <div class="stat-details">
-                    <span class="stat-label">Coffre Clôturé (Brut)</span>
-                    <strong class="stat-value text-success">{{ treasury.closedVaultFormatted }} <small>{{ treasury.baseCode }}</small></strong>
+                    <span class="stat-label">Coffre Clôturé (Cette semaine)</span>
+                    <strong class="stat-value text-success">{{ treasury.weekClosedVaultFormatted }} <small>{{ treasury.baseCode }}</small></strong>
                 </div>
             </div>
 
@@ -63,10 +63,12 @@
                     <i class="fa-solid fa-paper-plane"></i>
                 </div>
                 <div class="stat-details">
-                    <span class="stat-label">Transferts Sortants (Banque / Siège)</span>
-                    <strong class="stat-value text-danger">{{ treasury.outgoingTransfersFormatted }} <small>{{ treasury.baseCode }}</small></strong>
+                    <span class="stat-label">Transferts Sortants (Cette semaine)</span>
+                    <strong class="stat-value text-danger">{{ treasury.weekOutgoingFormatted }} <small>{{ treasury.baseCode }}</small></strong>
+                    <span class="text-dark text-size-11 text-weight-600">Dont en transit : {{ treasury.pendingOutgoingFormatted }} {{ treasury.baseCode }}</span>
                 </div>
             </div>
+
 
             <div class="stat-card">
                 <div class="stat-icon stat-icon--success">

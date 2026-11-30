@@ -98,14 +98,24 @@ final class AgencyFinanceService
         return $expense;
     }
 
+
     /**
-     * Compile les indicateurs multi-devises et le grand livre unifié (Recettes + Dépenses).
+     * Compile les indicateurs consolidés en devise de base et le grand livre unifié (Recettes + Dépenses + Remboursements).
      *
      * @param array{date: ?string, branchId: ?int, type: ?string} $filters
      * @return array<string, mixed>
      */
     public function getFinanceOverview(Agency $agency, array $filters): array
     {
+        $now = new \DateTimeImmutable();
+        $baseRel = $this->em->getRepository(CurrencyAgency::class)->findOneBy([
+            'agency'   => $agency,
+            'isBase'   => true,
+            'isActive' => true,
+        ]);
+        $baseCurrency = $baseRel?->getCurrency() ?? $agency->getDefaultCurrency();
+        $baseCode = (string) ($baseCurrency?->getCode() ?? 'CDF');
+
         $branches = $this->em->getRepository(Branch::class)->findBy(
             ['agency' => $agency, 'status' => BranchStatus::Opened],
             ['city' => 'ASC', 'name' => 'ASC']
@@ -119,35 +129,35 @@ final class AgencyFinanceService
             }
         }
 
-        $statsDate = $targetDate ?? (new \DateTimeImmutable())->setTime(0, 0);
+        $statsDate = $targetDate ?? $now->setTime(0, 0);
         $nextDay = $statsDate->modify('+1 day');
 
-        // 1. Recettes du jour (ou de la date filtrée) par devise
+        // 1. Recettes encaissées du jour (Confirmed + Refunded, car le remboursement est déduit en dépense)
         $revQb = $this->em->createQueryBuilder()
             ->select('c.code AS code', 'COALESCE(SUM(p.amount), 0) AS total')
             ->from(AgencyPayment::class, 'p')
             ->join('p.currency', 'c')
             ->andWhere('p.agency = :agency')
-            ->andWhere('p.status = :confirmed')
+            ->andWhere('p.status IN (:encashedStatuses)')
             ->andWhere('p.createdAt >= :start')
             ->andWhere('p.createdAt < :end')
             ->setParameter('agency', $agency)
-            ->setParameter('confirmed', PaymentStatus::Confirmed)
+            ->setParameter('encashedStatuses', [PaymentStatus::Confirmed->value, PaymentStatus::Refunded->value])
             ->setParameter('start', $statsDate)
             ->setParameter('end', $nextDay)
             ->groupBy('c.code');
+
 
         if (null !== $filters['branchId']) {
             $revQb->andWhere('IDENTITY(p.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
         }
 
-        $revRows = $revQb->getQuery()->getArrayResult();
         $revenuesByCode = [];
-        foreach ($revRows as $r) {
+        foreach ($revQb->getQuery()->getArrayResult() as $r) {
             $revenuesByCode[(string) $r['code']] = (float) $r['total'];
         }
 
-        // 2. Dépenses payées du jour (ou de la date filtrée) par devise
+        // 2. Dépenses payées + Remboursements billets du jour par devise
         $expQb = $this->em->createQueryBuilder()
             ->select('c.code AS code', 'COALESCE(SUM(e.amount), 0) AS total')
             ->from(Expense::class, 'e')
@@ -166,9 +176,8 @@ final class AgencyFinanceService
             $expQb->andWhere('IDENTITY(e.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
         }
 
-        $expRows = $expQb->getQuery()->getArrayResult();
         $expensesByCode = [];
-        foreach ($expRows as $r) {
+        foreach ($expQb->getQuery()->getArrayResult() as $r) {
             $expensesByCode[(string) $r['code']] = (float) $r['total'];
         }
 
@@ -194,27 +203,24 @@ final class AgencyFinanceService
             $expensesByCode[$code] = ($expensesByCode[$code] ?? 0.0) + (float) $r['total'];
         }
 
-
-        $allCodes = array_unique(array_merge(array_keys($revenuesByCode), array_keys($expensesByCode)));
-        $dailyRevenues = [];
-        $dailyExpenses = [];
-        $dailyNets = [];
-
-        foreach ($allCodes as $code) {
-            $rev = $revenuesByCode[$code] ?? 0.0;
-            $exp = $expensesByCode[$code] ?? 0.0;
-            $net = $rev - $exp;
-
-            if ($rev > 0) {
-                $dailyRevenues[] = ['code' => $code, 'amount' => number_format($rev, 2, ',', ' ')];
-            }
-            if ($exp > 0) {
-                $dailyExpenses[] = ['code' => $code, 'amount' => number_format($exp, 2, ',', ' ')];
-            }
-            $dailyNets[] = ['code' => $code, 'amount' => number_format($net, 2, ',', ' ')];
+        // Conversion en devise de base unique
+        $totalRevenueInBase = 0.0;
+        foreach ($revenuesByCode as $code => $amt) {
+            $cur = $this->em->getRepository(Currency::class)->findOneBy(['code' => $code]);
+            $rate = (null !== $cur && null !== $baseCurrency) ? $this->getRateToBase($agency, $cur, $baseCurrency, $now) : 1.0;
+            $totalRevenueInBase += $amt * $rate;
         }
 
-        // 3. Grand livre unifié (Paiements + Dépenses)
+        $totalExpenseInBase = 0.0;
+        foreach ($expensesByCode as $code => $amt) {
+            $cur = $this->em->getRepository(Currency::class)->findOneBy(['code' => $code]);
+            $rate = (null !== $cur && null !== $baseCurrency) ? $this->getRateToBase($agency, $cur, $baseCurrency, $now) : 1.0;
+            $totalExpenseInBase += $amt * $rate;
+        }
+
+        $totalNetInBase = $totalRevenueInBase - $totalExpenseInBase;
+
+        // 3. Grand livre unifié (Paiements + Dépenses + Remboursements)
         $operations = [];
 
         if (null === $filters['type'] || '' === $filters['type'] || 'payment' === $filters['type']) {
@@ -242,19 +248,25 @@ final class AgencyFinanceService
                 $dt = $pay->getCreatedAt();
                 $isRes = 'reservation' === $pay->getType()->value;
                 $operations[] = [
-                    'id'        => (int) $pay->getId(),
-                    'timestamp' => $dt?->getTimestamp() ?? 0,
-                    'date'      => $dt?->format('d/m/Y') ?? '-',
-                    'time'      => $dt?->format('H\hi') ?? '-',
-                    'reference' => sprintf('PAY-%04d', (int) $pay->getId()),
-                    'type'      => 'payment',
-                    'label'     => $isRes ? 'Encaissement Billet Passager' : 'Encaissement Colis Fret',
-                    'sub_label' => sprintf('Bon #%s', $pay->getReference()),
-                    'mode'      => $this->formatPaymentMethod($pay->getPaymentMethod()),
-                    'origin'    => $pay->getBranch()?->getName() ?? 'Siège',
-                    'amount'    => number_format((float) $pay->getAmount(), 2, ',', ' '),
-                    'currency'  => (string) $pay->getCurrency()?->getCode(),
-                    'status'    => PaymentStatus::Confirmed === $pay->getStatus() ? 'Confirmé' : ucfirst($pay->getStatus()->value),
+                    'id'          => (int) $pay->getId(),
+                    'timestamp'   => $dt?->getTimestamp() ?? 0,
+                    'date'        => $dt?->format('d/m/Y') ?? '-',
+                    'time'        => $dt?->format('H\hi') ?? '-',
+                    'reference'   => sprintf('PAY-%04d', (int) $pay->getId()),
+                    'type'        => 'payment',
+                    'detail_type' => 'payment',
+                    'label'       => $isRes ? 'Encaissement Billet Passager' : 'Encaissement Colis Fret',
+                    'sub_label'   => sprintf('Bon #%s', $pay->getReference()),
+                    'mode'        => $this->formatPaymentMethod($pay->getPaymentMethod()),
+                    'origin'      => $pay->getBranch()?->getName() ?? 'Siège',
+                    'amount'      => number_format((float) $pay->getAmount(), 2, ',', ' '),
+                    'currency'    => (string) $pay->getCurrency()?->getCode(),
+                    'status'      => match ($pay->getStatus()) {
+                        PaymentStatus::Confirmed => 'Confirmé',
+                        PaymentStatus::Refunded  => 'Encaissé (Remboursé)',
+                        PaymentStatus::Pending   => 'En attente',
+                        PaymentStatus::Failed    => 'Annulé / Échoué',
+                    },
                 ];
             }
         }
@@ -272,86 +284,87 @@ final class AgencyFinanceService
                 ->setMaxResults(150);
 
             if (null !== $targetDate) {
-
                 $eQb->andWhere('e.createdAt >= :start')->andWhere('e.createdAt < :end')
                     ->setParameter('start', $targetDate)->setParameter('end', $nextDay);
             }
             if (null !== $filters['branchId']) {
                 $eQb->andWhere('IDENTITY(e.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
             }
-            /** @var list $expenses */
+
+            /** @var list<Expense> $expenses */
             $expenses = $eQb->getQuery()->getResult();
             foreach ($expenses as $exp) {
                 $dt = $exp->getCreatedAt();
                 $operations[] = [
-                    'id'        => (int) $exp->getId(),
-                    'timestamp' => $dt?->getTimestamp() ?? 0,
-                    'date'      => $dt?->format('d/m/Y') ?? '-',
-                    'time'      => $dt?->format('H\hi') ?? '-',
-                    'reference' => sprintf('EXP-%04d', (int) $exp->getId()),
-                    'type'      => 'expense',
-                    'label'     => (string) $exp->getName(),
-                    'sub_label' => 'subscription' === $exp->getType()->value ? 'Abonnement SaaS' : 'Charge d\'exploitation',
-                    'mode'      => null !== $exp->getCashRegister() ? 'Espèces (Guichet)' : 'Hors Caisse / Virement',
-                    'origin'    => $exp->getBranch()?->getName() ?? '-',
-                    'amount'    => number_format((float) $exp->getAmount(), 2, ',', ' '),
-                    'currency'  => (string) $exp->getCurrency()?->getCode(),
-                    'status'    => ExpenseStatus::Paid === $exp->getStatus() ? 'Décaissé' : 'En attente',
+                    'id'          => (int) $exp->getId(),
+                    'timestamp'   => $dt?->getTimestamp() ?? 0,
+                    'date'        => $dt?->format('d/m/Y') ?? '-',
+                    'time'        => $dt?->format('H\hi') ?? '-',
+                    'reference'   => sprintf('EXP-%04d', (int) $exp->getId()),
+                    'type'        => 'expense',
+                    'detail_type' => 'expense',
+                    'label'       => (string) $exp->getName(),
+                    'sub_label'   => 'subscription' === $exp->getType()->value ? 'Abonnement SaaS' : 'Charge d\'exploitation',
+                    'mode'        => null !== $exp->getCashRegister() ? 'Espèces (Guichet)' : 'Hors Caisse / Virement',
+                    'origin'      => $exp->getBranch()?->getName() ?? '-',
+                    'amount'      => number_format((float) $exp->getAmount(), 2, ',', ' '),
+                    'currency'    => (string) $exp->getCurrency()?->getCode(),
+                    'status'      => ExpenseStatus::Paid === $exp->getStatus() ? 'Décaissé' : 'En attente',
                 ];
             }
 
-            if (null === $filters['type'] || '' === $filters['type'] || 'expense' === $filters['type']) {
-                $rQb = $this->em->createQueryBuilder()
-                    ->select('rf', 'c', 'p', 'br')
-                    ->from(\App\Entity\Refund::class, 'rf')
-                    ->join('rf.currency', 'c')
-                    ->join('rf.payment', 'p')
-                    ->leftJoin('p.branch', 'br')
-                    ->andWhere('rf.agency = :agency')
-                    ->setParameter('agency', $agency)
-                    ->orderBy('rf.createdAt', 'DESC')
-                    ->setMaxResults(150);
 
-                if (null !== $targetDate) {
-                    $rQb->andWhere('rf.createdAt >= :start')->andWhere('rf.createdAt < :end')
-                        ->setParameter('start', $targetDate)->setParameter('end', $nextDay);
-                }
-                if (null !== $filters['branchId']) {
-                    $rQb->andWhere('IDENTITY(p.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
-                }
-
-                /** @var list<\App\Entity\Refund> $refunds */
-                $refunds = $rQb->getQuery()->getResult();
-                foreach ($refunds as $rf) {
-                    $dt = $rf->getCreatedAt();
-                    $operations[] = [
-                        'id'          => (int) $rf->getPayment()?->getId(),
-                        'timestamp'   => $dt?->getTimestamp() ?? 0,
-                        'date'        => $dt?->format('d/m/Y') ?? '-',
-                        'time'        => $dt?->format('H\hi') ?? '-',
-                        'reference'   => sprintf('RMB-%04d', (int) $rf->getId()),
-                        'type'        => 'expense',
-                        'detail_type' => 'payment',
-                        'label'       => 'Remboursement Billet Annulé',
-                        'sub_label'   => (string) $rf->getReason(),
-                        'mode'        => 'Espèces (Guichet)',
-                        'origin'      => $rf->getPayment()?->getBranch()?->getName() ?? 'Siège',
-                        'amount'      => number_format((float) $rf->getAmount(), 2, ',', ' '),
-                        'currency'    => (string) $rf->getCurrency()?->getCode(),
-                        'status'      => 'Remboursé',
-                    ];
-                }
+            $rQb = $this->em->createQueryBuilder()
+                ->select('rf', 'c', 'p', 'br')
+                ->from(\App\Entity\Refund::class, 'rf')
+                ->join('rf.currency', 'c')
+                ->join('rf.payment', 'p')
+                ->leftJoin('p.branch', 'br')
+                ->andWhere('rf.agency = :agency')
+                ->setParameter('agency', $agency)
+                ->orderBy('rf.createdAt', 'DESC')
+                ->setMaxResults(150);
+            if (null !== $targetDate) {
+                $rQb->andWhere('rf.createdAt >= :start')->andWhere('rf.createdAt < :end')
+                    ->setParameter('start', $targetDate)->setParameter('end', $nextDay);
+            }
+            if (null !== $filters['branchId']) {
+                $rQb->andWhere('IDENTITY(p.branch) = :branchId')->setParameter('branchId', $filters['branchId']);
+            }
+            /** @var list<\App\Entity\Refund> $refunds */
+            $refunds = $rQb->getQuery()->getResult();
+            foreach ($refunds as $rf) {
+                $dt = $rf->getCreatedAt();
+                $operations[] = [
+                    'id'          => (int) $rf->getPayment()?->getId(),
+                    'timestamp'   => $dt?->getTimestamp() ?? 0,
+                    'date'        => $dt?->format('d/m/Y') ?? '-',
+                    'time'        => $dt?->format('H\hi') ?? '-',
+                    'reference'   => sprintf('RMB-%04d', (int) $rf->getId()),
+                    'type'        => 'expense',
+                    'detail_type' => 'payment',
+                    'label'       => 'Remboursement Billet Annulé',
+                    'sub_label'   => (string) $rf->getReason(),
+                    'mode'        => 'Espèces (Guichet)',
+                    'origin'      => $rf->getPayment()?->getBranch()?->getName() ?? 'Siège',
+                    'amount'      => number_format((float) $rf->getAmount(), 2, ',', ' '),
+                    'currency'    => (string) $rf->getCurrency()?->getCode(),
+                    'status'      => 'Remboursé',
+                ];
             }
         }
         usort($operations, static fn(array $a, array $b): int => $b['timestamp'] <=> $a['timestamp']);
         return [
             'branches'             => $branches,
-            'daily_revenues'       => $dailyRevenues,
-            'daily_expenses'       => $dailyExpenses,
-            'daily_nets'           => $dailyNets,
+            'base_code'            => $baseCode,
+            'daily_revenue_total'  => number_format($totalRevenueInBase, 2, ',', ' '),
+            'daily_expense_total'  => number_format($totalExpenseInBase, 2, ',', ' '),
+            'daily_net_total'      => number_format($totalNetInBase, 2, ',', ' '),
             'financial_operations' => $operations,
         ];
     }
+
+
 
     /**
      * Charge le détail complet d'une opération financière (payment ou expense) pour la fiche d'audit show.html.twig.
@@ -648,15 +661,12 @@ final class AgencyFinanceService
     }
 
 
-
     /**
-     * Calcule les indicateurs de trésorerie consolidés en devise de base (6.A & 6.B) :
-     * 1. openSessionsTotal        : Fonds actuellement dans les tiroirs ouverts (Opened)
-     * 2. closedVaultGross         : Cumul des sessions clôturées (ClosingPending + Closed) - dépenses hors tiroir payées
-     * 3. outgoingTransfersTotal   : Cumul historique des transferts sortants (utilisé pour le solde réel disponible)
-     *    monthOutgoingTotal       : Transferts sortants du mois en cours (affiché sur la carte)
-     *    pendingOutgoingTotal     : Transferts sortants encore en transit (Pending)
-     * 4. realAvailableBalance     : Solde réel disponible en succursale (Coffre clôturé + transferts reçus - transferts sortants)
+     * Calcule les indicateurs de trésorerie consolidés en devise de base :
+     * - openSessionsTotal      : Fonds actuellement dans les tiroirs ouverts (Opened)
+     * - weekClosedVaultGross   : Sessions clôturées sur la semaine en cours (affiché sur la 2ᵉ carte)
+     * - weekOutgoingTotal      : Transferts sortants de la semaine en cours (affiché sur la 3ᵉ carte)
+     * - realAvailableBalance   : Solde réel cumulé disponible en coffre (Coffre clôturé cumulé + reçus - sortants)
      *
      * @return array{
      *   baseCode: string,
@@ -664,10 +674,12 @@ final class AgencyFinanceService
      *   openSessionsFormatted: string,
      *   closedVaultGross: float,
      *   closedVaultFormatted: string,
+     *   weekClosedVaultGross: float,
+     *   weekClosedVaultFormatted: string,
      *   outgoingTransfersTotal: float,
      *   outgoingTransfersFormatted: string,
-     *   monthOutgoingTotal: float,
-     *   monthOutgoingFormatted: string,
+     *   weekOutgoingTotal: float,
+     *   weekOutgoingFormatted: string,
      *   pendingOutgoingTotal: float,
      *   pendingOutgoingFormatted: string,
      *   incomingTransfersTotal: float,
@@ -678,6 +690,8 @@ final class AgencyFinanceService
     public function getTreasurySummary(Agency $agency, ?int $branchId = null): array
     {
         $now = new \DateTimeImmutable();
+        $weekStart = $now->modify('monday this week')->setTime(0, 0);
+
         $baseRel = $this->em->getRepository(CurrencyAgency::class)->findOneBy([
             'agency'   => $agency,
             'isBase'   => true,
@@ -709,7 +723,7 @@ final class AgencyFinanceService
             }
         }
 
-        // 2. Coffre des sessions clôturées (ClosingPending + Closed)
+        // 2. Coffre des sessions clôturées (cumulé pour solde réel + semaine en cours pour l'affichage)
         $closedQb = $this->em->createQueryBuilder()
             ->select('bal', 'cur', 'cs', 'cr', 'br')
             ->from(\App\Entity\CashSessionBalance::class, 'bal')
@@ -727,6 +741,7 @@ final class AgencyFinanceService
         }
 
         $closedSessionsGross = 0.0;
+        $weekClosedSessionsGross = 0.0;
         foreach ($closedQb->getQuery()->getResult() as $bal) {
             if (!$bal instanceof \App\Entity\CashSessionBalance) {
                 continue;
@@ -737,7 +752,13 @@ final class AgencyFinanceService
             }
             $cur = $bal->getCurrency();
             $rate = (null !== $cur && null !== $baseCurrency) ? $this->getRateToBase($agency, $cur, $baseCurrency, $now) : 1.0;
-            $closedSessionsGross += $amt * $rate;
+            $inBase = $amt * $rate;
+            $closedSessionsGross += $inBase;
+
+            $sessionDate = $bal->getCashSession()?->getClosedAt() ?? $bal->getCashSession()?->getOpenedAt();
+            if (null !== $sessionDate && $sessionDate >= $weekStart) {
+                $weekClosedSessionsGross += $inBase;
+            }
         }
 
         // Soustraire les dépenses payées directement depuis le coffre (hors guichet)
@@ -756,16 +777,23 @@ final class AgencyFinanceService
         }
 
         $vaultExpenses = 0.0;
+        $weekVaultExpenses = 0.0;
         foreach ($expQb->getQuery()->getResult() as $exp) {
             if ($exp instanceof Expense && null !== $exp->getCurrency() && null !== $baseCurrency) {
                 $rate = $this->getRateToBase($agency, $exp->getCurrency(), $baseCurrency, $now);
-                $vaultExpenses += (float) $exp->getAmount() * $rate;
+                $inBase = (float) $exp->getAmount() * $rate;
+                $vaultExpenses += $inBase;
+
+                if (null !== $exp->getCreatedAt() && $exp->getCreatedAt() >= $weekStart) {
+                    $weekVaultExpenses += $inBase;
+                }
             }
         }
 
         $closedVaultGross = round(max(0.0, $closedSessionsGross - $vaultExpenses), 2);
+        $weekClosedVaultGross = round(max(0.0, $weekClosedSessionsGross - $weekVaultExpenses), 2);
 
-        // 3. Transferts sortants (cumul intégral pour le solde réel + vue mensuelle & en transit)
+        // 3. Transferts sortants (cumul intégral pour solde réel + semaine en cours & en transit pour l'affichage)
         $outQb = $this->em->createQueryBuilder()
             ->select('ft', 'cur')
             ->from(FundTransfer::class, 'ft')
@@ -779,9 +807,8 @@ final class AgencyFinanceService
             $outQb->andWhere('IDENTITY(ft.branch_source) = :branchId')->setParameter('branchId', $branchId);
         }
 
-        $monthStart = $now->modify('first day of this month')->setTime(0, 0);
         $outgoingTransfersTotal = 0.0;
-        $monthOutgoingTotal = 0.0;
+        $weekOutgoingTotal = 0.0;
         $pendingOutgoingTotal = 0.0;
 
         foreach ($outQb->getQuery()->getResult() as $ft) {
@@ -790,8 +817,8 @@ final class AgencyFinanceService
                 $inBase = (float) $ft->getAmount() * $rate;
                 $outgoingTransfersTotal += $inBase;
 
-                if (null !== $ft->getCreatedAt() && $ft->getCreatedAt() >= $monthStart) {
-                    $monthOutgoingTotal += $inBase;
+                if (null !== $ft->getCreatedAt() && $ft->getCreatedAt() >= $weekStart) {
+                    $weekOutgoingTotal += $inBase;
                 }
                 if (FundTransferStatus::Pending === $ft->getStatus()) {
                     $pendingOutgoingTotal += $inBase;
@@ -825,7 +852,7 @@ final class AgencyFinanceService
 
         $openSessionsTotal = round($openSessionsTotal, 2);
         $outgoingTransfersTotal = round($outgoingTransfersTotal, 2);
-        $monthOutgoingTotal = round($monthOutgoingTotal, 2);
+        $weekOutgoingTotal = round($weekOutgoingTotal, 2);
         $pendingOutgoingTotal = round($pendingOutgoingTotal, 2);
         $incomingTransfersTotal = round($incomingTransfersTotal, 2);
         $realAvailableBalance = round($closedVaultGross + $incomingTransfersTotal - $outgoingTransfersTotal, 2);
@@ -836,10 +863,13 @@ final class AgencyFinanceService
             'openSessionsFormatted'      => number_format($openSessionsTotal, 2, ',', ' '),
             'closedVaultGross'           => $closedVaultGross,
             'closedVaultFormatted'       => number_format($closedVaultGross, 2, ',', ' '),
+            'weekClosedVaultGross'       => $weekClosedVaultGross,
+            'weekClosedVaultFormatted'   => number_format($weekClosedVaultGross, 2, ',', ' '),
             'outgoingTransfersTotal'     => $outgoingTransfersTotal,
             'outgoingTransfersFormatted' => number_format($outgoingTransfersTotal, 2, ',', ' '),
-            'monthOutgoingTotal'         => $monthOutgoingTotal,
-            'monthOutgoingFormatted'     => number_format($monthOutgoingTotal, 2, ',', ' '),
+            'weekOutgoingTotal'          => $weekOutgoingTotal,
+            'weekOutgoingFormatted'      => number_format($weekOutgoingTotal, 2, ',', ' '),
+
             'pendingOutgoingTotal'       => $pendingOutgoingTotal,
             'pendingOutgoingFormatted'   => number_format($pendingOutgoingTotal, 2, ',', ' '),
             'incomingTransfersTotal'     => $incomingTransfersTotal,
