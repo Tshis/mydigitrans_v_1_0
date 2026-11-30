@@ -15,6 +15,7 @@ use App\Enum\ScanResult;
 use App\Enum\SeatType;
 use App\Enum\TicketStatus;
 use App\Enum\TripSeatStatus;
+use App\Service\AgencyCashierService;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -23,6 +24,7 @@ final class AgencyTicketService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $auditLogger,
+        private readonly AgencyCashierService $cashierService
     ) {}
 
     /**

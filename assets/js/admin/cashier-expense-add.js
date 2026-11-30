@@ -1,48 +1,42 @@
-/**
- * Mydigitrans SaaS - Module Finances
- * Logique de contrôle des formulaires de dépenses selon le type et le financement
- */
+// public/js/admin/cashier-expense-add.js
+
 document.addEventListener('DOMContentLoaded', () => {
-    const typeSelect = document.getElementById('expense-type-select');
+    const typeSelect = document.getElementById('expense-type-select') || document.querySelector('[name$="[type]"]');
     const branchWrapper = document.getElementById('branch-field-wrapper');
     const fundingWrapper = document.getElementById('funding-source-wrapper');
-    const sourceSelect = document.getElementById('expense-funding-source');
+    const sourceSelect = document.getElementById('expense-funding-source') || document.querySelector('[name$="[fundingSource]"]');
     const cashWrapper = document.getElementById('cash-session-field-wrapper');
-    const cashSelect = document.getElementById('expense-cash-session');
-    
-    // Champs spécifiques abonnements
+    const cashSelect = document.getElementById('expense-cash-session') || document.querySelector('[name$="[cashRegister]"]');
+
     const subscriptionDatesWrapper = document.getElementById('subscription-dates-wrapper');
-    const validFromInput = document.getElementById('valid-from-input');
-    const validUntilInput = document.getElementById('valid-until-input');
+    const validFromInput = document.getElementById('valid-from-input') || document.querySelector('[name$="[validFrom]"]');
+    const validUntilInput = document.getElementById('valid-until-input') || document.querySelector('[name$="[validUntil]"]');
+
+    if (!typeSelect) return;
 
     function toggleFormState() {
         const isSubscription = typeSelect.value === 'subscription';
 
-        if (isSubscription) {
-            // Un abonnement SaaS affiche les dates et est forcément hors caisse
-            if (subscriptionDatesWrapper) subscriptionDatesWrapper.style.display = 'grid';
-            if (validFromInput) validFromInput.required = true;
-            if (validUntilInput) validUntilInput.required = true;
+        if (subscriptionDatesWrapper) {
+            subscriptionDatesWrapper.classList.toggle('is-hidden', !isSubscription);
+        }
+        if (validFromInput) validFromInput.required = isSubscription;
+        if (validUntilInput) validUntilInput.required = isSubscription;
 
-            if (branchWrapper) branchWrapper.style.display = 'none';
-            if (fundingWrapper) fundingWrapper.style.display = 'none';
-            if (cashWrapper) cashWrapper.style.display = 'none';
-            
+        if (isSubscription) {
+            branchWrapper?.classList.add('is-hidden');
+            fundingWrapper?.classList.add('is-hidden');
+            cashWrapper?.classList.add('is-hidden');
+
             if (sourceSelect) sourceSelect.value = 'bank';
             if (cashSelect) {
                 cashSelect.required = false;
                 cashSelect.value = '';
+                cashSelect.tomselect?.clear(true);
             }
         } else {
-            // Frais opérationnels classiques
-            if (subscriptionDatesWrapper) subscriptionDatesWrapper.style.display = 'none';
-            if (validFromInput) validFromInput.required = false;
-            if (validUntilInput) validUntilInput.required = false;
-
-            if (branchWrapper) branchWrapper.style.display = 'block';
-            if (fundingWrapper) fundingWrapper.style.display = 'block';
-            
-            // Évaluation secondaire du compartiment de financement
+            branchWrapper?.classList.remove('is-hidden');
+            fundingWrapper?.classList.remove('is-hidden');
             handleFundingSourceState();
         }
     }
@@ -50,22 +44,19 @@ document.addEventListener('DOMContentLoaded', () => {
     function handleFundingSourceState() {
         if (typeSelect.value === 'subscription') return;
 
-        if (sourceSelect && sourceSelect.value === 'cash_register') {
-            if (cashWrapper) cashWrapper.style.display = 'block';
-            if (cashSelect) cashSelect.required = true;
-        } else {
-            if (cashWrapper) cashWrapper.style.display = 'none';
-            if (cashSelect) {
-                cashSelect.required = false;
+        const isCashRegister = !sourceSelect || sourceSelect.value === 'cash_register';
+        cashWrapper?.classList.toggle('is-hidden', !isCashRegister);
+
+        if (cashSelect) {
+            cashSelect.required = isCashRegister;
+            if (!isCashRegister) {
                 cashSelect.value = '';
+                cashSelect.tomselect?.clear(true);
             }
         }
     }
 
-    // Assignation des écouteurs de flux
-    if (typeSelect) typeSelect.addEventListener('change', toggleFormState);
-    if (sourceSelect) sourceSelect.addEventListener('change', handleFundingSourceState);
-
-    // Initialisation au chargement de la vue
+    typeSelect.addEventListener('change', toggleFormState);
+    sourceSelect?.addEventListener('change', handleFundingSourceState);
     toggleFormState();
 });

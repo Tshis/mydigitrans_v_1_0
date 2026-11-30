@@ -38,10 +38,13 @@ final class ExpenseCreateType extends AbstractType
             ->add('type', EnumType::class, [
                 'class'        => ExpenseType::class,
                 'label'        => 'Type de dépense *',
-                'choice_label' => static fn(ExpenseType $t): string => match ($t) {
-                    ExpenseType::Other        => 'Frais opérationnels généraux (Carburant, Bureau, Maintenance)',
-                    ExpenseType::Subscription => 'Abonnement Plateforme SaaS (Mydigitrans)',
+                'choice_label' => static fn(ExpenseType $type): string => match ($type) {
+                    ExpenseType::Subscription => 'Abonnement / Licence logiciel',
+                    ExpenseType::Fuel         => 'Carburant & Lubrifiants',
+                    ExpenseType::Maintenance  => 'Entretien & Réparation bus',
+                    ExpenseType::Other        => 'Autre charge opérationnelle',
                 },
+
                 'attr' => ['id' => 'expense-type-select', 'class' => 'admin-bus-layout-add-select'],
             ])
             ->add('branch', EntityType::class, [

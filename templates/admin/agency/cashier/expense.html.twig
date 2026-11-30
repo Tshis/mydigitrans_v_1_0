@@ -4,6 +4,7 @@
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
+	<script src="/js/admin/cashier-expense-exec.js" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -33,7 +34,7 @@
 			</div>
 		</header>
 
-		{# --- CARTES DES FLUX DISPONIBLES EN DIRECT --- #}
+		{# --- CARTES DES FLUX DISPONIBLES EN DIRECT (DEVISE DE BASE) --- #}
 		<div class="stats-overview-grid mb-25">
 			<div class="stat-card">
 				<div class="stat-icon stat-icon--primary">
@@ -45,19 +46,17 @@
 				</div>
 			</div>
 
-			{% for bal in balances %}
-				<div class="stat-card">
-					<div class="stat-icon stat-icon--success">
-						<i class="fa-solid fa-wallet"></i>
-					</div>
-					<div class="stat-details">
-						<span class="stat-label">Espèces Dispo ({{ bal.code }})</span>
-						<strong class="stat-value text-success">
-							{{ bal.formatted }} {{ bal.code }}
-						</strong>
-					</div>
+			<div class="stat-card">
+				<div class="stat-icon stat-icon--success">
+					<i class="fa-solid fa-wallet"></i>
 				</div>
-			{% endfor %}
+				<div class="stat-details">
+					<span class="stat-label">Solde Disponible en Caisse ({{ balances.baseCode }})</span>
+					<strong class="stat-value text-success">
+						{{ balances.consolidatedFormatted }} {{ balances.baseCode }}
+					</strong>
+				</div>
+			</div>
 		</div>
 
 		{# --- LISTE DES BONS DE DÉCAISSEMENT EN ATTENTE --- #}
@@ -100,9 +99,15 @@
 									<span class="cash-badge badge-pending">EN ATTENTE</span>
 								</td>
 								<td class="text-right table-action-buttons">
-									<form method="POST" action="{{ path('admin_agency_cashier_expense_exec', {'id': expense.id}) }}" onsubmit="return confirm('Confirmer le décaissement physique de {{ expense.amount }} {{ expense.currency.code }} ?');">
+									<form method="POST" action="{{ path('admin_agency_cashier_expense_exec', {'id': expense.id}) }}">
 										<input type="hidden" name="_token" value="{{ csrf_token('exec_expense_' ~ expense.id) }}">
-										<button type="submit" class="btn-disburse-trigger">
+										<button
+											type="button"
+											class="btn-disburse-trigger js-open-disburse-modal"
+											data-ref="EXP-{{ '%04d'|format(expense.id) }}"
+											data-label="{{ expense.name }}"
+											data-amount="{{ expense.amount|number_format(2, ',', ' ') }} {{ expense.currency.code }}"
+										>
 											<i class="fa-solid fa-money-bill-wave"></i>
 											Décaisser le cash
 										</button>
@@ -116,6 +121,23 @@
 						{% endfor %}
 					</tbody>
 				</table>
+			</div>
+		</div>
+
+		{# --- MODALE DE CONFIRMATION DE DÉCAISSEMENT --- #}
+		<div class="confirm-modal-backdrop is-hidden" id="js-disburse-modal">
+			<div class="confirm-modal-card">
+				<div class="confirm-modal-icon">
+					<i class="fa-solid fa-money-bill-wave"></i>
+				</div>
+				<h3>Confirmer le décaissement physique ?</h3>
+				<p>
+					Vous vous apprêtez à sortir <strong id="js-modal-expense-amount"></strong> de votre tiroir pour le bon <strong id="js-modal-expense-ref"></strong> (<span id="js-modal-expense-label"></span>). Cette sortie sera débitée de votre session.
+				</p>
+				<div class="confirm-modal-actions">
+					<button type="button" id="js-btn-cancel-disburse" class="btn-refined btn-danger-gradient">Annuler</button>
+					<button type="button" id="js-btn-confirm-disburse" class="btn-refined btn-success-gradient">Confirmer le paiement</button>
+				</div>
 			</div>
 		</div>
 

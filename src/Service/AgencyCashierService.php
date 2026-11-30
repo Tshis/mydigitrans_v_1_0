@@ -1317,7 +1317,7 @@ final class AgencyCashierService
     }
 
     /**
-     * Liste les bons de décaissement en attente (Pending) pour la succursale du caissier.
+     * Liste les bons de décaissement en attente (Pending) destinés au guichet du caissier.
      *
      * @return list<Expense>
      */
@@ -1325,13 +1325,16 @@ final class AgencyCashierService
     {
         $agency = $cashier->getAgency();
         $branch = $cashier->getBranch();
+        $session = $this->findCurrentSessionForCashier($cashier);
+        $register = $session?->getCashRegister();
 
         $qb = $this->em->createQueryBuilder()
-            ->select('e', 'cur', 'cb', 'br')
+            ->select('e', 'cur', 'cb', 'br', 'cr')
             ->from(Expense::class, 'e')
             ->join('e.currency', 'cur')
             ->join('e.createdBy', 'cb')
             ->join('e.branch', 'br')
+            ->leftJoin('e.cashRegister', 'cr')
             ->andWhere('e.agency = :agency')
             ->andWhere('e.status = :pending')
             ->setParameter('agency', $agency)
@@ -1342,8 +1345,14 @@ final class AgencyCashierService
             $qb->andWhere('e.branch = :branch')->setParameter('branch', $branch);
         }
 
+        if (null !== $register) {
+            $qb->andWhere('(e.cashRegister = :register OR e.cashRegister IS NULL)')
+                ->setParameter('register', $register);
+        }
+
         return $qb->getQuery()->getResult();
     }
+
 
     /**
      * Liste les mouvements financiers (FinancialOperation) d'une session donnée.
