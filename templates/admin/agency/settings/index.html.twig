@@ -1,0 +1,114 @@
+{# templates/admin/agency/settings/index.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block body %}
+    <div class="admin-booking-creation-scope container">
+
+        {#  {% for message in app.flashes('success') %}
+            <div class="notice-box-info mt-20"><p><i class="fa-solid fa-circle-check"></i> {{ message }}</p></div>
+        {% endfor %}
+
+        {% for message in app.flashes('error') %}
+            <div class="notice-box-danger-dashboard mt-20"><p><i class="fa-solid fa-triangle-exclamation"></i> {{ message }}</p></div>
+        {% endfor %} #}
+
+        <header class="header-refined my-30">
+            <div class="header-main-info">
+                <div class="title">
+                    <h1><i class="fa-solid fa-sliders"></i> Paramètres de l'Agence</h1>
+                    <p class="subtitle">Identité visuelle, mentions légales et politique de pénalité d'annulation ({{ agency.code }}).</p>
+                </div>
+            </div>
+        </header>
+
+        {{ form_start(form, attr: { class: 'reservation-form' }) }}
+        <div class="reservation-container">
+
+            <div class="layout-main-panel">
+                {# BLOC 1 : IDENTITÉ & COORDONNÉES #}
+                <div class="card p-20 mb-20">
+                    <h2 class="side-title mb-15"><i class="fa-solid fa-building text-primary"></i> 1. Identité & Coordonnées</h2>
+
+                    <div class="field-group mb-15">
+                        <div class="field">
+                            {{ form_label(form.name) }}
+                            {{ form_widget(form.name) }}
+                            <div class="text-danger text-size-12">{{ form_errors(form.name) }}</div>
+                        </div>
+                        <div class="field">
+                            {{ form_label(form.phone) }}
+                            {{ form_widget(form.phone) }}
+                            <div class="text-danger text-size-12">{{ form_errors(form.phone) }}</div>
+                        </div>
+                    </div>
+
+                    <div class="field mb-15">
+                        {{ form_label(form.address) }}
+                        {{ form_widget(form.address) }}
+                        <div class="text-danger text-size-12">{{ form_errors(form.address) }}</div>
+                    </div>
+
+                    <div class="field-group">
+                        <div class="field">
+                            {{ form_label(form.registrationNumber) }}
+                            {{ form_widget(form.registrationNumber) }}
+                        </div>
+                        <div class="field">
+                            {{ form_label(form.taxNumber) }}
+                            {{ form_widget(form.taxNumber) }}
+                        </div>
+                    </div>
+                </div>
+
+                {# BLOC 2 : POLITIQUE DE PÉNALITÉ D'ANNULATION #}
+                <div class="card p-20 mb-20">
+                    <h2 class="side-title mb-15"><i class="fa-solid fa-scale-balanced text-primary"></i> 2. Pénalités d'Annulation de Billets</h2>
+                    <p class="text-size-14 text-gray mb-15">
+                        Définissez la retenue appliquée automatiquement lorsqu'un billet payé est annulé au guichet. Le montant net (Prix du billet − Pénalité) est restitué au passager.
+                    </p>
+
+                    <div class="field-group">
+                        <div class="field">
+                            {{ form_label(form.cancellationFeeType) }}
+                            {{ form_widget(form.cancellationFeeType) }}
+                            <div class="text-danger text-size-12">{{ form_errors(form.cancellationFeeType) }}</div>
+                        </div>
+                        <div class="field">
+                            {{ form_label(form.cancellationFeeValue) }}
+                            {{ form_widget(form.cancellationFeeValue) }}
+                            <div class="text-danger text-size-12">{{ form_errors(form.cancellationFeeValue) }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {# COLONNE DROITE : LOGO & ENREGISTREMENT #}
+            <aside class="summary">
+                <div class="card p-20 mb-20">
+                    <h2 class="side-title mb-15"><i class="fa-solid fa-image text-primary"></i> Logo Officiel</h2>
+
+                    {% if agency.logo %}
+                        <div class="text-center mb-15">
+                            <img src="{{ asset(agency.logo) }}" alt="Logo {{ agency.name }}" class="img-fluid">
+                        </div>
+                    {% else %}
+                        <p class="text-size-14 text-gray mb-15">Aucun logo enregistré pour le moment.</p>
+                    {% endif %}
+
+                    <div class="field mb-20">
+                        {{ form_label(form.logoFile) }}
+                        {{ form_widget(form.logoFile) }}
+                        <div class="text-danger text-size-12">{{ form_errors(form.logoFile) }}</div>
+                    </div>
+
+                    <div class="field-button-right">
+                        <button type="submit" class="btn-refined btn-success-gradient w-100-percent">
+                            <i class="fa-solid fa-floppy-disk"></i> Enregistrer les paramètres
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

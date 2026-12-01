@@ -92,6 +92,20 @@ class Agency
     #[ORM\OneToMany(targetEntity: FundTransfer::class, mappedBy: 'agency')]
     private Collection $fundTransfers;
 
+    /**
+     * Type de pénalité d'annulation (FeeType::Percent ou FeeType::Fixed en devise de base).
+     */
+    #[ORM\Column(enumType: \App\Enum\FeeType::class, length: 30, options: ['default' => 'percent'])]
+    private \App\Enum\FeeType $cancellationFeeType = \App\Enum\FeeType::Percent;
+
+    /**
+     * Valeur de la pénalité d'annulation (% ou montant fixe en devise de base).
+     */
+    #[ORM\Column(type: \Doctrine\DBAL\Types\Types::DECIMAL, precision: 15, scale: 2, options: ['default' => '0.00'])]
+    private string $cancellationFeeValue = '0.00';
+
+
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -373,6 +387,30 @@ class Agency
                 $fundTransfer->setAgency(null);
             }
         }
+
+        return $this;
+    }
+
+    public function getCancellationFeeType(): \App\Enum\FeeType
+    {
+        return $this->cancellationFeeType;
+    }
+
+    public function setCancellationFeeType(\App\Enum\FeeType $cancellationFeeType): static
+    {
+        $this->cancellationFeeType = $cancellationFeeType;
+
+        return $this;
+    }
+
+    public function getCancellationFeeValue(): string
+    {
+        return $this->cancellationFeeValue;
+    }
+
+    public function setCancellationFeeValue(string $cancellationFeeValue): static
+    {
+        $this->cancellationFeeValue = $cancellationFeeValue;
 
         return $this;
     }

@@ -128,6 +128,9 @@
                                                     data-ref="#{{ ticket.reference }}"
                                                     data-passenger="{{ ticket.passengerName }}"
                                                     data-seat="Siège n°{{ ticket.seatNumber }}"
+                                                    data-price="{{ ticket.priceFormatted }}"
+                                                    data-penalty="{{ ticket.penaltyFormatted }}"
+                                                    data-refund="{{ ticket.refundFormatted }}"
                                                     title="Annuler et rembourser le billet"
                                                 >
                                                     <i class="fa-solid fa-rotate-left"></i>
@@ -156,14 +159,20 @@
                 </div>
                 <h3>Annuler et rembourser ce billet ?</h3>
                 <p>
-                    Vous allez annuler définitivement le billet <strong id="js-modal-ticket-ref"></strong> (<span id="js-modal-ticket-passenger"></span>, <span id="js-modal-ticket-seat"></span>), libérer la place dans le bus et débiter le remboursement depuis votre session de caisse ouverte.
+                    Billet <strong id="js-modal-ticket-ref"></strong> (<span id="js-modal-ticket-passenger"></span>, <span id="js-modal-ticket-seat"></span>).
                 </p>
+                <ul class="billing-details-list mb-15">
+                    <li><strong>Montant payé :</strong> <span id="js-modal-ticket-price"></span></li>
+                    <li><strong>Pénalité retenue :</strong> <span id="js-modal-ticket-penalty" class="text-danger"></span></li>
+                    <li><strong>Net à rembourser :</strong> <strong id="js-modal-ticket-refund" class="text-success"></strong></li>
+                </ul>
                 <div class="confirm-modal-actions">
                     <button type="button" id="js-btn-close-ticket-modal" class="btn-refined btn-gray-gradient">Fermer</button>
                     <button type="button" id="js-btn-confirm-ticket-cancel" class="btn-refined btn-danger-gradient">Confirmer l'annulation</button>
                 </div>
             </div>
         </div>
+
 
     </div>
 {% endblock %}

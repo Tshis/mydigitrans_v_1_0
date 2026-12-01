@@ -31,7 +31,9 @@ final class AgencyShipmentService
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $auditLogger,
         private readonly \Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface $passwordHasher,
+        private readonly PlatformFeeService $platformFeeService,
     ) {}
+
 
 
     public function findAgencyShipmentByReference(Agency $agency, string $reference): ?Shipment
@@ -472,6 +474,8 @@ final class AgencyShipmentService
 
         $shipment->setStatus(ShipmentStatus::Delivered)
             ->setReceiverIdCardNumber($idRecord);
+
+        $this->platformFeeService->recordForDeliveredShipment($shipment);
 
         $this->auditLogger->log(
             action: AuditAction::Update,

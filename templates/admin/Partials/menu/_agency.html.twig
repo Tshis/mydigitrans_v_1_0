@@ -175,9 +175,20 @@
 	</a>
 {% endif %}
 
-<a href="{{ path('admin_password_change') }}" class="menu-link {{ page is same as('setting') ? 'active' : '' }}" data-tooltip="Paramètres de sécurité">
+{% if is_granted('ROLE_AGENCY_ADMIN') %}
+	<a href="{{ path('admin_agency_settings') }}" class="menu-link {{ page is same as('settings') ? 'active' : '' }}" data-tooltip="Configuration de l'agence & pénalités">
+		<span class="icon">
+			<i class="fa-solid fa-sliders"></i>
+		</span>
+		<span class="text">Paramètres Agence</span>
+	</a>
+{% endif %}
+
+<a href="{{ path('admin_password_change') }}" class="menu-link {{ page is same as('setting') ? 'active' : '' }}" data-tooltip="Changer mon mot de passe">
 	<span class="icon">
-		<i class="fa-solid fa-gear"></i>
+		<i class="fa-solid fa-shield-halved"></i>
 	</span>
-	<span class="text">Paramètres</span>
+	<span class="text">Sécurité & Mot de passe</span>
 </a>
+
+

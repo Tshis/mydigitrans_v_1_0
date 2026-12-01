@@ -5,6 +5,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalRefEl = document.getElementById('js-modal-ticket-ref');
     const modalPassengerEl = document.getElementById('js-modal-ticket-passenger');
     const modalSeatEl = document.getElementById('js-modal-ticket-seat');
+    const modalPriceEl = document.getElementById('js-modal-ticket-price');
+    const modalPenaltyEl = document.getElementById('js-modal-ticket-penalty');
+    const modalRefundEl = document.getElementById('js-modal-ticket-refund');
     const btnCancel = document.getElementById('js-btn-close-ticket-modal');
     const btnConfirm = document.getElementById('js-btn-confirm-ticket-cancel');
     let pendingUrl = null;
@@ -18,6 +21,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (modalRefEl) modalRefEl.textContent = link.dataset.ref || '';
             if (modalPassengerEl) modalPassengerEl.textContent = link.dataset.passenger || '';
             if (modalSeatEl) modalSeatEl.textContent = link.dataset.seat || '';
+            if (modalPriceEl) modalPriceEl.textContent = link.dataset.price || '-';
+            if (modalPenaltyEl) modalPenaltyEl.textContent = link.dataset.penalty || '-';
+            if (modalRefundEl) modalRefundEl.textContent = link.dataset.refund || '-';
             modal.classList.remove('is-hidden');
         });
     });

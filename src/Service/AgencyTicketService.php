@@ -24,8 +24,10 @@ final class AgencyTicketService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $auditLogger,
-        private readonly AgencyCashierService $cashierService
+        private readonly AgencyCashierService $cashierService,
+        private readonly PlatformFeeService $platformFeeService,
     ) {}
+
 
 
     /**
@@ -131,27 +133,77 @@ final class AgencyTicketService
         }
 
         $rows = [];
+        $feeType = $agency?->getCancellationFeeType() ?? \App\Enum\FeeType::Percent;
+        $feeVal = max(0.0, (float) ($agency?->getCancellationFeeValue() ?? 0.0));
+        $baseRel = null !== $agency
+            ? $this->em->getRepository(\App\Entity\CurrencyAgency::class)->findOneBy([
+                'agency'   => $agency,
+                'isBase'   => true,
+                'isActive' => true,
+            ])
+            : null;
+        $baseCurrency = $baseRel?->getCurrency() ?? $agency?->getDefaultCurrency();
+
+        $rows = [];
         foreach ($tickets as $tk) {
             $res = $tk->getReservation();
             $trip = $res?->getTrip();
             $num = (string) $tk->getTicketNumber();
             $scanInfo = $scansByNumber[$num] ?? null;
 
+            $tkCur = $tk->getCurrency();
+            $curCode = (string) ($tkCur?->getCode() ?? 'CDF');
+            $ticketPrice = round((float) $tk->getPrice(), 2);
+            $penaltyAmount = 0.0;
+
+            if ($feeVal > 0.0 && $ticketPrice > 0.0) {
+                if (\App\Enum\FeeType::Percent === $feeType) {
+                    $penaltyAmount = round(($ticketPrice * min(100.0, $feeVal)) / 100.0, 2);
+                } else {
+                    $penaltyInCur = $feeVal;
+                    if (null !== $baseCurrency && null !== $tkCur && $baseCurrency->getId() !== $tkCur->getId() && null !== $agency) {
+                        $rateRow = $this->em->createQueryBuilder()
+                            ->select('er.rate')
+                            ->from(\App\Entity\ExchangeRate::class, 'er')
+                            ->andWhere('er.agency = :agency')
+                            ->andWhere('er.baseCurrency = :base')
+                            ->andWhere('er.targetCurrency = :target')
+                            ->setParameter('agency', $agency)
+                            ->setParameter('base', $baseCurrency)
+                            ->setParameter('target', $tkCur)
+                            ->orderBy('er.effectiveFrom', 'DESC')
+                            ->setMaxResults(1)
+                            ->getQuery()
+                            ->getOneOrNullResult();
+                        if (null !== $rateRow && (float) $rateRow['rate'] > 0.0) {
+                            $penaltyInCur = $feeVal * (float) $rateRow['rate'];
+                        }
+                    }
+                    $penaltyAmount = round(min($ticketPrice, $penaltyInCur), 2);
+                }
+            }
+
+            $refundAmount = round(max(0.0, $ticketPrice - $penaltyAmount), 2);
+
             $rows[] = [
-                'id'             => $tk->getId(),
-                'reference'      => $num,
-                'reservationRef' => (string) $res?->getReference(),
-                'passengerName'  => (string) $tk->getTravelerName(),
-                'passengerPhone' => (string) $tk->getTravelerPhone(),
-                'tripCode'       => (string) $trip?->getCode(),
-                'segment'        => sprintf('%s → %s', $res?->getDepartureStop()?->getCity(), $res?->getArrivalStop()?->getCity()),
-                'seatNumber'     => (string) ($tk->getTripSeat()?->getSeat()?->getSeatLabel() ?? '-'),
-                'status'         => $tk->getStatus()->value,
-                'createdAt'      => $tk->getCreatedAt(),
-                'scannedBy'      => $scanInfo['scannedBy'] ?? null,
-                'scannedAt'      => $scanInfo['scannedAt'] ?? null,
+                'id'               => $tk->getId(),
+                'reference'        => $num,
+                'reservationRef'   => (string) $res?->getReference(),
+                'passengerName'    => (string) $tk->getTravelerName(),
+                'passengerPhone'   => (string) $tk->getTravelerPhone(),
+                'tripCode'         => (string) $trip?->getCode(),
+                'segment'          => sprintf('%s → %s', $res?->getDepartureStop()?->getCity(), $res?->getArrivalStop()?->getCity()),
+                'seatNumber'       => (string) ($tk->getTripSeat()?->getSeat()?->getSeatLabel() ?? '-'),
+                'priceFormatted'   => sprintf('%s %s', number_format($ticketPrice, 2, ',', ' '), $curCode),
+                'penaltyFormatted' => sprintf('%s %s', number_format($penaltyAmount, 2, ',', ' '), $curCode),
+                'refundFormatted'  => sprintf('%s %s', number_format($refundAmount, 2, ',', ' '), $curCode),
+                'status'           => $tk->getStatus()->value,
+                'createdAt'        => $tk->getCreatedAt(),
+                'scannedBy'        => $scanInfo['scannedBy'] ?? null,
+                'scannedAt'        => $scanInfo['scannedAt'] ?? null,
             ];
         }
+
 
         return $rows;
     }
@@ -233,8 +285,8 @@ final class AgencyTicketService
 
 
     /**
-     * Annule un billet payé, libère le siège, enregistre un Refund (ProcessStatus::Completed)
-     * et débite la session ouverte du caissier via FinancialOperation (FlowType::Out).
+     * Annule un billet payé, retient la pénalité configurée par l'agence (fixe ou %),
+     * libère le siège, enregistre un Refund net et débite la session ouverte du caissier.
      *
      * @throws \DomainException
      */
@@ -266,7 +318,48 @@ final class AgencyTicketService
         }
 
         $currency = $ticket->getCurrency() ?? $payment->getCurrency() ?? throw new \DomainException('Devise introuvable.');
-        $refundAmount = round((float) $ticket->getPrice(), 2);
+        $ticketPrice = round((float) $ticket->getPrice(), 2);
+
+        // Calcul de la pénalité d'annulation paramétrée par l'agence
+        $feeVal = max(0.0, (float) $agency->getCancellationFeeValue());
+        $penaltyAmount = 0.0;
+        if ($feeVal > 0.0 && $ticketPrice > 0.0) {
+            if (\App\Enum\FeeType::Percent === $agency->getCancellationFeeType()) {
+                $penaltyAmount = round(($ticketPrice * min(100.0, $feeVal)) / 100.0, 2);
+            } else {
+                // Montant fixe exprimé en devise de base de l'agence -> converti vers la devise du billet si nécessaire
+                $baseRel = $this->em->getRepository(\App\Entity\CurrencyAgency::class)->findOneBy([
+                    'agency'   => $agency,
+                    'isBase'   => true,
+                    'isActive' => true,
+                ]);
+                $baseCurrency = $baseRel?->getCurrency() ?? $agency->getDefaultCurrency();
+                $penaltyInTicketCur = $feeVal;
+
+                if (null !== $baseCurrency && $baseCurrency->getId() !== $currency->getId()) {
+                    $rateRow = $this->em->createQueryBuilder()
+                        ->select('er.rate')
+                        ->from(\App\Entity\ExchangeRate::class, 'er')
+                        ->andWhere('er.agency = :agency')
+                        ->andWhere('er.baseCurrency = :base')
+                        ->andWhere('er.targetCurrency = :target')
+                        ->setParameter('agency', $agency)
+                        ->setParameter('base', $baseCurrency)
+                        ->setParameter('target', $currency)
+                        ->orderBy('er.effectiveFrom', 'DESC')
+                        ->setMaxResults(1)
+                        ->getQuery()
+                        ->getOneOrNullResult();
+
+                    if (null !== $rateRow && (float) $rateRow['rate'] > 0.0) {
+                        $penaltyInTicketCur = $feeVal * (float) $rateRow['rate'];
+                    }
+                }
+                $penaltyAmount = round(min($ticketPrice, $penaltyInTicketCur), 2);
+            }
+        }
+
+        $refundAmount = round(max(0.0, $ticketPrice - $penaltyAmount), 2);
 
         if ($refundAmount > 0.0) {
             $balances = $this->cashierService->computeSessionTheoreticalBalances($session);
@@ -308,14 +401,28 @@ final class AgencyTicketService
             }
         }
 
-        // 3. Création de l'entité Refund + sortie de caisse FinancialOperation
+        // 3. Création de l'entité Refund + sortie de caisse FinancialOperation pour le montant net remboursé
+        $reasonText = $penaltyAmount > 0.0
+            ? sprintf(
+                'Annulation billet [%s] — Passager : %s (Billet %s %s, Pénalité retenue %s %s, Net remboursé %s %s)',
+                $ticket->getTicketNumber(),
+                $ticket->getTravelerName(),
+                number_format($ticketPrice, 2, ',', ' '),
+                $currency->getCode(),
+                number_format($penaltyAmount, 2, ',', ' '),
+                $currency->getCode(),
+                number_format($refundAmount, 2, ',', ' '),
+                $currency->getCode()
+            )
+            : sprintf('Annulation billet [%s] — Passager : %s', $ticket->getTicketNumber(), $ticket->getTravelerName());
+
         if ($refundAmount > 0.0) {
             $refund = (new \App\Entity\Refund())
                 ->setPayment($payment)
                 ->setAgency($agency)
                 ->setAmount(number_format($refundAmount, 2, '.', ''))
                 ->setCurrency($currency)
-                ->setReason(sprintf('Annulation billet [%s] — Passager : %s', $ticket->getTicketNumber(), $ticket->getTravelerName()))
+                ->setReason($reasonText)
                 ->setStatus(\App\Enum\ProcessStatus::Success)
                 ->setCreatedBy($actor);
 
@@ -331,9 +438,10 @@ final class AgencyTicketService
                 ->setCurrency($currency)
                 ->setCreatedBy($actor)
                 ->setDescription(sprintf(
-                    'Remboursement billet annulé [%s] (Réf paiement PAY-%04d)',
+                    'Remboursement net billet annulé [%s] (Pénalité retenue : %s %s)',
                     $ticket->getTicketNumber(),
-                    (int) $payment->getId()
+                    number_format($penaltyAmount, 2, ',', ' '),
+                    $currency->getCode()
                 ));
 
             $this->em->persist($operation);
@@ -345,10 +453,12 @@ final class AgencyTicketService
             entityId: $ticket->getId(),
             oldValues: ['status' => TicketStatus::Paid->value],
             newValues: [
-                'status'       => TicketStatus::Cancelled->value,
-                'ticket'       => $ticket->getTicketNumber(),
-                'refundAmount' => $refundAmount,
-                'currency'     => $currency->getCode(),
+                'status'        => TicketStatus::Cancelled->value,
+                'ticket'        => $ticket->getTicketNumber(),
+                'ticketPrice'   => $ticketPrice,
+                'penaltyAmount' => $penaltyAmount,
+                'refundAmount'  => $refundAmount,
+                'currency'      => $currency->getCode(),
             ],
             actor: $actor,
             flush: false
@@ -356,6 +466,7 @@ final class AgencyTicketService
 
         $this->em->flush();
     }
+
 
 
 
@@ -500,8 +611,10 @@ final class AgencyTicketService
             }
         }
 
-        // 4. Fenêtre OK -> Passage du billet à Used et journalisation avec l'agent contrôleur
+        // 4. Fenêtre OK -> Passage du billet à Used, génération frais plateforme et journalisation
         $ticket->setStatus(TicketStatus::Used);
+        $this->platformFeeService->recordForUsedTicket($ticket);
+
         $scanLog = (new TicketScanLog())
             ->setTicketNumber((string) $ticket->getTicketNumber())
             ->setScannedBy($scanner)
