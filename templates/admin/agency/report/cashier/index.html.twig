@@ -70,6 +70,8 @@
 						<th class="text-center">Total Billets Émis</th>
 						<th class="text-center">Total Colis enregistrés</th>
 						<th class="text-right">Volume Encaissé</th>
+						<th class="text-right">Volume Décaissé</th>
+						<th class="text-right">Solde Net (Réel Encaissé)</th>
 						<th class="text-center">Statut Session</th>
 						<th class="text-center">Actions</th>
 					</tr>
@@ -80,7 +82,7 @@
 							<td>
 								<strong>{{ row.cashierName }}</strong>
 							</td>
-							<td>{{ row.cashierName }}</td>
+							<td>{{ row.branchName }}</td>
 							<td class="text-center">{{ row.ticketsCount }}</td>
 							<td class="text-center">{{ row.shipmentsCount }}</td>
 							<td class="text-right font-bold text-success-mode">
@@ -91,6 +93,24 @@
 									</div>
 								{% endfor %}
 							</td>
+
+							<td class="text-right font-bold text-danger-mode">
+								{% for disb in row.disbursed_amount %}
+									<div class="amount-revenue">
+										{{ disb.amount|number_format(0, ',', ' ') }}
+										<small>{{ disb.currency }}</small>
+									</div>
+								{% endfor %}
+							</td>
+							<td class="text-right font-bold text-primary-mode">
+								{% for net in row.net_amount %}
+									<div class="amount-revenue">
+										{{ net.amount|number_format(0, ',', ' ') }}
+										<small>{{ net.currency }}</small>
+									</div>
+								{% endfor %}
+							</td>
+
 
 							<td class="text-center">
 								<span class="pill-report-audit {{ row.sessionStatus }}">
