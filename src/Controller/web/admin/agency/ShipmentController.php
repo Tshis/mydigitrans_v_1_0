@@ -41,35 +41,20 @@ final class ShipmentController extends AbstractAdminController
         $actor = $this->actor();
 
         $filters = [
-            'status' => trim((string) ($request->query->get('shipment_status') ?: $request->query->get('filter_status', ''))) ?: null,
-            'query'  => trim((string) $request->query->get('search_query', '')) ?: null,
+            'status'    => trim((string) ($request->query->get('shipment_status') ?: $request->query->get('filter_status', ''))) ?: null,
+            'query'     => trim((string) $request->query->get('search_query', '')) ?: null,
+            'date_from' => trim((string) $request->query->get('date_from', '')) ?: null,
+            'date_to'   => trim((string) $request->query->get('date_to', '')) ?: null,
         ];
-
-        $shipments = $this->shipmentService->listAgencyShipments($actor, $filters);
-
-        $stats = [
-            'warehouse'  => 0,
-            'in_transit' => 0,
-            'delivered'  => 0,
-        ];
-        foreach ($shipments as $shp) {
-            $st = $shp['status'] ?? '';
-            if (\in_array($st, ['pending', 'ready_for_pickup'], true)) {
-                ++$stats['warehouse'];
-            } elseif ('in_transit' === $st) {
-                ++$stats['in_transit'];
-            } elseif ('delivered' === $st) {
-                ++$stats['delivered'];
-            }
-        }
 
         return $this->render('admin/agency/shipment/index.html.twig', [
             'page'      => 'shipment',
             'filters'   => $filters,
-            'stats'     => $stats,
-            'shipments' => $shipments,
+            'stats'     => $this->shipmentService->getDailyShipmentStats($actor),
+            'shipments' => $this->shipmentService->listAgencyShipments($actor, $filters),
         ]);
     }
+
 
 
 

@@ -73,8 +73,41 @@
 		{# --- ZONE DE FILTRES AVANCÉS DU BACKOFFICE --- #}
 		<div class="trip-filters-card mb-20">
 			<form action="{{ path('admin_agency_shipment_index') }}" method="GET" class="field-group">
+				
 				<div class="field">
-					<label class="admin-bus-layout-add-label">Code Suivi / Téléphone</label>
+					<label class="admin-bus-layout-add-label">État du Colis</label>
+					<select name="shipment_status" class="admin-bus-layout-add-select">
+						<option value="">-- Tous les états --</option>
+						<option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>En attente (Non payé)</option>
+						<option value="in_transit" {{ filters.status == 'in_transit' ? 'selected' : '' }}>En Transit</option>
+						<option value="ready_for_pickup" {{ filters.status == 'ready_for_pickup' ? 'selected' : '' }}>Disponible Terminus</option>
+						<option value="delivered" {{ filters.status == 'delivered' ? 'selected' : '' }}>Livré / Retiré</option>
+						<option value="cancelled" {{ filters.status == 'cancelled' ? 'selected' : '' }}>Annulé</option>
+					</select>
+				</div>
+
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Du (Date début)</label>
+					<input
+						type="date"
+						name="date_from"
+						class="admin-bus-layout-add-input"
+						value="{{ filters.date_from }}"
+					>
+				</div>
+
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Au (Date fin)</label>
+					<input
+						type="date"
+						name="date_to"
+						class="admin-bus-layout-add-input"
+						value="{{ filters.date_to }}"
+					>
+				</div>
+
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Code Suivi / Téléphone / Nom</label>
 					<input
 						type="text"
 						name="search_query"
@@ -83,17 +116,7 @@
 						value="{{ filters.query }}"
 					>
 				</div>
-				<div class="field">
-					<label class="admin-bus-layout-add-label">État du Colis</label>
-					<select name="shipment_status" class="admin-bus-layout-add-select">
-						<option value="">-- Tous les états actifs --</option>
-						<option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>En attente (Non payé)</option>
-						<option value="in_transit" {{ filters.status == 'in_transit' ? 'selected' : '' }}>En Transit</option>
-						<option value="ready_for_pickup" {{ filters.status == 'ready_for_pickup' ? 'selected' : '' }}>Disponible Terminus</option>
-						<option value="delivered" {{ filters.status == 'delivered' ? 'selected' : '' }}>Livré / Retiré</option>
-						<option value="cancelled" {{ filters.status == 'cancelled' ? 'selected' : '' }}>Annulé</option>
-					</select>
-				</div>
+				
 				<div class="field-actions">
 					<button type="submit" class="btn btn-reset">
 						<i class="fa-solid fa-filter"></i>
@@ -102,6 +125,7 @@
 				</div>
 			</form>
 		</div>
+
 
 		{# --- TABLEAU DES COLIS --- #}
 		<div class="table-responsive-wrapper">

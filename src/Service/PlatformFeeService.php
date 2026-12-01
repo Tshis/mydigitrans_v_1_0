@@ -61,7 +61,9 @@ final class PlatformFeeService
         );
     }
 
-
+    /**
+     * Calcul les frais que doit l'agence sur chaque colis et billet utilisé.
+     */
     private function applyRules(
         Agency $agency,
         FeeSourceType $sourceType,
@@ -69,6 +71,12 @@ final class PlatformFeeService
         float $baseAmount,
         Currency $sourceCurrency
     ): int {
+
+        // Exonération automatique si l'agence est sous un forfait gratuit / essai actif
+        if ($this->isAgencyInFreeTrial($agency)) {
+            return 0;
+        }
+
         // 1. Règles spécifiques à l'agence en priorité
         /** @var list<PlatformFeeRule> $agencyRules */
         $agencyRules = $this->em->createQueryBuilder()
@@ -152,5 +160,35 @@ final class PlatformFeeService
         }
 
         return $createdCount;
-    }
+    }//applyRules
+
+    /**
+     * Vérifie si l'agence bénéficie d'un abonnement actif gratuit / période d'essai (plan.price == 0).
+     */
+    private function isAgencyInFreeTrial(Agency $agency): bool
+    {
+        $now = new \DateTimeImmutable();
+
+        $activeSub = $this->em->createQueryBuilder()
+            ->select('s', 'p')
+            ->from(\App\Entity\Subscription::class, 's')
+            ->join('s.plan', 'p')
+            ->andWhere('s.agency = :agency')
+            ->andWhere('s.status = :active')
+            ->andWhere('s.startAt <= :now')
+            ->andWhere('s.endAt >= :now')
+            ->setParameter('agency', $agency)
+            ->setParameter('active', \App\Enum\SubscriptionStatus::Active->value)
+            ->setParameter('now', $now)
+            ->orderBy('s.endAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        if (!$activeSub instanceof \App\Entity\Subscription) {
+            return false;
+        }
+
+        return (float) ($activeSub->getPlan()?->getPrice() ?? 0.0) <= 0.0;
+    } //isAgencyInFreeTrial
 }

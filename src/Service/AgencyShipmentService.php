@@ -61,9 +61,9 @@ final class AgencyShipmentService
     }
 
     /**
-     * Liste les colis de l'agence filtrés par succursale de l'agent (si rattaché à une gare), statut et recherche.
+     * Liste les colis de l'agence filtrés par succursale, statut, période (date_from / date_to) et recherche.
      *
-     * @param array{status: ?string, query: ?string} $filters
+     * @param array{status: ?string, query: ?string, date_from?: ?string, date_to?: ?string} $filters
      * @return list<array<string, mixed>>
      */
     public function listAgencyShipments(User $actor, array $filters): array
@@ -84,18 +84,23 @@ final class AgencyShipmentService
             ->andWhere('s.agency = :agency')
             ->setParameter('agency', $agency)
             ->orderBy('s.createdAt', 'DESC')
-            ->setMaxResults(150);
+            ->setMaxResults(200);
 
         if (null !== $branch) {
             $qb->andWhere('(s.departureAgencyBranch = :branch OR s.arrivalAgencyBranch = :branch OR s.branch = :branch)')
                 ->setParameter('branch', $branch);
         }
 
-        if (null !== $filters['status'] && '' !== $filters['status']) {
+
+        $hasPeriod = !empty($filters['date_from']) || !empty($filters['date_to']);
+        $hasSearch = !empty($filters['query']);
+        $statusFilter = $filters['status'] ?? null;
+
+        if (!empty($statusFilter)) {
             $qb->andWhere('s.status = :status')
-                ->setParameter('status', $filters['status']);
-        } elseif (null === $filters['query'] || '' === $filters['query']) {
-            // Par défaut à l'accueil : uniquement les colis actifs à encaisser, en transit ou à livrer
+                ->setParameter('status', $statusFilter);
+        } elseif (!$hasPeriod && !$hasSearch) {
+            // Par défaut à l'accueil (sans filtre actif) : uniquement les colis actifs
             $qb->andWhere('s.status NOT IN (:archivedStatuses)')
                 ->setParameter('archivedStatuses', [
                     ShipmentStatus::Delivered->value,
@@ -103,9 +108,52 @@ final class AgencyShipmentService
                 ]);
         }
 
-        if (null !== $filters['query'] && '' !== $filters['query']) {
-            $q = '%' . trim($filters['query']) . '%';
-            $qb->andWhere('(s.reference LIKE :q OR snd.firstname LIKE :q OR snd.lastname LIKE :q OR rcv.firstname LIKE :q OR rcv.lastname LIKE :q)')
+
+        if (!empty($filters['date_from']) || !empty($filters['date_to'])) {
+            $from = !empty($filters['date_from']) ? \DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['date_from']) : false;
+            $to = !empty($filters['date_to']) ? \DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['date_to']) : false;
+
+            if (ShipmentStatus::Delivered->value === $statusFilter) {
+                // Filtrer par la date réelle de livraison (AuditLog Update -> Delivered)
+                $qb->join(\App\Entity\AuditLog::class, 'alDel', 'WITH', 'alDel.entityName = :alEntity AND alDel.entityId = s.id AND alDel.action = :alDelAction')
+                    ->setParameter('alEntity', 'Shipment')
+                    ->setParameter('alDelAction', AuditAction::Update->value)
+                    ->distinct();
+
+                if (false !== $from) {
+                    $qb->andWhere('alDel.createdAt >= :dateFrom')->setParameter('dateFrom', $from->setTime(0, 0));
+                }
+                if (false !== $to) {
+                    $qb->andWhere('alDel.createdAt < :dateTo')->setParameter('dateTo', $to->modify('+1 day')->setTime(0, 0));
+                }
+            } elseif (ShipmentStatus::Cancelled->value === $statusFilter) {
+                // Filtrer par la date réelle d'annulation (AuditLog Cancel)
+                $qb->join(\App\Entity\AuditLog::class, 'alCan', 'WITH', 'alCan.entityName = :alEntity AND alCan.entityId = s.id AND alCan.action = :alCanAction')
+                    ->setParameter('alEntity', 'Shipment')
+                    ->setParameter('alCanAction', AuditAction::Cancel->value)
+                    ->distinct();
+
+                if (false !== $from) {
+                    $qb->andWhere('alCan.createdAt >= :dateFrom')->setParameter('dateFrom', $from->setTime(0, 0));
+                }
+                if (false !== $to) {
+                    $qb->andWhere('alCan.createdAt < :dateTo')->setParameter('dateTo', $to->modify('+1 day')->setTime(0, 0));
+                }
+            } else {
+                // Sans statut ou statut en cours : filtrer par la date d'enregistrement (createdAt)
+                if (false !== $from) {
+                    $qb->andWhere('s.createdAt >= :dateFrom')->setParameter('dateFrom', $from->setTime(0, 0));
+                }
+                if (false !== $to) {
+                    $qb->andWhere('s.createdAt < :dateTo')->setParameter('dateTo', $to->modify('+1 day')->setTime(0, 0));
+                }
+            }
+        }
+
+
+        if ($hasSearch) {
+            $q = '%' . trim((string) $filters['query']) . '%';
+            $qb->andWhere('(s.reference LIKE :q OR snd.firstname LIKE :q OR snd.lastname LIKE :q OR rcv.firstname LIKE :q OR rcv.lastname LIKE :q OR snd.phone LIKE :q OR rcv.phone LIKE :q)')
                 ->setParameter('q', $q);
         }
 
@@ -117,35 +165,98 @@ final class AgencyShipmentService
         foreach ($shipments as $shp) {
             $statusVal = $shp->getStatus()->value;
             $rows[] = [
-                'id'            => $shp->getId(),
-                'reference'     => $shp->getReference(),
-                'waybill'       => 'WB-' . $shp->getReference(),
-                'senderName'    => $shp->getSender()?->getFullName() ?? '-',
-                'senderPhone'   => $shp->getSender()?->getPhone() ?? '-',
-                'receiverName'  => $shp->getReceiver()?->getFullName() ?? '-',
-                'receiverPhone' => $shp->getReceiver()?->getPhone() ?? '-',
-                'departureCity' => $shp->getDepartureAgencyBranch()?->getCity() ?? '-',
-                'arrivalCity'   => $shp->getArrivalAgencyBranch()?->getCity() ?? '-',
+                'id'              => $shp->getId(),
+                'reference'       => $shp->getReference(),
+                'waybill'         => 'WB-' . $shp->getReference(),
+                'senderName'      => $shp->getSender()?->getFullName() ?? '-',
+                'senderPhone'     => $shp->getSender()?->getPhone() ?? '-',
+                'receiverName'    => $shp->getReceiver()?->getFullName() ?? '-',
+                'receiverPhone'   => $shp->getReceiver()?->getPhone() ?? '-',
+                'departureCity'   => $shp->getDepartureAgencyBranch()?->getCity() ?? '-',
+                'arrivalCity'     => $shp->getArrivalAgencyBranch()?->getCity() ?? '-',
                 'departureBranch' => $shp->getDepartureAgencyBranch()?->getName() ?? '-',
-                'arrivalBranch' => $shp->getArrivalAgencyBranch()?->getName() ?? '-',
-                'tripCode'      => strtoupper((string) $shp->getTrip()?->getCode()),
-                'tripDate'      => $shp->getTrip()?->getDepartureDate()?->format('d/m/Y') ?? '-',
-                'description'   => $shp->getDescription(),
-                'nature'        => $shp->getNature(),
-                'weight'        => $shp->getWeight(),
-                'billingType'   => $shp->getBillingType()->value,
-                'price'         => number_format((float) $shp->getPrice(), 2, ',', ' '),
-                'currency'      => $shp->getCurrency()?->getCode() ?? '',
+                'arrivalBranch'   => $shp->getArrivalAgencyBranch()?->getName() ?? '-',
+                'tripCode'        => strtoupper((string) $shp->getTrip()?->getCode()),
+                'tripDate'        => $shp->getTrip()?->getDepartureDate()?->format('d/m/Y') ?? '-',
+                'description'     => $shp->getDescription(),
+                'nature'          => $shp->getNature(),
+                'weight'          => $shp->getWeight(),
+                'billingType'     => $shp->getBillingType()->value,
+                'price'           => number_format((float) $shp->getPrice(), 2, ',', ' '),
+                'currency'        => $shp->getCurrency()?->getCode() ?? '',
                 'amountFormatted' => sprintf('%s %s', number_format((float) $shp->getPrice(), 2, ',', ' '), $shp->getCurrency()?->getCode() ?? ''),
-                'status'        => $statusVal,
-                'statusLabel'   => $this->formatStatusLabel($shp->getStatus()),
-                'isPaid'        => isset($paidRefs[(string) $shp->getReference()]),
-                'createdAt'     => $shp->getCreatedAt()?->format('d/m/Y H\hi') ?? '-',
+                'status'          => $statusVal,
+                'statusLabel'     => $this->formatStatusLabel($shp->getStatus()),
+                'isPaid'          => isset($paidRefs[(string) $shp->getReference()]),
+                'createdAt'       => $shp->getCreatedAt()?->format('d/m/Y H\hi') ?? '-',
             ];
         }
 
         return $rows;
     }
+
+    /**
+     * Calcule les vrais indicateurs du jour (et de la file active) pour les cartes statistiques.
+     *
+     * @return array{warehouse: int, in_transit: int, delivered: int}
+     */
+    public function getDailyShipmentStats(User $actor): array
+    {
+        $agency = $actor->getAgency();
+        $branch = $actor->getBranch();
+        $todayStart = (new \DateTimeImmutable())->setTime(0, 0);
+        $tomorrowStart = $todayStart->modify('+1 day');
+
+        // 1. Colis actuellement en entrepôt / attente de retrait (Pending + ReadyForPickup)
+        $whQb = $this->em->createQueryBuilder()
+            ->select('COUNT(s.id)')
+            ->from(Shipment::class, 's')
+            ->andWhere('s.agency = :agency')
+            ->andWhere('s.status IN (:whStatuses)')
+            ->setParameter('agency', $agency)
+            ->setParameter('whStatuses', [ShipmentStatus::Pending->value, ShipmentStatus::ReadyForPickup->value]);
+
+        // 2. Colis actuellement en transit
+        $trQb = $this->em->createQueryBuilder()
+            ->select('COUNT(s.id)')
+            ->from(Shipment::class, 's')
+            ->andWhere('s.agency = :agency')
+            ->andWhere('s.status = :transit')
+            ->setParameter('agency', $agency)
+            ->setParameter('transit', ShipmentStatus::InTransit->value);
+
+        // 3. Colis livrés aujourd'hui (basé sur la date réelle de livraison tracée dans AuditLog)
+        $delQb = $this->em->createQueryBuilder()
+            ->select('COUNT(DISTINCT s.id)')
+            ->from(Shipment::class, 's')
+            ->join(\App\Entity\AuditLog::class, 'al', 'WITH', 'al.entityName = :entityName AND al.entityId = s.id')
+            ->andWhere('s.agency = :agency')
+            ->andWhere('s.status = :delivered')
+            ->andWhere('al.action = :action')
+            ->andWhere('al.createdAt >= :today')
+            ->andWhere('al.createdAt < :tomorrow')
+            ->setParameter('entityName', 'Shipment')
+            ->setParameter('agency', $agency)
+            ->setParameter('delivered', ShipmentStatus::Delivered->value)
+            ->setParameter('action', AuditAction::Update->value)
+            ->setParameter('today', $todayStart)
+            ->setParameter('tomorrow', $tomorrowStart);
+
+
+        if (null !== $branch) {
+            foreach ([$whQb, $trQb, $delQb] as $qb) {
+                $qb->andWhere('(s.departureAgencyBranch = :branch OR s.arrivalAgencyBranch = :branch OR s.branch = :branch)')
+                    ->setParameter('branch', $branch);
+            }
+        }
+
+        return [
+            'warehouse'  => (int) $whQb->getQuery()->getSingleScalarResult(),
+            'in_transit' => (int) $trQb->getQuery()->getSingleScalarResult(),
+            'delivered'  => (int) $delQb->getQuery()->getSingleScalarResult(),
+        ];
+    }
+
 
 
 
