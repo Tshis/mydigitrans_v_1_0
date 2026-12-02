@@ -184,6 +184,16 @@
 	</a>
 {% endif %}
 
+{% if is_granted('ROLE_AGENCY_ADMIN') %}
+	<a href="{{ path('admin_agency_audit_log_index') }}" class="menu-link {{ page is same as('audit_log') ? 'active' : '' }}" data-tooltip="Journaux d'audit & traçabilité">
+		<span class="icon">
+			<i class="fa-solid fa-clock-rotate-left"></i>
+		</span>
+		<span class="text">Journaux d'Audit</span>
+	</a>
+{% endif %}
+
+
 <a href="{{ path('admin_password_change') }}" class="menu-link {{ page is same as('setting') ? 'active' : '' }}" data-tooltip="Changer mon mot de passe">
 	<span class="icon">
 		<i class="fa-solid fa-shield-halved"></i>

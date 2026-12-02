@@ -1,104 +1,109 @@
-{# templates/admin/platform/audit/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
-	{{ parent() }}
-	<script src="/js/datatable.js" defer></script>
+    {{ parent() }}
+    <script src="/js/datatable.js" defer></script>
 {% endblock %}
 
 {% block body %}
-	<div class="admin-platform-scope container">
+    <div class="admin-platform-scope container">
+        <header class="header-refined my-25">
+            <div class="header-main-info">
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Sécurité & Contrôle Interne</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight">Traçabilité</span>
+                    </div>
+                    <h1 class="mt-5">Journal d'Audit & Surveillance Système</h1>
+                </div>
+            </div>
+        </header>
 
-		{# --- EN-TÊTE --- #}
-		<header class="header-refined my-25">
-			<div class="header-main-info">
-				<div class="title">
-					<div class="sub-header-flex">
-						<span class="text-gray text-size-13">Sécurité & Traçabilité</span>
-						<span class="arrow-divider">•</span>
-						<span class="text-primary text-size-13 text-highlight">Grand Livre d'Audit Civil</span>
-					</div>
-					<h1 class="mt-5">Journal d'Audit & Surveillance Système</h1>
-				</div>
-			</div>
-		</header>
+        <div class="filters-card mb-20">
+            {{ form_start(filter_form, {'action': path('admin_agency_audit_log_index'), 'attr': {'class': 'field-group'}}) }}
+                <div class="field">
+                    <label class="admin-bus-layout-add-label">Action</label>
+                    {{ form_widget(filter_form.action) }}
+                </div>
+                <div class="field">
+                    <label class="admin-bus-layout-add-label">Module / Entité</label>
+                    {{ form_widget(filter_form.entity) }}
+                </div>
+                <div class="field">
+                    <label class="admin-bus-layout-add-label">Du</label>
+                    {{ form_widget(filter_form.date_from) }}
+                </div>
+                <div class="field">
+                    <label class="admin-bus-layout-add-label">Au</label>
+                    {{ form_widget(filter_form.date_to) }}
+                </div>
+                <div class="field">
+                    <label class="admin-bus-layout-add-label">Utilisateur / Agent</label>
+                    {{ form_widget(filter_form.user_id) }}
+                </div>
+                <div class="field-actions">
+                    <button type="submit" class="btn-refined btn-primary-gradient">
+                        <i class="fa-solid fa-filter"></i> Filtrer
+                    </button>
+                </div>
+            {{ form_end(filter_form) }}
+        </div>
 
-		{# --- GRILLE COMPTABLE ET TECHNIQUE EXPANSIVE --- #}
-		<div class="table-responsive-wrapper">
-			<h2 class="card-title-fix text-size-14 py-10">
-				<i class="fa-solid fa-fingerprint text-primary"></i>
-				Registre Immuable des Activités et Opérations Critiques
-			</h2>
-			<table class="table table-scrollable table-striped js-datatable">
-				<thead>
-					<tr>
-						<th>Opérateur</th>
-						<th>Action Métier</th>
-						<th>Cible (Entité)</th>
-						<th>Variations des Données</th>
-						<th>Terminal / Périphérique</th>
-						<th>Emplacement (IP)</th>
-						<th>Heure & date</th>
-					</tr>
-				</thead>
-				<tbody>
-					{% for log in logs_list %}
-						<tr>
-							<td>
-								<strong>{{ log.user_name }}</strong>
-								<div class="text-gray text-size-11">{{ log.user_email }}</div>
-							</td>
-							<td>
-								<span class="pill-action-type status-{{ log.action }}">
-									{{ log.action|upper }}
-								</span>
-							</td>
-							<td>
-								<span class="font-bold text-primary-mode">{{ log.entityName }}</span><br>
-								<small class="monospace text-gray">ID: {{ log.entityId ? '#' ~ log.entityId : '-' }}</small>
-							</td>
-							<td>
-								<div class="json-history-diff-box">
-									{% if log.oldValues is not empty %}
-										<span class="json-state-label text-danger-color">Avant :</span>
-										<code class="monospace">{{ log.oldValues|json_encode }}</code>
-										<br>
-									{% endif %}
-									{% if log.newValue is not empty %}
-										<span class="json-state-label text-success-color">Après :</span>
-										<code class="monospace">{{ log.newValue|json_encode }}</code>
-									{% else %}
-										<span class="text-gray italic text-size-11">Aucune donnée</span>
-									{% endif %}
-								</div>
-							</td>
-							<td>
-								<span class="device-badge">
-									{% if log.device_type == 'pos' %}
-										<i class="fa-solid fa-cash-register"></i>
-										Terminal POS
-									{% elseif log.device_type == 'mobile' %}
-										<i class="fa-solid fa-mobile-screen-button"></i>
-										Mobile App
-									{% else %}
-										<i class="fa-solid fa-desktop"></i>
-										Bureau / Desktop
-									{% endif %}
-								</span>
-								<br>
-								<small class="text-gray user-agent-trunc" title="{{ log.user_agent }}">{{ log.user_agent }}</small>
-							</td>
-							<td class="monospace text-size-12 font-bold">{{ log.ipAddress }}</td>
-							<td class="monospace text-size-12 text-gray">{{ log.createdAt|date('d/m/Y H:i:s') }}</td>
-						</tr>
-					{% else %}
-						<tr>
-							<td colspan="7" class="text-center text-gray italic padding-20">Aucun log d'audit répertorié dans ce registre de sécurité.</td>
-						</tr>
-					{% endfor %}
-				</tbody>
-			</table>
-		</div>
+        <div class="table-responsive-wrapper">
+            <h2 class="card-title-fix text-size-14 py-10">
+                <i class="fa-solid fa-fingerprint text-primary"></i>
+                Registre Immuable des Activités et Opérations Critiques
+            </h2>
 
-	</div>
+            <table class="table table-scrollable table-striped js-datatable">
+                <thead>
+                    <tr>
+                        <th>Date & Heure</th>
+                        <th>Agent</th>
+                        <th class="text-center">Action</th>
+                        <th>Module / Entité</th>
+                        <th>Adresse IP / Terminal</th>
+                        <th class="text-center">Détails</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                        <tr>
+                            <td class="monospace">{{ log.createdAt ? log.createdAt|date('d/m/Y H:i:s') : '-' }}</td>
+                            <td><strong>{{ log.user ? log.user.fullName : 'Système' }}</strong></td>
+                            <td class="text-center">
+                                <span class="pill-report-audit {{ log.action.value }}">
+                                    {{ action_choices[log.action.value]|default(log.action.value|upper) }}
+                                </span>
+                            </td>
+                            <td>
+                                <strong>{{ entity_choices[log.entityName]|default(log.entityName) }}</strong>
+                                {% if log.entityId %}<span class="monospace text-gray">#{{ log.entityId }}</span>{% endif %}
+                            </td>
+                            <td>
+                                <span class="monospace">{{ log.ipAddress|default('-') }}</span>
+                                <small class="text-gray">({{ log.deviceType.value }})</small>
+                            </td>
+                            <td class="text-center">
+                                <div class="action-group-refined">
+                                    <a href="{{ path('admin_agency_audit_log_show', {'id': log.id}) }}" class="action-link edit" title="Inspecter les valeurs">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-gray italic padding-20">
+                                Aucune trace d'audit trouvée pour ces critères.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
 {% endblock %}

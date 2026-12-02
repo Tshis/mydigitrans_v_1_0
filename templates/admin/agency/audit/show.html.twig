@@ -1,0 +1,97 @@
+{# templates/admin/agency/audit_log/show.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block body %}
+    <div class="admin-platform-scope container">
+        <header class="header-refined my-25">
+            <div class="header-main-info">
+                <a href="{{ path('admin_agency_audit_log_index') }}" class="agency-back-action">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Journal d'Audit #{{ log.id }}</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight">{{ log.entityName }}{% if log.entityId %} #{{ log.entityId }}{% endif %}</span>
+                    </div>
+                    <h1 class="mt-5">Détail de l'opération ({{ log.action.value|upper }})</h1>
+                </div>
+            </div>
+        </header>
+
+        <div class="card-report-info mb-20">
+            <h2 class="card-title-fix">
+                <i class="fa-solid fa-circle-info text-primary"></i> Métadonnées de traçabilité
+            </h2>
+                
+            <div class="card-item">
+                <p class="title">Auteur</p>
+                <div class="subtitle">{{ log.user ? log.user.fullName : 'Système' }}</div>
+            </div>
+
+            <div class="card-item">
+                <label class="title">Date & Heure exacte</label>
+                <div class="subtitle">{{ log.createdAt ? log.createdAt|date('d/m/Y H:i:s') : '-' }}</div>
+            </div>
+            <div class="card-item">
+                <label class="title">Adresse IP & Terminal</label>
+                <div class="subtitle">{{ log.ipAddress|default('-') }} ({{ log.deviceType.value }})</div>
+            </div>
+        
+        </div>
+
+        <div class="reservation-container mb-20">
+            <div class="layout-main-panel">
+                <div class="card p-20 mb-20">
+                    <h3 class="side-title mb-15 text-danger"><i class="fa-solid fa-clock-rotate-left"></i> Anciennes Valeurs (Avant modification)</h3>
+                    {% if log.oldValues is not empty %}
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Champ</th>
+                                    <th>Valeur</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for key, val in log.oldValues %}
+                                    <tr>
+                                        <td class="monospace"><strong>{{ key }}</strong></td>
+                                        <td class="monospace">{{ val is iterable ? val|json_encode : (val is same as(true) ? 'true' : (val is same as(false) ? 'false' : val|default('-'))) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p class="text-gray italic">Aucune valeur antérieure enregistrée.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <aside class="summary">
+                <div class="card p-20">
+                    <h3 class="side-title mb-15 text-success"><i class="fa-solid fa-check-double"></i> Nouvelles Valeurs (Appliquées)</h3>
+                    {% if log.newValues is not empty %}
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Champ</th>
+                                    <th>Valeur</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for key, val in log.newValues %}
+                                    <tr>
+                                        <td class="monospace"><strong>{{ key }}</strong></td>
+                                        <td class="monospace">{{ val is iterable ? val|json_encode : (val is same as(true) ? 'true' : (val is same as(false) ? 'false' : val|default('-'))) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <p class="text-gray italic">Aucune nouvelle valeur enregistrée.</p>
+                    {% endif %}
+                </div>
+            </aside>
+        </div>
+    </div>
+{% endblock %}

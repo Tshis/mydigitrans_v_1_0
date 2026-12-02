@@ -25,6 +25,148 @@ final class AuditLogger
         private readonly Security $security,
     ) {}
 
+
+    public const ACTION_LABELS = [
+        'create'  => 'Création',
+        'update'  => 'Modification',
+        'delete'  => 'Suppression',
+        'cancel'  => 'Annulation',
+        'login'   => 'Connexion',
+        'logout'  => 'Déconnexion',
+        'approve' => 'Validation',
+        'reject'  => 'Rejet',
+    ];
+
+    public const ENTITY_LABELS = [
+        'Ticket'         => 'Billet passager',
+        'Reservation'    => 'Réservation',
+        'Shipment'       => 'Colis / Fret',
+        'CashSession'    => 'Session de caisse',
+        'CashRegister'   => 'Guichet / Caisse',
+        'Expense'        => 'Dépense',
+        'FundTransfer'   => 'Transfert de fonds',
+        'AgencyPayment'  => 'Paiement',
+        'Refund'         => 'Remboursement',
+        'Trip'           => 'Voyage / Départ',
+        'Route'          => 'Trajet / Ligne',
+        'Fare'           => 'Tarif',
+        'Bus'            => 'Bus / Véhicule',
+        'BusDocument'    => 'Document de bord',
+        'BusMaintenance' => 'Maintenance / Panne',
+        'Agency'         => 'Paramètres Agence',
+        'Branch'         => 'Succursale',
+        'User'           => 'Utilisateur / Agent',
+        'Role'           => 'Fonction / Rôle',
+        'ExchangeRate'   => 'Taux de change',
+        'CurrencyAgency' => 'Devise agence',
+    ];
+
+    public function translateAction(string $action): string
+    {
+        return self::ACTION_LABELS[$action] ?? ucfirst($action);
+    }
+
+    public function translateEntity(string $entity): string
+    {
+        return self::ENTITY_LABELS[$entity] ?? $entity;
+    }
+
+    /**
+     * @param array{user_id?: ?int, action?: ?string, entity?: ?string, date_from?: ?string, date_to?: ?string} $filters
+     * @return array{logs: list<AuditLog>, users: list<User>, action_choices: array<string, string>, entity_choices: array<string, string>}
+     */
+    public function listAgencyAuditLogs(Agency $agency, array $filters): array
+    {
+        $qb = $this->em->createQueryBuilder()
+            ->select('al', 'u')
+            ->from(AuditLog::class, 'al')
+            ->join('al.user', 'u')
+            ->andWhere('u.agency = :agency')
+            ->setParameter('agency', $agency)
+            ->orderBy('al.createdAt', 'DESC')
+            ->setMaxResults(200);
+
+        if (!empty($filters['user_id'])) {
+            $qb->andWhere('u.id = :userId')->setParameter('userId', (int) $filters['user_id']);
+        }
+        if (!empty($filters['action'])) {
+            $qb->andWhere('al.action = :action')->setParameter('action', (string) $filters['action']);
+        }
+        if (!empty($filters['entity'])) {
+            $qb->andWhere('al.entityName = :entity')->setParameter('entity', (string) $filters['entity']);
+        }
+        if (!empty($filters['date_from']) && ($from = \DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['date_from']))) {
+            $qb->andWhere('al.createdAt >= :from')->setParameter('from', $from->setTime(0, 0));
+        }
+        if (!empty($filters['date_to']) && ($to = \DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['date_to']))) {
+            $qb->andWhere('al.createdAt < :to')->setParameter('to', $to->modify('+1 day')->setTime(0, 0));
+        }
+
+        $entityRows = $this->em->createQueryBuilder()
+            ->select('DISTINCT al.entityName AS name')
+            ->from(AuditLog::class, 'al')
+            ->join('al.user', 'u')
+            ->andWhere('u.agency = :agency')
+            ->setParameter('agency', $agency)
+            ->orderBy('al.entityName', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        $actionChoices = [];
+        foreach (AuditAction::cases() as $act) {
+            $actionChoices[$act->value] = $this->translateAction($act->value);
+        }
+
+        $entityChoices = [];
+        foreach (array_column($entityRows, 'name') as $ent) {
+            $entityChoices[(string) $ent] = $this->translateEntity((string) $ent);
+        }
+
+        return [
+            'logs'           => $qb->getQuery()->getResult(),
+            'users'          => $this->em->getRepository(User::class)->findBy(['agency' => $agency], ['firstname' => 'ASC']),
+            'action_choices' => $actionChoices,
+            'entity_choices' => $entityChoices,
+        ];
+    }
+
+    /**
+     * @param list<AuditLog> $logs
+     * @return list<array<string, mixed>>
+     */
+    private function formatLogs(array $logs): array
+    {
+        $out = [];
+        foreach ($logs as $log) {
+            $user = $log->getUser();
+            $actVal = $log->getAction()->value;
+            $entVal = (string) $log->getEntityName();
+            $out[] = [
+                'id'           => $log->getId(),
+                'user_name'    => $user instanceof User ? ($user->getFullName() ?: $user->getEmail()) : 'Système / Anonyme',
+                'user_email'   => $user?->getEmail() ?? '-',
+                'action'       => $actVal,
+                'action_label' => $this->translateAction($actVal),
+                'entityName'   => $entVal,
+                'entity_label' => $this->translateEntity($entVal),
+                'entityId'     => $log->getEntityId(),
+                'oldValues'    => $log->getOldValues() ?? [],
+                'newValue'     => $log->getNewValues() ?? [],
+                'device_type'  => $log->getDeviceType()->value,
+                'user_agent'   => $log->getUserAgent() ?? 'Inconnu',
+                'ipAddress'    => $log->getIpAddress() ?? '0.0.0.0',
+                'createdAt'    => $log->getCreatedAt(),
+            ];
+        }
+
+        return $out;
+    }
+
+
+
+    //===  
+
+
     /**
      * Enregistre une entrée d'audit compacte (uniquement le delta des champs critiques).
      *
@@ -107,55 +249,25 @@ final class AuditLogger
         return $this->formatLogs($logs);
     }
 
-    /**
-     * Retourne les logs d'audit formatés pour une Agence.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function listAgencyLogs(Agency $agency, int $limit = 200): array
+
+
+
+    public function findAgencyAuditLog(Agency $agency, int $id): ?AuditLog
     {
-        /** @var list<AuditLog> $logs */
-        $logs = $this->em->createQueryBuilder()
-            ->select('a', 'u')
-            ->from(AuditLog::class, 'a')
-            ->join('a.user', 'u')
+        return $this->em->createQueryBuilder()
+            ->select('al', 'u')
+            ->from(AuditLog::class, 'al')
+            ->join('al.user', 'u')
             ->andWhere('u.agency = :agency')
+            ->andWhere('al.id = :id')
             ->setParameter('agency', $agency)
-            ->orderBy('a.createdAt', 'DESC')
-            ->setMaxResults($limit)
+            ->setParameter('id', $id)
             ->getQuery()
-            ->getResult();
-
-        return $this->formatLogs($logs);
+            ->getOneOrNullResult();
     }
 
-    /**
-     * @param list<AuditLog> $logs
-     * @return list<array<string, mixed>>
-     */
-    private function formatLogs(array $logs): array
-    {
-        $out = [];
-        foreach ($logs as $log) {
-            $user = $log->getUser();
-            $out[] = [
-                'id'          => $log->getId(),
-                'user_name'   => $user instanceof User ? ($user->getFullName() ?: $user->getEmail()) : 'Système / Anonyme',
-                'user_email'  => $user?->getEmail() ?? '-',
-                'action'      => $log->getAction()->value,
-                'entityName'  => (string) $log->getEntityName(),
-                'entityId'    => $log->getEntityId(),
-                'oldValues'   => $log->getOldValues() ?? [],
-                'newValue'    => $log->getNewValues() ?? [],
-                'device_type' => $log->getDeviceType()->value,
-                'user_agent'  => $log->getUserAgent() ?? 'Inconnu',
-                'ipAddress'   => $log->getIpAddress() ?? '0.0.0.0',
-                'createdAt'   => $log->getCreatedAt(),
-            ];
-        }
 
-        return $out;
-    }
+
 
     private function detectDeviceType(?Request $request, string $rawUa): DeviceType
     {

@@ -218,6 +218,7 @@ body#admin{
             .topbar,
             .card,
             .admin-footer,
+            .filters-card,
             .notification-dropdown {
                 background: $dm-bg-surface;
                 background: $dm-bg;
@@ -382,6 +383,74 @@ body#admin{
 
 
 .card-title-fix { font-size: 13px; font-weight: 800; text-transform: uppercase; color: $dark; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; }
+
+// --- CARTE DES FILTRES DE L'INDEX ---
+.filters-card {
+        background: $white;
+        border: 1px solid $mute;
+        border-radius: $radius-card;
+        padding: 1.25rem;
+    
+        .field-group {
+            display: flex;
+            flex-wrap: wrap; // Permet aux champs de s'empiler sur mobile
+            gap: 1rem;
+            align-items: flex-end;
+            width: 100%;
+    
+            .field {
+                flex: 1;
+                min-width: 200px; // Empêche l'écrasement des inputs
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+    
+            .field-actions {
+                flex: 0;
+                min-width: auto;
+    
+                .btn-reset {
+                    white-space: nowrap;
+                    height: 38px;
+                    padding-inline: 15px;
+                    background: $gray;
+                    color: $white;
+                    border: none;
+                    border-radius: $radius-input;
+                    cursor: pointer;
+                }
+            }
+        }
+    }  
+
+
+.card-report-info {
+    background: $white;
+    border: 1px solid $mute;
+    border-radius: $radius-card;
+    padding: 1.25rem;
+
+    .card-item{
+        border-bottom: 1px gray dashed;
+        margin-bottom: 1rem;
+
+        .title{
+            color: $gray;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+        
+        .subtitle{
+            color: $dark;
+            font-size: 1.6rem;
+            font-weight: 600;
+            margin-top: 1px;
+        }
+    }//card-item
+
+}//card-report-info
 
 ///=======================
 /// ====ONGLET DE NAVIGATION
