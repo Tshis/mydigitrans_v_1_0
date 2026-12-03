@@ -1,0 +1,1 @@
+document.addEventListener("DOMContentLoaded",()=>{document.querySelectorAll(".js-modal-open").forEach(t=>{t.addEventListener("click",()=>{var e=document.getElementById(t.dataset.modalTarget);e&&e.classList.add("is-open")})}),document.querySelectorAll(".js-modal-close").forEach(t=>{t.addEventListener("click",()=>{var e=t.closest(".modal");e&&e.classList.remove("is-open")})})});

@@ -13,12 +13,20 @@
 
 		<div class="login-card">
 
-			<form method="post">
+			<form method="post" data-turbo="false">
 
 				
 				{% if error %}
-					<div class="alert alert-danger">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
+					<div class="alert alert-danger flash-message error mb-20">
+						<i class="fa-solid fa-circle-exclamation"></i>
+						{% if error.messageKey == 'Invalid credentials.' %}
+							Identifiants incorrects (email ou mot de passe invalide).
+						{% else %}
+							{{ error.messageKey|trans(error.messageData, 'security') }}
+						{% endif %}
+					</div>
 				{% endif %}
+
 
 				<input type="hidden" name="_csrf_token" data-controller="csrf-protection" value="{{ csrf_token('authenticate') }}">
 

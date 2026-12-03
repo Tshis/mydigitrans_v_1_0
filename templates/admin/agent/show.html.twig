@@ -4,6 +4,7 @@
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/datatable.js" defer></script>
+    <script src="/js/modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -136,6 +137,40 @@
                                 </span>
                             {% endif %}
                         </strong>
+
+                        {% if agent.isOnline and can_manage %}
+                            <a class="btn-refined btn-primary-gradient btn-full js-modal-open mt-30" data-modal-target="force-logout-modal">
+                                <i class="fa-solid fa-power-off"></i> Déconnecter l'agent
+                            </a>
+
+                            <div class="modal" id="force-logout-modal" aria-hidden="true">
+                                <div class="modal-backdrop js-modal-close"></div>
+                                <div class="modal-dialog">
+                                    <div class="modal-header">
+                                        <h3><i class="fa-solid fa-triangle-exclamation text-primary"></i> Confirmation de déconnexion forcée</h3>
+                                        <button type="button" class="modal-close js-modal-close">&times;</button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <p>Voulez-vous vraiment expulser <strong>{{ agent.firstname }} {{ agent.lastname }}
+                                            </strong> de tous ses appareils actifs ?</p>
+                                        <p class="text-danger text-size-12 mt-5">Sa session en cours sera immédiatement fermée et il devra se reconnecter.</p>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn-refined js-modal-close">Annuler</button>
+                                        <form method="post" action="{{ path(route_prefix ~ '_agent_force_logout', {'code': agent.code}) }}" class="inline-form">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('force_logout_' ~ agent.code) }}">
+                                            <button type="submit" class="btn-refined btn-danger-gradient">
+                                                <i class="fa-solid fa-power-off"></i> Confirmer la déconnexion
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+
+
+
+
                     </div>
                 </div>
             </aside>

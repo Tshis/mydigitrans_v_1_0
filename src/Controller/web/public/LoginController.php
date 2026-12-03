@@ -38,11 +38,19 @@ final class LoginController extends AbstractController
         // last username entered by the user
         $lastUsername = $authenticationUtils->getLastUsername();
 
-        return $this->render('public/security/login/index.html.twig', [
-            'page' => 'login',
+        $response = $this->render('public/security/login/index.html.twig', [
+            'page'          => 'login',
             'last_username' => $lastUsername,
-            'error' => $error,
+            'error'         => $error,
         ]);
+
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+
+
+
+
+        return $response;
     } //index
 
 

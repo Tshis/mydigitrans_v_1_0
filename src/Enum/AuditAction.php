@@ -11,6 +11,7 @@ enum AuditAction: string
     case Cancel = 'cancel';
     case Refund = 'refund';
     case Login = 'login';
+    case Logout = 'logout';
     case Delete = 'delete';
     case ConfirmPayment = 'confirm_payment';
     case CancelBooking = 'cancel_booking';

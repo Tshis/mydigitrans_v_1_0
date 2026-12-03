@@ -22,12 +22,18 @@ class UserChecker implements UserCheckerInterface
             throw new CustomUserMessageAccountStatusException('Votre compte est désactivé. Contactez votre administrateur.');
         }
 
+        // Exemption : les Admins d'agence et Super Admins ne sont jamais bloqués par une session existante
+        $roles = $user->getRoles();
+        if (\in_array('ROLE_AGENCY_ADMIN', $roles, true) || \in_array('ROLE_SUPER_ADMIN', $roles, true)) {
+            return;
+        }
+
         if ($user->isOnline()) {
-            $lastLogin = $user->getLastLoginAt();
-            $isStale = null !== $lastLogin && $lastLogin < new \DateTimeImmutable('-12 hours');
+            $lastActivity = $user->getLastLoginAt();
+            $isStale = null === $lastActivity || $lastActivity < new \DateTimeImmutable('-3 minutes');
 
             if (!$isStale) {
-                throw new CustomUserMessageAccountStatusException('Ce compte est déjà connecté sur un autre poste. Déconnectez l\'autre session avant de continuer.');
+                throw new CustomUserMessageAccountStatusException('Ce compte est déjà connecté sur un autre appareil. Déconnectez l\'autre session ou patientez 3 minutes.');
             }
         }
     }

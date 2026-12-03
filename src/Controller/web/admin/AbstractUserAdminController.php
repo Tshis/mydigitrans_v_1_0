@@ -143,4 +143,38 @@ abstract class AbstractUserAdminController extends AbstractAdminController
             'can_manage' => $this->isGranted('user.write', $agent),
         ]);
     }
+
+
+    protected function forceLogoutAction(
+        Request $request,
+        UserManagementService $users,
+        string $code,
+        \Doctrine\ORM\EntityManagerInterface $em,
+        \App\Service\AuditLogger $auditLogger
+    ): Response {
+        $this->denyAccessUnlessGranted('user.write');
+        $actor = $this->actor();
+
+        if (!$this->isCsrfTokenValid('force_logout_' . $code, (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
+        $agent = $users->findAgent($actor, $code) ?? throw $this->createNotFoundException('Collaborateur introuvable.');
+        $agent->setIsOnline(false);
+        $em->persist($agent);
+
+        $auditLogger->log(
+            action: \App\Enum\AuditAction::Logout,
+            entityName: 'User',
+            entityId: $agent->getId(),
+            newValues: ['forced_by' => $actor->getEmail()],
+            actor: $actor,
+            flush: false
+        );
+
+        $em->flush();
+        $this->addFlash('success', sprintf('La session de %s a été réinitialisée : l\'utilisateur est déconnecté de tous les appareils.', $agent->getFullName()));
+
+        return $this->redirectToRoute($this->routePrefix() . '_agent_show', ['code' => $agent->getCode()]);
+    }
 }

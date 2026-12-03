@@ -66,4 +66,10 @@ final class UserController extends AbstractUserAdminController
     ): Response {
         return $this->showAction($users, $agent->getCode());
     } //show
+
+    #[Route('/admin/platform/agent/{code}/force-logout', name: 'admin_platform_agent_force_logout', methods: ['POST'])]
+    public function forceLogout(Request $request, UserManagementService $users, string $code, \Doctrine\ORM\EntityManagerInterface $em, \App\Service\AuditLogger $auditLogger): Response
+    {
+        return $this->forceLogoutAction($request, $users, $code, $em, $auditLogger);
+    }
 }

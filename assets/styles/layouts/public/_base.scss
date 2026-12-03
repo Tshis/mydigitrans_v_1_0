@@ -51,6 +51,37 @@ h2.title{
     font-size: 2.6rem;
 }
 
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+
+    input {
+        width: 100%;
+        padding-right: 2.6rem;
+    }
+
+    .password-toggle-btn {
+        position: absolute;
+        right: 0.75rem;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        cursor: pointer;
+        padding: 0.25rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: color 0.15s ease;
+
+        &:hover {
+            color: #0f172a;
+        }
+    }
+}
+
+
 
 
 
