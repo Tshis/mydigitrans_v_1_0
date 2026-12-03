@@ -309,6 +309,7 @@ final class AgencyCashierReportService
 
                 $rows[] = [
                     'id'          => (int) $cs->getId(),
+                    'code'        => $cs->getCode() ?? sprintf('SES-%s-%s', $cs->getOpenedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'ses-' . $cs->getId()), 0, 6))),
                     'currency'    => $baseCode,
                     'openedAt'    => $cs->getOpenedAt(),
                     'closedAt'    => $cs->getClosedAt(),

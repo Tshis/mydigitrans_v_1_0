@@ -1,4 +1,4 @@
-{# templates/admin/agency/report/financial/cashier_show.html.twig #}
+{# templates/admin/agency/report/cashier/show.html.twig #}
 {% extends "admin/base.html.twig" %}
 
 {% block javascripts %}
@@ -8,7 +8,8 @@
 
 {% block body %}
 	<div
-		class="admin-agency-report-scope container">
+		class="admin-agency-report-scope container"
+	>
 		{# --- HEADER --- #}
 		<header class="header mb-25">
 			<div class="header-main-info">
@@ -69,9 +70,7 @@
 					{% for session in cashier.sessions %}
 						<tr>
 							<td class="monospace">
-								<strong>#{{ session.id }}
-									-
-									{{session.currency}}</strong>
+								<strong>{{ session.code }} ({{ session.currency }})</strong>
 							</td>
 							<td>
 								<div class="mb-10">
@@ -84,12 +83,12 @@
 
 							<td class="text-right">
 								<div class="amount_revenue font-bold">{{ session.expected|number_format(0, ',', ' ') }}
-									<small>{{session.currency}}</small>
+									<small>{{ session.currency }}</small>
 								</div>
 							</td>
 							<td class="text-right">
 								<div class="font-bold text-success-mode">{{ session.received|number_format(0, ',', ' ') }}
-									<small>{{session.currency}}</small>
+									<small>{{ session.currency }}</small>
 								</div>
 							</td>
 							<!-- Calcul dynamique de l'écart -->
@@ -98,7 +97,7 @@
 
 								<div class="font-bold {% if diff < 0 %}text-danger{% else %}text-success{% endif %}">
 									{{ diff|number_format(0, ',', ' ') }}
-									<small>{{session.currency}}</small>
+									<small>{{ session.currency }}</small>
 								</div>
 							</td>
 							<td class="text-center">

@@ -306,7 +306,7 @@ final class AgencyFinancialReportService
             $isCargo = PaymentType::Shipment === $pay->getType();
             $transactions[] = [
                 'time'      => $pay->getCreatedAt()?->format('H:i') ?? '-',
-                'reference' => sprintf('PAY-%04d', (int) $pay->getId()),
+                'reference' => $pay->getCode() ?? sprintf('PAY-%s-%s', $pay->getCreatedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'pay-' . $pay->getId()), 0, 6))),
                 'type'      => $isCargo ? 'cargo' : 'ticket',
                 'label'     => $isCargo ? 'Encaissement Colis Fret' : 'Encaissement Billetterie',
                 'details'   => sprintf('Dossier #%s (%s)', $pay->getReference(), strtoupper($pay->getPaymentMethod()->value)),

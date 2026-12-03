@@ -20,6 +20,9 @@ class CashSession
     #[ORM\Column]
     private ?int $id = null;
 
+    #[ORM\Column(length: 30, unique: true, nullable: true)]
+    private ?string $code = null;
+
     #[ORM\ManyToOne(targetEntity: CashRegister::class)]
     #[ORM\JoinColumn(nullable: false)]
     private ?CashRegister $cashRegister = null;
@@ -55,6 +58,19 @@ class CashSession
     {
         return $this->id;
     }
+
+    public function getCode(): ?string
+    {
+        return $this->code;
+    }
+
+    public function setCode(?string $code): static
+    {
+        $this->code = $code;
+
+        return $this;
+    }
+
 
     public function getCashRegister(): ?CashRegister
     {

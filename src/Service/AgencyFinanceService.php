@@ -252,7 +252,7 @@ final class AgencyFinanceService
                     'timestamp'   => $dt?->getTimestamp() ?? 0,
                     'date'        => $dt?->format('d/m/Y') ?? '-',
                     'time'        => $dt?->format('H\hi') ?? '-',
-                    'reference'   => sprintf('PAY-%04d', (int) $pay->getId()),
+                    'reference'   => $pay->getCode() ?? sprintf('PAY-%s-%s', $pay->getCreatedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'pay-' . $pay->getId()), 0, 6))),
                     'type'        => 'payment',
                     'detail_type' => 'payment',
                     'label'       => $isRes ? 'Encaissement Billet Passager' : 'Encaissement Colis Fret',
@@ -399,7 +399,7 @@ final class AgencyFinanceService
             return [
                 'id'             => $pay->getId(),
                 'type'           => 'payment',
-                'reference'      => sprintf('PAY-%04d', (int) $pay->getId()),
+                'reference'      => $pay->getCode() ?? sprintf('PAY-%s-%s', $pay->getCreatedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'pay-' . $pay->getId()), 0, 6))),
                 'amount'         => number_format((float) $pay->getAmount(), 2, ',', ' '),
                 'amount_raw'     => (float) $pay->getAmount(),
                 'currency'       => (string) $pay->getCurrency()?->getCode(),
@@ -408,7 +408,7 @@ final class AgencyFinanceService
                 'label'          => $isRes ? 'Encaissement Billet Passager' : 'Encaissement Bordereau Fret',
                 'branch_name'    => $pay->getBranch()?->getName() ?? 'Siège Central',
                 'actor'          => sprintf('Document lié : %s', $pay->getReference()),
-                'funding_source' => sprintf('%s %s', $this->formatPaymentMethod($pay->getPaymentMethod()), $pay->getCashSession() ? '— Session #' . $pay->getCashSession()->getId() : ''),
+                'funding_source' => sprintf('%s %s', $this->formatPaymentMethod($pay->getPaymentMethod()), $pay->getCashSession() ? '— Session ' . ($pay->getCashSession()->getCode() ?? sprintf('SES-%s-%s', $pay->getCashSession()->getOpenedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'ses-' . $pay->getCashSession()->getId()), 0, 6)))) : ''),
                 'created_by'     => $pay->getCreatedBy()?->getFullName() ?? 'Système',
                 'confirmed_by'   => $pay->getConfirmedBy()?->getFullName() ?? 'En attente',
                 'description'    => sprintf('Règlement enregistré sur la référence %s (%s).', $pay->getReference(), $this->formatPaymentMethod($pay->getPaymentMethod())),
@@ -523,7 +523,7 @@ final class AgencyFinanceService
 
             $rows[] = [
                 'id'           => $s->getId(),
-                'code'         => sprintf('CS-%s-%04d', $s->getOpenedAt()?->format('Y') ?? date('Y'), (int) $s->getId()),
+                'code'         => $s->getCode() ?? sprintf('SES-%s-%s', $s->getOpenedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'ses-' . $s->getId()), 0, 6))),
                 'branchName'   => (string) $s->getCashRegister()?->getBranch()?->getName(),
                 'registerName' => (string) $s->getCashRegister()?->getName(),
                 'registerCode' => (string) $s->getCashRegister()?->getCode(),
@@ -627,7 +627,7 @@ final class AgencyFinanceService
 
         return [
             'session'     => $session,
-            'sessionCode' => sprintf('CS-%s-%04d', $session->getOpenedAt()?->format('Y') ?? date('Y'), (int) $session->getId()),
+            'sessionCode' => $session->getCode() ?? sprintf('SES-%s-%s', $session->getOpenedAt()?->format('ym') ?? date('ym'), strtoupper(substr(hash('crc32b', 'ses-' . $session->getId()), 0, 6))),
             'theoretical' => $theoretical,
             'operations'  => $opRows,
         ];

@@ -219,6 +219,7 @@
 						<tr>
 							<th>Succursale</th>
 							<th>Guichet de caisse</th>
+							<th>N° Session</th>
 							<th>Caissier</th>
 							<th>Bilan des Encaissements</th>
 							<th>Statut</th>
@@ -234,6 +235,9 @@
 								<td>
 									<strong>{{ s.registerName }}</strong>
 									<span class="sub-meta-text">ID: {{ s.registerCode }}</span>
+								</td>
+								<td>
+									<span class="session-code-text">{{ s.code }}</span>
 								</td>
 								<td>{{ s.cashierName }}</td>
 								<td>

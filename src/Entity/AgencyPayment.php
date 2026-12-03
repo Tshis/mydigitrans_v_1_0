@@ -23,6 +23,10 @@ class AgencyPayment
     #[ORM\Column]
     private ?int $id = null;
 
+    #[ORM\Column(length: 30, unique: true, nullable: true)]
+    private ?string $code = null;
+
+
     #[ORM\Column(enumType: PaymentType::class, length: 30)]
     private PaymentType $type = PaymentType::Reservation;
 
@@ -80,6 +84,19 @@ class AgencyPayment
     {
         return $this->id;
     }
+
+    public function getCode(): ?string
+    {
+        return $this->code;
+    }
+
+    public function setCode(?string $code): static
+    {
+        $this->code = $code;
+
+        return $this;
+    }
+
 
     public function getType(): PaymentType
     {

@@ -45,7 +45,10 @@ final class AgencyCashierService
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly AuditLogger $auditLogger,
+        private readonly ReferenceGenerator $referenceGenerator,
     ) {}
+
+
 
     /**
      * Immatricule un nouveau guichet de caisse (CashRegister).
@@ -166,9 +169,11 @@ final class AgencyCashierService
         $isSelfOpening = $cashier->getId() === $manager->getId();
 
         $session = (new CashSession())
+            ->setCode($this->referenceGenerator->next(CashSession::class, 'code', 'SESS'))
             ->setCashRegister($register)
             ->setOpenedBy($cashier)
             ->setStatus($isSelfOpening ? CashSessionStatus::Opened : CashSessionStatus::Pending);
+
 
         $this->em->persist($session);
 
@@ -814,6 +819,7 @@ final class AgencyCashierService
         $ref = (string) $voucher['reference'];
 
         $payment = (new AgencyPayment())
+            ->setCode($this->referenceGenerator->next(AgencyPayment::class, 'code', 'PAY'))
             ->setType($paymentType)
             ->setReference($ref)
             ->setAmount(number_format($netBookedInCaptured, 2, '.', ''))
@@ -1109,6 +1115,7 @@ final class AgencyCashierService
 
         // Enregistrement du paiement en caisse
         $payment = (new \App\Entity\AgencyPayment())
+            ->setCode($this->referenceGenerator->next(\App\Entity\AgencyPayment::class, 'code', 'PAY'))
             ->setAgency($agency)
             ->setCashSession($session)
             ->setType(\App\Enum\PaymentType::Reservation)
