@@ -58,13 +58,13 @@ class AgencyRegistrationType extends AbstractType
                 'attr' => ['class' => self::INPUT, 'placeholder' => 'Ex: Kinshasa', 'maxlength' => 100],
             ])
             ->add('country', CountryType::class, [
-                'label'             => 'Pays *',
-                'label_attr'        => self::LABEL,
-                'preferred_choices' => ['CD', 'CG', 'AO', 'ZM', 'UG', 'RW', 'BI', 'TZ'],
-                'placeholder'       => '-- Choisir un pays --',
-                'attr'              => ['class' => self::SELECT],
-                'autocomplete'      => true,
-                'tom_select_options' => [
+                'label'                       => 'Pays *',
+                'label_attr'                  => self::LABEL,
+                'preferred_choices'           => ['CD', 'CG', 'AO', 'ZM', 'UG', 'RW', 'BI', 'TZ'],
+                'duplicate_preferred_choices' => false,
+                'placeholder'                 => '-- Choisir un pays --',
+                'autocomplete'                => true,
+                'tom_select_options'          => [
                     'plugins'     => ['dropdown_input'],
                     'placeholder' => 'Rechercher un pays...',
                 ],
