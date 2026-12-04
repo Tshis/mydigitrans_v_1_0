@@ -139,6 +139,30 @@ final class AgencyRegistrationService
             // 4. Son rôle d'administrateur de l'agence
             $this->em->persist((new UserRole())->setUser($owner)->setRole($role)->setAgency($agency)->setAssignedBy($owner));
 
+            // 5. Recherche d'un plan bénéficiant d'une campagne promotionnelle active en base (ex: 30j offerts pendant 6 mois)
+            $activePlans = $this->em->getRepository(\App\Entity\SubscriptionPlan::class)->findBy([
+                'status' => \App\Enum\ActiveStatus::Active,
+            ]);
+
+            $promoPlan = null;
+            foreach ($activePlans as $candidatePlan) {
+                if ($candidatePlan->hasActiveLaunchPromo($now)) {
+                    $promoPlan = $candidatePlan;
+                    break;
+                }
+            }
+
+            if ($promoPlan instanceof \App\Entity\SubscriptionPlan) {
+                $subscription = (new \App\Entity\Subscription())
+                    ->setAgency($agency)
+                    ->setPlan($promoPlan)
+                    ->setStartAt($now)
+                    ->setEndAt($now->modify(sprintf('+%d days', (int) $promoPlan->getPromoTrialDays())))
+                    ->setStatus(\App\Enum\SubscriptionStatus::Active)
+                    ->setCreatedBy($owner);
+                $this->em->persist($subscription);
+            }
+
             return new AgencyRegistrationResult($agency, $headquarters, $owner);
         });
     }

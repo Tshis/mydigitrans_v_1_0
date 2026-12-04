@@ -80,91 +80,68 @@ final class PlatformSeedPlansCommand extends Command
         // =========================================================================
         $io->section('2. Déploiement des forfaits commerciaux d\'infrastructure (Table 36 & 37)');
 
+        $promoStart = new \DateTimeImmutable();
+        $promoEnd = $promoStart->modify('+6 months');
+
         $plansCatalog = [
-            'Essai Gratuit' => [
-                'price' => 0.0,
-                'days' => 14,
-                'branches' => 2,
-                'users' => 3,
-                'buses' => 2,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking']
+            'Découverte' => [
+                'price'           => 50.0,
+                'days'            => 30,
+                'branches'        => 1,
+                'users'           => 4,
+                'buses'           => 3,
+                'currency'        => 'USD',
+                'promoTrialDays'  => null,
+                'promoStartsAt'   => null,
+                'promoEndsAt'     => null,
+                'features'        => ['ticketing', 'cash_management', 'online_booking'],
             ],
-            'Starter' => [
-                'price' => 49.0,
-                'days' => 30,
-                'branches' => 1,
-                'users' => 5,
-                'buses' => 3,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking']
-            ],
-            'Pro' => [
-                'price' => 250.0,
-                'days' => 30,
-                'branches' => 5,
-                'users' => 30,
-                'buses' => 15,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications']
-            ],
-            'Premium' => [
-                'price' => 450.0,
-                'days' => 30,
-                'branches' => 10,
-                'users' => 80,
-                'buses' => 40,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications', 'bus_tracking', 'custom_branding', 'priority_support']
+            'Pro Réseau' => [
+                'price'           => 150.0,
+                'days'            => 30,
+                'branches'        => 5,
+                'users'           => 25,
+                'buses'           => 20,
+                'currency'        => 'USD',
+                'promoTrialDays'  => 30,
+                'promoStartsAt'   => $promoStart,
+                'promoEndsAt'     => $promoEnd,
+                'features'        => [
+                    'ticketing',
+                    'cash_management',
+                    'online_booking',
+                    'shipment_module',
+                    'multi_branch',
+                    'advanced_reports',
+                    'sms_notifications',
+                ],
             ],
             'Entreprise' => [
-                'price' => 900.0,
-                'days' => 30,
-                'branches' => null,
-                'users' => null,
-                'buses' => null,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications', 'bus_tracking', 'custom_branding', 'priority_support', 'api_access']
-            ],
-            'Starter annuel' => [
-                'price' => 490.0,
-                'days' => 365,
-                'branches' => 1,
-                'users' => 5,
-                'buses' => 3,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking']
-            ],
-            'Pro annuel' => [
-                'price' => 2500.0,
-                'days' => 365,
-                'branches' => 5,
-                'users' => 30,
-                'buses' => 15,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications']
-            ],
-            'Premium annuel' => [
-                'price' => 4500.0,
-                'days' => 365,
-                'branches' => 10,
-                'users' => 80,
-                'buses' => 40,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications', 'bus_tracking', 'custom_branding', 'priority_support']
-            ],
-            'Entreprise annuel' => [
-                'price' => 9000.0,
-                'days' => 365,
-                'branches' => null,
-                'users' => null,
-                'buses' => null,
-                'currency' => 'USD',
-                'features' => ['ticketing', 'cash_management', 'online_booking', 'shipment_module', 'multi_branch', 'advanced_reports', 'sms_notifications', 'bus_tracking', 'custom_branding', 'priority_support', 'api_access']
+                'price'           => 350.0,
+                'days'            => 30,
+                'branches'        => null,
+                'users'           => null,
+                'buses'           => null,
+                'currency'        => 'USD',
+                'promoTrialDays'  => null,
+                'promoStartsAt'   => null,
+                'promoEndsAt'     => null,
+                'features'        => [
+                    'ticketing',
+                    'cash_management',
+                    'online_booking',
+                    'shipment_module',
+                    'multi_branch',
+                    'advanced_reports',
+                    'sms_notifications',
+                    'bus_tracking',
+                    'custom_branding',
+                    'priority_support',
+                    'api_access',
+                ],
             ],
         ];
 
-        // Cache local pour éviter de refaire la requête de devise à chaque tour de boucle
         $currenciesCache = [];
 
         foreach ($plansCatalog as $name => $meta) {
@@ -175,12 +152,9 @@ final class PlatformSeedPlansCommand extends Command
                 $plan->setCreatedBy($superAdminRobot);
             }
 
-            // --- RECOUVREMENT DE L'ENTITÉ CURRENCY REQUIS PAR LE MCD ---
             $currencyCode = $meta['currency'];
             if (!isset($currenciesCache[$currencyCode])) {
                 $currency = $this->em->getRepository(\App\Entity\Currency::class)->findOneBy(['code' => $currencyCode]);
-
-                // Si la devise système n'existe pas (ex: USD), on l'initialise à la volée [MCD 18]
                 if (!$currency) {
                     $currency = new \App\Entity\Currency();
                     $currency->setCode($currencyCode);
@@ -193,19 +167,19 @@ final class PlatformSeedPlansCommand extends Command
             }
 
             $plan->setPrice((string) $meta['price']);
-            $plan->setCurrency($currenciesCache[$currencyCode]); // <-- FIX : On passe l'entité Currency complète
+            $plan->setCurrency($currenciesCache[$currencyCode]);
             $plan->setDurationDays((int) $meta['days']);
             $plan->setMaxBranches($meta['branches']);
             $plan->setMaxUsers($meta['users']);
             $plan->setMaxBuses($meta['buses']);
+            $plan->setPromoTrialDays($meta['promoTrialDays']);
+            $plan->setPromoStartsAt($meta['promoStartsAt']);
+            $plan->setPromoEndsAt($meta['promoEndsAt']);
             $plan->setStatus(ActiveStatus::Active);
 
             $this->em->persist($plan);
             $this->em->flush();
 
-            // =========================================================================
-            // 4. ALIGNEMENT DE LA TABLE ASSOCIATIVE "37. PlanFeature"
-            // =========================================================================
             $oldRelations = $this->em->getRepository(PlanFeature::class)->findBy(['plan' => $plan]);
             foreach ($oldRelations as $oldRelation) {
                 $this->em->remove($oldRelation);
@@ -224,8 +198,6 @@ final class PlatformSeedPlansCommand extends Command
             }
         }
 
-
-        $this->em->flush();
         $io->success('Succès complet ! Le catalogue mondial des forfaits SaaS et des verrous applicatifs a été déployé.');
 
         return Command::SUCCESS;

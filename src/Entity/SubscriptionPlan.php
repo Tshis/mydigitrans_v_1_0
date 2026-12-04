@@ -56,6 +56,16 @@ class SubscriptionPlan
     #[ORM\OneToMany(targetEntity: PlanFeature::class, mappedBy: 'plan')]
     private Collection $planFeatures;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $promoTrialDays = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $promoStartsAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $promoEndsAt = null;
+
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -201,5 +211,61 @@ class SubscriptionPlan
         $this->planFeatures->removeElement($planFeature);
 
         return $this;
+    }
+
+    public function getPromoTrialDays(): ?int
+    {
+        return $this->promoTrialDays;
+    }
+
+    public function setPromoTrialDays(?int $promoTrialDays): static
+    {
+        $this->promoTrialDays = $promoTrialDays;
+
+        return $this;
+    }
+
+    public function getPromoStartsAt(): ?\DateTimeImmutable
+    {
+        return $this->promoStartsAt;
+    }
+
+    public function setPromoStartsAt(?\DateTimeImmutable $promoStartsAt): static
+    {
+        $this->promoStartsAt = $promoStartsAt;
+
+        return $this;
+    }
+
+    public function getPromoEndsAt(): ?\DateTimeImmutable
+    {
+        return $this->promoEndsAt;
+    }
+
+    public function setPromoEndsAt(?\DateTimeImmutable $promoEndsAt): static
+    {
+        $this->promoEndsAt = $promoEndsAt;
+
+        return $this;
+    }
+
+    /**
+     * Vérifie si la promotion d'essai gratuit est actuellement en cours (fenêtre de campagne de 6 mois).
+     */
+    public function hasActiveLaunchPromo(?\DateTimeImmutable $at = null): bool
+    {
+        $at ??= new \DateTimeImmutable();
+
+        if (null === $this->promoTrialDays || $this->promoTrialDays <= 0) {
+            return false;
+        }
+        if (null !== $this->promoStartsAt && $at < $this->promoStartsAt) {
+            return false;
+        }
+        if (null !== $this->promoEndsAt && $at >= $this->promoEndsAt) {
+            return false;
+        }
+
+        return true;
     }
 }
