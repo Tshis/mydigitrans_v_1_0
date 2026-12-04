@@ -47,26 +47,26 @@ class UserAuthenticator extends AbstractLoginFormAuthenticator
     {
         $user = $token->getUser();
 
-        if ($user instanceof User) {
-            $user->setLastLoginAt(new \DateTimeImmutable());
-            $user->setIsOnline(true);
-            $this->em->flush();
-        }
-
         if ($targetPath = $this->getTargetPath($request->getSession(), $firewallName)) {
-            return new RedirectResponse($targetPath);
+            $this->removeTargetPath($request->getSession(), $firewallName);
+
+            // Ignorer les URLs techniques, logout ou login comme cible de redirection
+            $path = (string) parse_url($targetPath, PHP_URL_PATH);
+            if ('' !== $path && !str_starts_with($path, '/login') && !str_starts_with($path, '/logout') && !str_starts_with($path, '/_')) {
+                return new RedirectResponse($targetPath);
+            }
         }
 
-        // À adapter : remplace ces noms de routes par tes vrais tableaux de bord.
         $route = match ($user instanceof User ? $user->getUserType() : null) {
             UserType::Platform => 'admin_platform_dashboard',
-            UserType::Agency => 'admin_agency_dashboard',
-            UserType::Partner => 'admin_partner_dashboard_index',
-            default => 'security_login_index',
+            UserType::Agency   => 'admin_agency_dashboard',
+            UserType::Partner  => 'admin_partner_dashboard_index',
+            default            => 'public_home',
         };
 
         return new RedirectResponse($this->urlGenerator->generate($route));
     }
+
 
     protected function getLoginUrl(Request $request): string
     {

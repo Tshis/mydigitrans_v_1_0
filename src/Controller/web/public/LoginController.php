@@ -14,44 +14,31 @@ final class LoginController extends AbstractController
     #[Route('/login', name: 'security_login_index')]
     public function index(AuthenticationUtils $authenticationUtils): Response
     {
-        /**
-         * @var User
-         */
         $user = $this->getUser();
 
-        if ($user !== null) {
-            // À adapter : remplace ces noms de routes par tes vrais tableaux de bord.
-            $route = match ($user instanceof User ? $user->getUserType() : null) {
+        if ($user instanceof User) {
+            $route = match ($user->getUserType()) {
                 UserType::Platform => 'admin_platform_dashboard',
-                UserType::Agency => 'admin_agency_dashboard',
-                UserType::Partner => 'admin_partner_dashboard_index',
-                default => 'security_login_index',
+                UserType::Agency   => 'admin_agency_dashboard',
+                UserType::Partner  => 'admin_partner_dashboard_index',
+                default            => null,
             };
 
-            return $this->redirectToRoute($route);
+            if (null !== $route) {
+                return $this->redirectToRoute($route);
+            }
         }
 
-
-        // get the login error if there is one
         $error = $authenticationUtils->getLastAuthenticationError();
-
-        // last username entered by the user
         $lastUsername = $authenticationUtils->getLastUsername();
 
-        $response = $this->render('public/security/login/index.html.twig', [
+        return $this->render('public/security/login/index.html.twig', [
             'page'          => 'login',
             'last_username' => $lastUsername,
             'error'         => $error,
         ]);
+    }
 
-        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-        $response->headers->set('Pragma', 'no-cache');
-
-
-
-
-        return $response;
-    } //index
 
 
     #[Route('/logout', name: 'security_login_logout')]
