@@ -452,6 +452,48 @@ body#admin{
 
 }//card-report-info
 
+/////Bandeau pour rappel aux agences
+
+.subscription-status-banner {
+    padding: 8px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba($dark, 0.08);
+
+    .banner-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    &.is-info {
+        background: rgba($success, 0.1);
+        color: darken($success, 12%);
+    }
+
+    &.is-warning {
+        background: rgba($primary, 0.14);
+        color: darken($primary, 15%);
+        font-weight: 600;
+    }
+}
+
+body.dark .subscription-status-banner {
+    border-bottom-color: $dm-border;
+
+    &.is-info {
+        background: rgba($success, 0.16);
+        color: lighten($success, 18%);
+    }
+
+    &.is-warning {
+        background: rgba($primary, 0.2);
+        color: lighten($primary, 15%);
+    }
+}
+///////Bandeau pour rappel aux agences
+
 ///=======================
 /// ====ONGLET DE NAVIGATION
 /// =====================

@@ -4,7 +4,6 @@
 {% block body %}
     <div class="mb-40">
 
-        {# --- HEADER SANS CONTAINER (PLEINE LARGEUR VISUELLE) --- #}
         <header class="page-header mb-45">
             <div class="header-main-info container text-center">
                 <h1>Sélectionnez votre Plan d'Abonnement</h1>
@@ -12,46 +11,48 @@
             </div>
         </header>
 
-        {# --- GRILLE DES CARTES DE TARIFS --- #}
         <div class="pricing-plans-scope container">
             {% for plan in platform_plans %}
-                <div class="pricing-plan-factory-card {{ plan.name == 'pro' ? 'pro' : '' }}">
+                {% set is_featured = plan.has_promo or (plan.name|lower == 'pro réseau') %}
+                <div class="pricing-plan-factory-card {{ is_featured ? 'pro' : '' }}">
                     <div class="plan-header-meta">
-                        <span class="plan-badge-type">{{ plan.level }}</span>
+                        <span class="plan-badge-type">
+                            {% if plan.has_promo %}
+                                <i class="fa-solid fa-gift"></i> OFFRE DE LANCEMENT — {{ plan.promo_trial_days }} JOURS GRATUITS
+                            {% else %}
+                                {{ plan.level }}
+                            {% endif %}
+                        </span>
                         <h3 class="plan-name-title">{{ plan.name|upper }}</h3>
                         <div class="plan-price-tag">
-                            <span class="amount">{{ plan.price|number_format(0) }}
-                                {{ plan.currency }}</span>
-                            <span class="period">/
-                                {{ plan.duration_days }}
-                                jours</span>
+                            {% if plan.has_promo %}
+                                <span class="amount">0 {{ plan.currency }}</span>
+                                <span class="period">/ {{ plan.promo_trial_days }} jours offerts (puis {{ plan.price|number_format(0) }} {{ plan.currency }}/{{ plan.duration_days }}j)</span>
+                            {% else %}
+                                <span class="amount">{{ plan.price|number_format(0) }} {{ plan.currency }}</span>
+                                <span class="period">/ {{ plan.duration_days }} jours</span>
+                            {% endif %}
                         </div>
                     </div>
+
                     <div class="plan-features-list-wrapper">
                         <label class="admin-bus-layout-add-label">Limitations Forfait d'Usine :</label>
                         <ul class="features-bullet-list metric-limits-list">
                             <li>
                                 <i class="fa-solid fa-code-branch text-primary-mode"></i>
-                                Gares autorisées :
-                                <strong>{{
-								plan.max_branches }}</strong>
+                                Gares autorisées : <strong>{{ plan.max_branches }}</strong>
                             </li>
                             <li>
                                 <i class="fa-solid fa-bus-simple text-primary-mode"></i>
-                                Flotte maximum :
-                                <strong>{{
-								plan.max_buses }}</strong>
+                                Flotte maximum : <strong>{{ plan.max_buses }}</strong>
                             </li>
                             <li>
                                 <i class="fa-solid fa-users text-primary-mode"></i>
-                                Utilisateurs max :
-                                <strong>{{
-								plan.max_users }}</strong>
+                                Utilisateurs max : <strong>{{ plan.max_users }}</strong>
                             </li>
                         </ul>
 
-                        <label class="admin-bus-layout-add-label section-divider-label">Modules Applicatifs Activés
-                            :</label>
+                        <label class="admin-bus-layout-add-label section-divider-label">Modules Applicatifs Activés :</label>
                         <ul class="features-bullet-list">
                             {% for code, name in plan.features %}
                                 <li>
@@ -61,12 +62,18 @@
                             {% endfor %}
                         </ul>
                     </div>
+
                     <div class="plan-action-footer-zone">
-                        {# Soumission finale du contrat d'agence #}
                         <form action="{{ path('public_agency_subscribe_finalize') }}" method="POST" class="mt-20">
+                            <input type="hidden" name="_token" value="{{ csrf_token('agency_subscribe_finalize') }}">
                             <input type="hidden" name="plan_id" value="{{ plan.id }}">
-                            <button type="submit" class="btn-refined {% if plan.name == 'pro' %}btn-primary-gradient{% else %}btn-dark-gradient{% endif %} w-100-percent btn-full">
-                                <i class="fa-solid fa-circle-check"></i> Activer le plan {{ plan.name }}
+                            <button type="submit" class="btn-refined {{ is_featured ? 'btn-primary-gradient' : 'btn-dark-gradient' }} w-100-percent btn-full">
+                                <i class="fa-solid fa-circle-check"></i>
+                                {% if plan.has_promo %}
+                                    Profiter des {{ plan.promo_trial_days }} jours gratuits ({{ plan.name }})
+                                {% else %}
+                                    Activer le plan {{ plan.name }}
+                                {% endif %}
                             </button>
                         </form>
                     </div>

@@ -43,6 +43,23 @@
 
 				{% include 'admin/partials/_topbar.html.twig' %}
 
+				{% if is_agency_user and app.user.agency %}
+					{% set sub_banner = plan_catalog.activeSubscriptionBanner(app.user.agency) %}
+					{% if sub_banner %}
+						<div class="subscription-status-banner {{ sub_banner.isExpiringSoon ? 'is-warning' : 'is-info' }}">
+							<div class="container banner-inner">
+								<span>
+									<i class="fa-solid {{ sub_banner.isExpiringSoon ? 'fa-triangle-exclamation' : 'fa-shield-halved' }}"></i>
+									Forfait <strong>{{ sub_banner.planName }}</strong> —
+									<strong>{{ sub_banner.daysRemaining }} jour{{ sub_banner.daysRemaining > 1 ? 's' : '' }} restant{{ sub_banner.daysRemaining > 1 ? 's' : '' }}</strong>
+									(échéance le {{ sub_banner.endAt|date('d/m/Y') }}).
+								</span>
+							</div>
+						</div>
+					{% endif %}
+				{% endif %}
+
+
 				{% block body %}{% endblock %}
 
 				{% include 'admin/partials/_footer.html.twig' %}

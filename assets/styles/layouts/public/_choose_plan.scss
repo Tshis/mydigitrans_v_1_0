@@ -1,106 +1,245 @@
 @use '../../abstract/variables' as *;
 
-.pricing-plans-scope{
-     
+.pricing-plans-scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    align-items: stretch;
+    width: 100%;
+    gap: 2rem;
+    padding-block: 1.5rem;
 
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        width: 100%;
-        gap: 1.5rem;
+    .pricing-plan-factory-card {
+        position: relative;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: $white;
+        border: 1px solid rgba($mute, 0.8);
+        border-top: 5px solid $dark;
+        border-radius: 16px;
+        padding: 28px 24px;
+        box-shadow: 0 8px 24px rgba($dark, 0.05);
+        transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 
-        
-        .pricing-plan-factory-card{
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            min-height: 400px;
-            border-top: 4px solid $dark;
-            border-bottom: 4px solid $mute;
-            background: $white !important;
-            padding: 24px;
-            border-radius: 8px;
-            box-shadow: rgba(0, 0, 0, 0.02) 0px 1px 3px 0px, rgba(27, 31, 35, 0.15) 0px 0px 0px 1px;
-            transform: scale(0.9);
-            &.pro{
-                transform: scale(1.05);
-                border-top: 4px solid $primary;
+        &:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 18px 36px rgba($dark, 0.1);
+        }
+
+        // Carte mise en avant (Pro Réseau / Offre de lancement)
+        &.pro {
+            border-color: rgba($primary, 0.45);
+            border-top: 6px solid $primary;
+            background: linear-gradient(180deg, rgba($primary, 0.03) 0%, $white 28%);
+            box-shadow: 0 16px 40px rgba($primary, 0.14);
+
+            @media (min-width: 992px) {
+                transform: translateY(-10px);
+
+                &:hover {
+                    transform: translateY(-16px);
+                }
             }
-           
-            .plan-header-meta {
-                text-align: center;
-                margin-bottom: 20px;
-                padding-bottom: 15px;
-                border-bottom: 1px dashed rgba($mute, 0.6);
 
-                .plan-badge-type {
+            .plan-header-meta .plan-badge-type {
+                background: linear-gradient(135deg, $primary 0%, darken($primary, 12%) 100%);
+                color: $white;
+                box-shadow: 0 4px 12px rgba($primary, 0.28);
+            }
+        }
+
+        .plan-header-meta {
+            text-align: center;
+            margin-bottom: 22px;
+            padding-bottom: 20px;
+            border-bottom: 1px dashed rgba($mute, 0.85);
+
+            .plan-badge-type {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                color: $dark;
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: 0.4px;
+                text-transform: uppercase;
+                background: rgba($gray, 0.1);
+                padding: 6px 12px;
+                border-radius: 999px;
+            }
+
+            .plan-name-title {
+                font-size: 1.5rem;
+                font-weight: 900;
+                letter-spacing: 0.5px;
+                color: $dark;
+                margin: 14px 0 10px;
+            }
+
+            .plan-price-tag {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+
+                .amount {
+                    font-size: 2.35rem;
+                    font-weight: 900;
+                    line-height: 1.1;
+                    color: $primary;
+                    font-family: 'JetBrains Mono', monospace;
+                }
+
+                .period {
+                    font-size: 12.5px;
                     color: $gray;
-                    font-size: 10px;
-                    font-weight: 800;
-                    text-transform: uppercase;
-                    background: rgba($gray, 0.08);
-                    padding: 4px 8px;
-                    border-radius: 4px;
+                    font-weight: 600;
+                    line-height: 1.4;
                 }
+            }
+        }
 
-                .plan-name-title {
-                    font-size: 1.4rem;
-                    font-weight: 800;
-                    color: $dark;
-                    margin: 10px 0;
-                }
+        .plan-features-list-wrapper {
+            flex: 1;
 
-                .plan-price-tag{
-                    .amount {
-                        font-size: 2.2rem;
-                        font-weight: 900;
-                        color: $primary;
-                        font-family: monospace;
-                    }
-
-                    .period {
-                        font-size: 12px;
-                        color: $gray;
-                        font-weight: 700;
-                    }
-                }
-
+            .admin-bus-layout-add-label {
+                display: block;
+                font-size: 11px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                color: $gray;
+                margin-bottom: 10px;
             }
 
             .section-divider-label {
                 margin-top: 20px;
-                padding-top: 10px;
-                border-top: 1px dashed rgba($mute, .5);
-                display: block;
+                padding-top: 16px;
+                border-top: 1px dashed rgba($mute, 0.75);
             }
-           
-            .features-bullet-list {
-                font-size: 12px;
-                display: flex;
-                flex-direction: column;
-                list-style: none;
-                padding: 0px;
-                margin: 10px 0px 0px;
-                gap: 12px;
-                background: $white;
+        }
 
-                li {
-                    font-size: 12.5px;
+        .features-bullet-list {
+            display: flex;
+            flex-direction: column;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            gap: 11px;
+            background: transparent;
+
+            li {
+                font-size: 13px;
+                color: $dark;
+                font-weight: 500;
+                line-height: 1.4;
+                display: flex;
+                align-items: flex-start;
+                gap: 10px;
+
+                i {
+                    margin-top: 2px;
+                    font-size: 14px;
+                    flex-shrink: 0;
+                }
+
+                strong {
+                    font-weight: 800;
                     color: $dark;
-                    font-weight: 700;
-                    display: flex;
-                    align-items: center;
-                    gap: 8px;
                 }
             }
 
-            .plan-action-footer-zone {
-                margin-top: 25px;
-                padding-top: 15px;
-                border-top: 1px solid rgba($mute, 0.5);
+            &.metric-limits-list {
+                background: rgba($gray, 0.04);
+                padding: 12px 14px;
+                border-radius: 10px;
+                border: 1px solid rgba($mute, 0.5);
             }
-        }//plan
+        }
+
+        .plan-action-footer-zone {
+            margin-top: 26px;
+            padding-top: 18px;
+            border-top: 1px solid rgba($mute, 0.6);
+
+            .btn-refined {
+                width: 100%;
+                padding: 13px 18px;
+                border-radius: 12px;
+                font-size: 13.5px;
+                font-weight: 800;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                border: none;
+                cursor: pointer;
+                transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+                &.btn-primary-gradient {
+                    background: linear-gradient(135deg, $primary 0%, darken($primary, 14%) 100%);
+                    color: $white;
+                    box-shadow: 0 6px 18px rgba($primary, 0.32);
+
+                    &:hover {
+                        transform: translateY(-2px);
+                        box-shadow: 0 10px 24px rgba($primary, 0.42);
+                    }
+                }
+
+                &.btn-dark-gradient {
+                    background: linear-gradient(135deg, $dark 0%, lighten($dark, 12%) 100%);
+                    color: $white;
+                    box-shadow: 0 4px 12px rgba($dark, 0.2);
+
+                    &:hover {
+                        transform: translateY(-2px);
+                        box-shadow: 0 8px 18px rgba($dark, 0.3);
+                    }
+                }
+            }
+        }
+    }
 }
 
+// Support Mode Sombre
+body.dark .pricing-plans-scope {
+    .pricing-plan-factory-card {
+        background: $dm-bg-surface;
+        border-color: $dm-border;
 
+        &.pro {
+            border-color: $primary;
+            background: linear-gradient(180deg, rgba($primary, 0.12) 0%, $dm-bg-surface 32%);
+        }
 
+        .plan-header-meta {
+            border-bottom-color: $dm-border;
+
+            .plan-name-title {
+                color: $dm-text;
+            }
+
+            .plan-price-tag .period {
+                color: $dm-text-mute;
+            }
+        }
+
+        .features-bullet-list {
+            li,
+            li strong {
+                color: $dm-text;
+            }
+
+            &.metric-limits-list {
+                background: rgba($white, 0.03);
+                border-color: $dm-border;
+            }
+        }
+
+        .plan-action-footer-zone {
+            border-top-color: $dm-border;
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 namespace App\Controller\web\public;
 
-
+use App\Entity\Agency;
 use App\Dto\public\agency\AgencyRegistrationData;
 use App\Exception\AgencyRegistrationException;
 use App\Form\AgencyRegistrationType;
@@ -113,4 +113,70 @@ final class AgencyController extends AbstractController
             'platform_plans' => $catalog->activePlans(),
         ]);
     } //choose_plan
+
+
+    #[Route('/agence/finaliser-abonnement', name: 'public_agency_subscribe_finalize', methods: ['POST'])]
+    public function subscribeFinalize(
+        Request $request,
+        \Doctrine\ORM\EntityManagerInterface $em
+    ): Response {
+        $agencyId = $request->getSession()->get(self::ONBOARDING_SESSION_KEY);
+        if (!$agencyId) {
+            $this->addFlash('warning', 'Session d\'inscription expirée. Veuillez vous connecter ou créer votre agence.');
+            return $this->redirectToRoute('security_login_index');
+        }
+
+        if (!$this->isCsrfTokenValid('agency_subscribe_finalize', (string) $request->request->get('_token'))) {
+            $this->addFlash('danger', 'Jeton de sécurité invalide. Veuillez réessayer.');
+            return $this->redirectToRoute('public_agency_choose_plan');
+        }
+
+        $agency = $em->getRepository(\App\Entity\Agency::class)->find((int) $agencyId);
+        $planId = (int) $request->request->get('plan_id', 0);
+        $plan = $em->getRepository(\App\Entity\SubscriptionPlan::class)->find($planId);
+
+        if (!$agency instanceof \App\Entity\Agency || !$plan instanceof \App\Entity\SubscriptionPlan || \App\Enum\ActiveStatus::Active !== $plan->getStatus()) {
+            $this->addFlash('danger', 'Le forfait sélectionné est invalide ou indisponible.');
+            return $this->redirectToRoute('public_agency_choose_plan');
+        }
+
+        $owner = $em->getRepository(\App\Entity\User::class)->findOneBy([
+            'agency'   => $agency,
+            'userType' => \App\Enum\UserType::Agency,
+        ], ['id' => 'ASC']);
+
+        $now = new \DateTimeImmutable();
+        $hasPromo = $plan->hasActiveLaunchPromo($now);
+        $durationDays = $hasPromo ? (int) $plan->getPromoTrialDays() : (int) $plan->getDurationDays();
+
+        $subscription = (new \App\Entity\Subscription())
+            ->setAgency($agency)
+            ->setPlan($plan)
+            ->setStartAt($now)
+            ->setEndAt($now->modify(sprintf('+%d days', $durationDays)))
+            ->setStatus($hasPromo ? \App\Enum\SubscriptionStatus::Active : \App\Enum\SubscriptionStatus::Suspended)
+            ->setCreatedBy($owner ?? throw new \LogicException('Responsable d\'agence introuvable.'));
+
+        $em->persist($subscription);
+        $em->flush();
+
+        $request->getSession()->remove(self::ONBOARDING_SESSION_KEY);
+
+        if ($hasPromo) {
+            $this->addFlash('success', sprintf(
+                'Félicitations ! Votre forfait %s est activé gratuitement pendant %d jours (offre de lancement). Connectez-vous pour démarrer.',
+                $plan->getName(),
+                $durationDays
+            ));
+        } else {
+            $this->addFlash('info', sprintf(
+                'Votre demande de souscription au forfait %s (%s %s) est enregistrée. Connectez-vous pour finaliser le règlement et activer votre espace.',
+                $plan->getName(),
+                $plan->getPrice(),
+                $plan->getCurrency()?->getCode()
+            ));
+        }
+
+        return $this->redirectToRoute('security_login_index');
+    }
 }
