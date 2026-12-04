@@ -17,10 +17,10 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
-    name: 'app:platform:seed-plans',
+    name: 'app:platform:seed-subscription-plans',
     description: 'Initialise le catalogue d\'usine des modules applicatifs et des plans d\'abonnement SaaS sous la signature du Super Admin.',
 )]
-final class PlatformSeedPlansCommand extends Command
+final class PlatformSeedSubscriptionPlans extends Command
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -88,7 +88,7 @@ final class PlatformSeedPlansCommand extends Command
                 'price'           => 50.0,
                 'days'            => 30,
                 'branches'        => 1,
-                'users'           => 4,
+                'users'           => 10,
                 'buses'           => 3,
                 'currency'        => 'USD',
                 'promoTrialDays'  => null,
@@ -113,7 +113,7 @@ final class PlatformSeedPlansCommand extends Command
                     'shipment_module',
                     'multi_branch',
                     'advanced_reports',
-                    'sms_notifications',
+                    /* 'sms_notifications', */
                 ],
             ],
             'Entreprise' => [
@@ -198,6 +198,7 @@ final class PlatformSeedPlansCommand extends Command
             }
         }
 
+        $this->em->flush();
         $io->success('Succès complet ! Le catalogue mondial des forfaits SaaS et des verrous applicatifs a été déployé.');
 
         return Command::SUCCESS;
