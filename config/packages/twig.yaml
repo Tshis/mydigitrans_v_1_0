@@ -5,6 +5,7 @@ twig:
         app_phone_number: "+243 85 50 63 200"
         app_whatsapp_phone_number: "+243 85 50 63 200"
         app_mail: "support@mydigitrans.com"
+        agency_quota: '@App\Service\AgencyQuotaGuard'
 
 when@test:
     twig:

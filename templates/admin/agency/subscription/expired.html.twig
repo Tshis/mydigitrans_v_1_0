@@ -1,0 +1,82 @@
+{# templates/admin/agency/subscription/expired.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block body %}
+    <div class="admin-agency-subscription-expired-scope container">
+        <div class="expired-hero-card mb-25">
+            <div class="expired-icon-badge">
+                <i class="fa-solid fa-calendar-xmark"></i>
+            </div>
+            <div class="expired-hero-content">
+                <span class="status-pill-expired">ABONNEMENT ÉCHU / INACTIF</span>
+                <h1>Accès suspendu — Renouvellement requis</h1>
+                <p class="subtitle">
+                    L'abonnement de la compagnie <strong>{{ agency ? agency.name : 'votre agence' }}</strong>
+                    {% if last_subscription and last_subscription.endAt %}
+                        a expiré le <strong>{{ last_subscription.endAt|date('d/m/Y à H:i') }}</strong>
+                        (Forfait : <strong>{{ last_subscription.plan.name|upper }}</strong>).
+                    {% else %}
+                        n'est pas actif actuellement.
+                    {% endif %}
+                </p>
+                <p class="sub-note">
+                    {% if is_agency_admin %}
+                        Veuillez choisir ou renouveler un forfait ci-dessous et contacter le support MyDigitrans pour réactiver immédiatement l'ensemble de vos guichets et succursales.
+                    {% else %}
+                        Veuillez informer votre <strong>Administrateur d'Agence</strong> ou votre <strong>Directeur Général</strong> afin qu'il procède au renouvellement de la licence.
+                    {% endif %}
+                </p>
+            </div>
+            <div class="expired-hero-actions">
+                <a href="{{ path('admin_agency_dashboard') }}" class="btn-refined btn-primary-gradient">
+                    <i class="fa-solid fa-rotate"></i> Vérifier la réactivation
+                </a>
+                <a href="{{ path('security_login_logout') }}" class="btn-refined btn-danger-gradient">
+                    <i class="fa-solid fa-right-from-bracket"></i> Se déconnecter
+                </a>
+            </div>
+        </div>
+
+        {% if plans is not empty %}
+            <div class="plans-section-header mb-20">
+                <h2><i class="fa-solid fa-layer-group text-primary"></i> Forfaits disponibles pour le renouvellement</h2>
+                <p>Contactez l'équipe commerciale MyDigitrans avec le code de votre compagnie (<strong>{{ agency ? agency.code : '-' }}</strong>) pour activer votre couverture.</p>
+            </div>
+
+            <div class="plans-grid">
+                {% for plan in plans %}
+                    <div class="plan-card {{ last_subscription and last_subscription.plan.id == plan.id ? 'is-current' : '' }}">
+                        <div class="plan-card-header">
+                            <span class="plan-level-tag">{{ plan.level }}</span>
+                            {% if last_subscription and last_subscription.plan.id == plan.id %}
+                                <span class="plan-previous-tag">Dernier forfait</span>
+                            {% endif %}
+                        </div>
+
+                        <h3 class="plan-name">{{ plan.name|capitalize }}</h3>
+
+                        <div class="plan-price">
+                            <strong>{{ plan.price|number_format(2, ',', ' ') }}</strong>
+                            <span>{{ plan.currency }} / {{ plan.duration_days }} jours</span>
+                        </div>
+
+                        <ul class="plan-quotas">
+                            <li><i class="fa-solid fa-building"></i> Succursales : <strong>{{ plan.max_branches }}</strong></li>
+                            <li><i class="fa-solid fa-bus"></i> Véhicules / Bus : <strong>{{ plan.max_buses }}</strong></li>
+                            <li><i class="fa-solid fa-users"></i> Utilisateurs / Agents : <strong>{{ plan.max_users }}</strong></li>
+                        </ul>
+
+                        {% if plan.features is not empty %}
+                            <hr class="plan-divider">
+                            <ul class="plan-features">
+                                {% for featName in plan.features %}
+                                    <li><i class="fa-solid fa-circle-check text-success"></i> {{ featName }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

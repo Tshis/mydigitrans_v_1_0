@@ -7,13 +7,6 @@
 		<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
 		<link rel="icon" href="/img-core/favicon.png">
-		<meta name="theme-color" content="#ef6e17"/>
-
-		{# <link href="https://jsdelivr.net" rel="stylesheet">
-		<script src="https://jsdelivr.net" defer></script> #}
-		{# <script src="/js/country-autocomplete.js" defer></script> #}
-
-
 
 		<title>
 			{% block title %}My DigiTrans |
@@ -39,19 +32,18 @@
 		{# 🚨 L'INCLUSION DU COMPOSANT PARTIAL D'ALERTE #}
 		{% include 'partials/_flash_messages.html.twig' %}
 
-		<div class="admin-layout" id="adminContainer">
+		{% set is_agency_user = app.user and app.user.userType.value == 'agency' %}
+		{% set can_show_sidebar = not is_agency_user or (app.user.agency and agency_quota.hasActiveSubscription(app.user.agency)) %}
 
+		<div class="admin-layout {{ not can_show_sidebar ? 'no-sidebar' : '' }}" id="adminContainer">
 
 			{% include 'admin/partials/_sidebar.html.twig' %}
-
 
 			<div class="main-wrapper">
 
 				{% include 'admin/partials/_topbar.html.twig' %}
 
-
 				{% block body %}{% endblock %}
-
 
 				{% include 'admin/partials/_footer.html.twig' %}
 
@@ -60,7 +52,6 @@
 
 		</div>
 		<!--admin-layout-->
-
 
 	</body>
 

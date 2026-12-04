@@ -19,6 +19,7 @@ final class BranchController extends AbstractAdminController
 {
     public function __construct(
         private readonly BranchService $branchService,
+        private readonly \App\Service\AgencyQuotaGuard $quotaGuard,
     ) {}
 
     protected function scope(): Scope
@@ -52,6 +53,7 @@ final class BranchController extends AbstractAdminController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
+                $this->quotaGuard->assertCanCreateBranch($agency);
                 $branch = $this->branchService->createBranch($actor, $agency, $dto);
                 $this->addFlash('success', sprintf('La succursale « %s » (%s) a été ouverte avec succès.', $branch->getName(), $branch->getCode()));
 
@@ -112,8 +114,16 @@ final class BranchController extends AbstractAdminController
             }
 
             $newStatus = (string) $request->request->get('branch_status', 'active');
-            $this->branchService->updateStatus($branch, $newStatus);
-            $this->addFlash('success', sprintf('Le statut de la succursale %s a été mis à jour.', $branch->getName()));
+
+            try {
+                if ('active' === $newStatus && \App\Enum\BranchStatus::Closed === $branch->getStatus()) {
+                    $this->quotaGuard->assertCanCreateBranch($branch->getAgency());
+                }
+                $this->branchService->updateStatus($branch, $newStatus);
+                $this->addFlash('success', sprintf('Le statut de la succursale %s a été mis à jour.', $branch->getName()));
+            } catch (\DomainException $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
 
             return $this->redirectToRoute('admin_agency_branch_show', ['code' => $branch->getCode()]);
         }
@@ -122,6 +132,7 @@ final class BranchController extends AbstractAdminController
             'page' => 'branch',
         ] + $this->branchService->getBranchProfile($branch));
     }
+
 
     private function requireAgencyBranch(string $code): Branch
     {

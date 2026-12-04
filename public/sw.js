@@ -1,15 +1,12 @@
 // public/sw.js
 
 // 🚨 ON CHANGE LE NOM DE LA CLÉ POUR FORCER L'INCRÉMENTATION D'USINE
-//date du 03/12/2026 à 10H22 LSHI derniere modification
+//date du 04/12/2026 à 11H23 LSHI derniere modification
 
 const CACHE_NAME = 'mydigitrans-v1.0-cache'; 
 const ASSETS_TO_CACHE = [
     // 0. Les points d'entrée et liens structurels d'usine
     '/',
-    '/login',
-    '/business',
-    '/agence/inscription',
     '/manifest.json', 
 
     

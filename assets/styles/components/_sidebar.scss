@@ -187,6 +187,29 @@
 
 }//sidebar
 
+// À ajouter à la fin de _sidebar.scss (avant body.dark)
+.admin-layout.no-sidebar {
+    .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        transform: translateX(-100%);
+        pointer-events: none;
+
+        &.mobile-active {
+            transform: translateX(0);
+            pointer-events: auto;
+        }
+    }
+
+    .main-wrapper {
+        margin-left: 0 !important;
+        width: 100% !important;
+    }
+}
+
+
 /* ===============================
 DARK MODE
 =================================*/

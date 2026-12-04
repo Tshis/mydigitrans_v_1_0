@@ -21,6 +21,7 @@ final class BusController extends AbstractAdminController
 {
     public function __construct(
         private readonly FleetService $fleetService,
+        private readonly \App\Service\AgencyQuotaGuard $quotaGuard,
     ) {}
 
     protected function scope(): Scope
@@ -57,6 +58,7 @@ final class BusController extends AbstractAdminController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
+                $this->quotaGuard->assertCanCreateBus($actor->getAgency());
                 $bus = $this->fleetService->createBus($actor, $dto);
 
                 $this->addFlash('success', sprintf(

@@ -29,6 +29,7 @@ final class UserManagementService
         private readonly EntityManagerInterface $em,
         private readonly UserPasswordHasherInterface $passwordHasher,
         private readonly PermissionResolver $permissions,
+        private readonly AgencyQuotaGuard $quotaGuard
     ) {}
 
     public static function scopeOf(User $actor): Scope
@@ -167,6 +168,16 @@ final class UserManagementService
      */
     public function create(User $actor, AgentData $data): User
     {
+
+        $scope = self::scopeOf($actor);
+        if (Scope::Agency === $scope && null !== $actor->getAgency()) {
+            try {
+                $this->quotaGuard->assertCanCreateUser($actor->getAgency());
+            } catch (\DomainException $e) {
+                throw new AgentManagementException(['firstname' => $e->getMessage()]);
+            }
+        }
+
         return $this->em->wrapInTransaction(function () use ($actor, $data): User {
             $scope = self::scopeOf($actor);
             $errors = [];
@@ -211,6 +222,15 @@ final class UserManagementService
      */
     public function update(User $actor, User $agent, AgentData $data): void
     {
+        $scope = self::scopeOf($actor);
+        if (Scope::Agency === $scope && null !== $actor->getAgency() && '1' === $data->isActive && !$agent->isActive()) {
+            try {
+                $this->quotaGuard->assertCanCreateUser($actor->getAgency());
+            } catch (\DomainException $e) {
+                throw new AgentManagementException(['isActive' => $e->getMessage()]);
+            }
+        }
+
         $this->em->wrapInTransaction(function () use ($actor, $agent, $data): void {
             $scope = self::scopeOf($actor);
             $errors = [];
