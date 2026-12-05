@@ -18,7 +18,7 @@
 	</a>
 {% endif %}
 
-{# 3. ABONNEMENT & LICENCES (Mappé sur le module 'plan' du catalogue) #}
+{# 3. ABONNEMENTS, FORFAITS & MODULES #}
 {% if is_granted('plan.view') %}
 	<a href="{{ path('admin_platform_subscription_index') }}" class="menu-link {{ page is same as('subscription') ? 'active' : '' }}" data-tooltip="Suivi des abonnements SaaS et Licences">
 		<span class="icon">
@@ -26,10 +26,16 @@
 		</span>
 		<span class="text">Abonnements & Licences</span>
 	</a>
+
+	<a href="" class="menu-link {{ page is same as('feature') ? 'active' : '' }}" data-tooltip="Catalogue des fonctionnalités et verrous par forfait">
+		<span class="icon">
+			<i class="fa-solid fa-cubes"></i>
+		</span>
+		<span class="text">Modules & Fonctionnalités</span>
+	</a>
 {% endif %}
 
-
-{# Modèles d'usines / Gabarits de bus réutilisables #}
+{# 4. RÉFÉRENTIELS TECHNIQUES (GABARITS & VILLES/AXES) #}
 {% if is_granted('bus_layout.view') %}
 	<a href="{{ path('admin_platform_bus_layout_index') }}" class="menu-link {{ page is same as('bus_layout') ? 'active' : '' }}" data-tooltip="Modèles d'usines / Gabarits de bus réutilisables">
 		<span class="icon">
@@ -39,18 +45,25 @@
 	</a>
 {% endif %}
 
-
-{# 4. CONTRÔLE GLOBAUX & MONÉTAIRE #}
-{% if is_granted('commission.view') %}
-	<a href="{{ path('admin_platform_commission_index') }}" class="menu-link {{ page is same as('commission') ? 'active' : '' }}" data-tooltip="Référentiel International des Devises">
+{% if is_granted('agency.view') %}
+	<a href="" class="menu-link {{ page is same as('location') ? 'active' : '' }}" data-tooltip="Référentiel des villes, gares et axes interurbains">
 		<span class="icon">
-			<i class="fa-solid fa-money-bill-trend-up"></i>
+			<i class="fa-solid fa-map-location-dot"></i>
 		</span>
-		<span class="text">Commissions & References</span>
+		<span class="text">Villes & Axes Réseau</span>
 	</a>
 {% endif %}
 
-{# Catalogue Devises (Rattaché à la portée monétaire et de caisse de la plateforme) #}
+{# 5. CONTRÔLE FINANCIER, COMMISSIONS & MONÉTAIRE #}
+{% if is_granted('commission.view') %}
+	<a href="{{ path('admin_platform_commission_index') }}" class="menu-link {{ page is same as('commission') ? 'active' : '' }}" data-tooltip="Règles de commissions par billet et par agence">
+		<span class="icon">
+			<i class="fa-solid fa-money-bill-trend-up"></i>
+		</span>
+		<span class="text">Commissions & Références</span>
+	</a>
+{% endif %}
+
 {% if is_granted('currency.view') %}
 	<a href="{{ path('admin_platform_currency_index') }}" class="menu-link {{ page is same as('currency') ? 'active' : '' }}" data-tooltip="Référentiel International des Devises">
 		<span class="icon">
@@ -60,9 +73,8 @@
 	</a>
 {% endif %}
 
-{# 5. FLUX FINANCIER #}
 {% if is_granted('cash.view') %}
-	<a href="{{ path('admin_platform_finance_index') }}" class="menu-link {{ page is same as('finance') ? 'active' : '' }}" data-tooltip="Caisse & journal des opérations financieres">
+	<a href="{{ path('admin_platform_finance_index') }}" class="menu-link {{ page is same as('finance') ? 'active' : '' }}" data-tooltip="Caisse & journal des opérations financières">
 		<span class="icon">
 			<i class="fa-solid fa-sack-dollar"></i>
 		</span>
@@ -70,9 +82,8 @@
 	</a>
 {% endif %}
 
-{# 6. FACTURATION #}
 {% if is_granted('invoice.view') %}
-	<a href="{{ path('admin_platform_invoice_index') }}" class="menu-link {{ page is same as('invoice') ? 'active' : '' }}" data-tooltip="Facturation">
+	<a href="{{ path('admin_platform_invoice_index') }}" class="menu-link {{ page is same as('invoice') ? 'active' : '' }}" data-tooltip="Facturation abonnements et redevances">
 		<span class="icon">
 			<i class="fa-solid fa-file-lines"></i>
 		</span>
@@ -80,9 +91,9 @@
 	</a>
 {% endif %}
 
-{# AGENT / COLLABORATEURS #}
+{# 6. UTILISATEURS, RÔLES & PARTENAIRES #}
 {% if is_granted('user.view') %}
-	<a href="{{ path('admin_platform_agent_index') }}" class="menu-link {{ page is same as('agent') ? 'active' : '' }}" data-tooltip="Gestion des utilisateurs">
+	<a href="{{ path('admin_platform_agent_index') }}" class="menu-link {{ page is same as('agent') ? 'active' : '' }}" data-tooltip="Gestion des utilisateurs plateforme">
 		<span class="icon">
 			<i class="fa-solid fa-users"></i>
 		</span>
@@ -90,9 +101,8 @@
 	</a>
 {% endif %}
 
-{# ROLE / ORGANIGRAMME #}
 {% if is_granted('role.view') %}
-	<a href="{{ path('admin_platform_role_index') }}" class="menu-link {{ page is same as('job title') ? 'active' : '' }}" data-tooltip="Fonctions et controle d'acces">
+	<a href="{{ path('admin_platform_role_index') }}" class="menu-link {{ page is same as('job title') ? 'active' : '' }}" data-tooltip="Fonctions et contrôle d'accès">
 		<span class="icon">
 			<i class="fa-solid fa-id-card-clip"></i>
 		</span>
@@ -100,9 +110,8 @@
 	</a>
 {% endif %}
 
-{# PARTNER #}
 {% if is_granted('partner.view') %}
-	<a href="{{ path('admin_platform_partner_index') }}" class="menu-link {{ page is same as('partner') ? 'active' : '' }}" data-tooltip="Journal des logs d'audits et sécurité">
+	<a href="{{ path('admin_platform_partner_index') }}" class="menu-link {{ page is same as('partner') ? 'active' : '' }}" data-tooltip="Apporteurs d'affaires et partenaires">
 		<span class="icon">
 			<i class="fa-solid fa-user-tie"></i>
 		</span>
@@ -110,9 +119,16 @@
 	</a>
 {% endif %}
 
-{# TRAÇABILITÉ GLOBALE : Notifications & Audit #}
+{# 7. SUPPORT, AUDIT & PILOTAGE BI #}
 {% if is_granted('notification.view') %}
-	<a href="{{ path('admin_platform_audit_index') }}" class="menu-link {{ page is same as('audit') ? 'active' : '' }}" data-tooltip="Journal des logs d'audits et sécurité">
+	<a href="" class="menu-link {{ page is same as('support') ? 'active' : '' }}" data-tooltip="Demandes de vérification, renouvellements et tickets support">
+		<span class="icon">
+			<i class="fa-solid fa-headset"></i>
+		</span>
+		<span class="text">Support & Validations</span>
+	</a>
+
+	<a href="" class="menu-link {{ page is same as('audit') ? 'active' : '' }}" data-tooltip="Journal des logs d'audits et sécurité">
 		<span class="icon">
 			<i class="fa-solid fa-shield-halved"></i>
 		</span>
@@ -120,7 +136,6 @@
 	</a>
 {% endif %}
 
-{# 7. PILOTAGE BI #}
 {% if is_granted('report.view') %}
 	<a href="{{ path('admin_platform_report_finance') }}" class="menu-link {{ page is same as('report') ? 'active' : '' }}" data-tooltip="Rapports & Statistiques">
 		<span class="icon">
@@ -130,7 +145,7 @@
 	</a>
 {% endif %}
 
-<a href="{{ path('admin_password_change') }}" class="menu-link {{ page is same as('setting') ? 'active' : '' }}" data-tooltip="Paramètres de securité">
+<a href="{{ path('admin_password_change') }}" class="menu-link {{ page is same as('setting') ? 'active' : '' }}" data-tooltip="Paramètres de sécurité">
 	<span class="icon">
 		<i class="fa-solid fa-gear"></i>
 	</span>
