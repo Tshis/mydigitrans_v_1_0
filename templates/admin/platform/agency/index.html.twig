@@ -22,11 +22,13 @@
                 </div>
             </div>
             <div class="header-actions">
-                {# Formulaire d'ajout ou action d'enregistrement #}
-                <a href="{{ path('admin_platform_agency_add') }}" class="btn-refined btn-success-gradient">
-                    <i class="fa-solid fa-circle-plus"></i>
-                    Enregistrer une Agence
-                </a>
+                {% if is_granted('agency.write') %}
+                    {# Formulaire d'ajout ou action d'enregistrement #}
+                    <a href="{{ path('admin_platform_agency_add') }}" class="btn-refined btn-success-gradient">
+                        <i class="fa-solid fa-circle-plus"></i>
+                        Enregistrer une Agence
+                    </a>
+                {% endif %}
             </div>
         </header>
 
@@ -40,7 +42,7 @@
                 </div>
                 <div class="kpi-data">
                     <label class="admin-bus-layout-add-label">Total Agences</label>
-                    <span class="kpi-value">12</span>
+                    <span class="kpi-value">{{ stats.total }}</span>
                 </div>
             </div>
 
@@ -51,7 +53,7 @@
                 </div>
                 <div class="kpi-data">
                     <label class="admin-bus-layout-add-label">Agences Actives</label>
-                    <span class="kpi-value">11</span>
+                    <span class="kpi-value">{{ stats.active }}</span>
                 </div>
             </div>
 
@@ -62,7 +64,7 @@
                 </div>
                 <div class="kpi-data">
                     <label class="admin-bus-layout-add-label">Agences Inactives</label>
-                    <span class="kpi-value">1</span>
+                    <span class="kpi-value">{{ stats.inactive }}</span>
                 </div>
             </div>
 
@@ -73,7 +75,7 @@
                 </div>
                 <div class="kpi-data">
                     <label class="admin-bus-layout-add-label">Agences En Alerte</label>
-                    <span class="kpi-value">0</span>
+                    <span class="kpi-value">{{ stats.alert }}</span>
                 </div>
             </div>
         </div>
@@ -122,11 +124,7 @@
                                     >
                                         <i class="fa-solid fa-eye"></i>
                                     </a>
-                                    <a
-                                        href="{{ path('admin_platform_agency_edit', {'code': 'agc-001'}) }}"
-                                        class="action-link view-file"
-                                        title="Modifier la fiche"
-                                    >
+                                    <a href="{{ path('admin_platform_agency_edit', {'code': company.code}) }}" class="action-link view-file" title="Modifier la fiche">
                                         <i class="fa-solid fa-edit"></i>
                                     </a>
                                 </div>

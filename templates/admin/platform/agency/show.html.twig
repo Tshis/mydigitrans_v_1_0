@@ -3,7 +3,8 @@
 
 {% block body %}
 	<div
-		class="admin-platform-agency-show-scope container">
+		class="admin-platform-agency-show-scope container"
+	>
 
 		{# --- EN-TÊTE --- #}
 		<header class="header mb-25">
@@ -26,17 +27,25 @@
 					<i class="fa-solid fa-file-pen"></i>
 					Modifier la Fiche
 				</a>
+				{% if is_granted('invoice.view') %}
+					<a href="{{ path('admin_platform_agency_invoices', {'code': agency.code}) }}" class="btn-refined btn-gray-gradient">
+						<i class="fa-solid fa-file-invoice-dollar"></i> Factures
+					</a>
+				{% endif %}
+
 			</div>
 		</header>
 
 		{# --- GRILLE ASYMÉTRIQUE DOUBLE COLONNE --- #}
 		<div class="settings-form-layout">
 			<div
-				class="settings-container-grid">
+				class="settings-container-grid"
+			>
 
 				{# COLONNE GAUCHE (LARGE) : IDENTITÉ ET SUCCURSALES DE L'AGENCE #}
 				<div
-					class="main-form-panel">
+					class="main-form-panel"
+				>
 
 					{# FICHE IDENTITÉ #}
 					<div class="card control-card mb-20">
@@ -110,7 +119,8 @@
 
 				{# COLONNE DROITE (ÉTROITE) : CONTRACTUEL & MONÉTAIRE #}
 				<aside
-					class="sidebar-action-panel">
+					class="sidebar-action-panel"
+				>
 
 					{# COMPOSANT CONTRAT #}
 					<div class="card control-card mb-20">
@@ -118,9 +128,9 @@
 							<i class="fa-solid fa-signature"></i>
 							Statut du Contrat SaaS</h2>
 						<div class="info-block mb-15">
-							<label class="admin-bus-layout-add-label {{agency.expired_at > date('now') ? 'text-success' : 'text-danger' }}">
+							<label class="admin-bus-layout-add-label {{ agency.expired_at > date('now') ? 'text-success' : 'text-danger' }}">
 
-								{{agency.expired_at > date('now') ? 'Formule active' : 'Formule Expirée' }}
+								{{ agency.expired_at > date('now') ? 'Formule active' : 'Formule Expirée' }}
 							</label>
 							<div class="font-bold text-size-16 mt-4 ">{{ agency.plan_name }}</div>
 						</div>
