@@ -1,166 +1,279 @@
 <?php
-// src/Controller/Admin/Platform/PlatformSubscriptionController.php
+
+declare(strict_types=1);
 
 namespace App\Controller\web\admin\platform;
 
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use App\Controller\web\admin\AbstractAdminController;
+use App\Entity\Currency;
+use App\Entity\Feature;
+use App\Entity\PlanFeature;
+use App\Entity\SubscriptionPlan;
+use App\Enum\ActiveStatus;
+use App\Enum\Scope;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
-class SubscriptionPlanController extends AbstractController
+final class SubscriptionPlanController extends AbstractAdminController
 {
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+    ) {}
 
+    protected function scope(): Scope
+    {
+        return Scope::Platform;
+    }
 
-    /**
-     * 31. ADD PLAN : CRÉATION D'UN PLAN COMMERCIAL D'USINE
-     */
     #[Route('/admin/platform/subscription-plans/add', name: 'admin_platform_plan_add', methods: ['GET', 'POST'])]
     public function addPlan(Request $request): Response
     {
-        // 1. Simulation du Catalogue Global de tes entités "30. Feature" [MCD 30]
-        $systemFeatures = [
-            [
-                'code' => 'online_booking',
-                'name' => 'Réservation en Ligne',
-                'description' => 'Permet aux agences de vendre des billets en temps réel avec sélection tactile sur Seatmap.'
-            ],
-            ['code' => 'shipment_module', 'name' => 'Gestion des Colis & Fret', 'description' => 'Active le module d\'expédition, pesée et édition des bordereaux de colisage en gare.'],
-            ['code' => 'advanced_reports', 'name' => 'Rapports & Audits Avancés', 'description' => 'Débloque les graphiques de performances financières et l\'exportation de livres de caisses.'],
-            ['code' => 'driver_app_api', 'name' => 'Interface API Chauffeurs', 'description' => 'Permet la synchronisation des fiches de routes sur l\'application mobile des conducteurs.']
-        ];
+        $this->denyAccessUnlessGranted('plan.write');
+        $actor = $this->actor();
 
         if ($request->isMethod('POST')) {
-            // EN INTÉGRATION ORM FINALE :
-            // $plan = new SubscriptionPlan();
-            // $plan->setName($request->request->get('name'));
-            // $plan->setPrice((float) $request->request->get('price'));
-            // $plan->setDurationDays((int) $request->request->get('duration_days'));
-            // $plan->setMaxBranches((int) $request->request->get('max_branches'));
-            // $plan->setMaxBuses((int) $request->request->get('max_buses'));
-            // $plan->setMaxUsers((int) $request->request->get('max_users'));
-            // $plan->setStatus($request->request->has('status') ? 'active' : 'inactive');
-            // $em->persist($plan); $em->flush();
+            if (!$this->isCsrfTokenValid('platform_plan_form', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
 
-            $this->addFlash('success', 'Le nouveau forfait d\'usine a été déployé dans le catalogue mondial.');
-            return $this->redirectToRoute('admin_platform_subscription_index');
+            try {
+                $plan = new SubscriptionPlan();
+                $plan->setCreatedBy($actor);
+                $this->hydrateAndSavePlan($plan, $request->request->all(), $actor);
+
+                $this->addFlash('success', sprintf('Le forfait [%s] a été créé et publié.', $plan->getName()));
+                return $this->redirectToRoute('admin_platform_subscription_index');
+            } catch (\Throwable $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
         }
 
         return $this->render('admin/platform/subscription_plan/form.html.twig', [
-            'page' => 'subscription',
-            'system_features' => $systemFeatures,
-            'is_edit' => false
+            'page'                 => 'subscription',
+            'is_edit'              => false,
+            'currencies'           => $this->em->getRepository(Currency::class)->findBy([], ['code' => 'ASC']),
+            'system_features'      => $this->em->getRepository(Feature::class)->findBy(['status' => ActiveStatus::Active], ['name' => 'ASC']),
+            'plan_active_features' => [],
         ]);
-    }//addPlan
+    }
 
-    /**
-     * 31. EDIT PLAN : AJUSTEMENT TECHNIQUE DES RESTRICTIONS ET PRIX D'UN PLAN
-     */
     #[Route('/admin/platform/subscription-plans/{id}/edit', name: 'admin_platform_plan_edit', methods: ['GET', 'POST'])]
     public function editPlan(int $id, Request $request): Response
     {
-        // Simulation d'une offre existante extraite de ta table 31
-        $plan = [
-            'id' => $id,
-            'name' => 'pro',
-            'price' => 250.00,
-            'currency' => 'USD',
-            'duration_days' => 30,
-            'max_branches' => 99,
-            'max_buses' => 99,
-            'max_users' => 99,
-            'status' => 'active'
-        ];
+        $this->denyAccessUnlessGranted('plan.write');
+        $actor = $this->actor();
 
-
-
-        if ($request->isMethod('POST')) {
-            $this->addFlash('success', 'Les quotas et restrictions du forfait système ont été mis à jour.');
-            return $this->redirectToRoute('admin_platform_subscription_index');
+        $plan = $this->em->getRepository(SubscriptionPlan::class)->find($id);
+        if (!$plan instanceof SubscriptionPlan) {
+            throw $this->createNotFoundException('Forfait introuvable.');
         }
 
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('platform_plan_form', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
 
+            try {
+                $this->hydrateAndSavePlan($plan, $request->request->all(), $actor);
 
-        // 1. Simulation du Catalogue Global de tes entités "30. Feature" [MCD 30]
-        $systemFeatures = [
-            [
-                'code' => 'online_booking',
-                'name' => 'Réservation en Ligne',
-                'description' => 'Permet aux agences de vendre des billets en temps réel avec sélection tactile sur Seatmap.'
-            ],
-            ['code' => 'shipment_module', 'name' => 'Gestion des Colis & Fret', 'description' => 'Active le module d\'expédition, pesée et édition des bordereaux de colisage en gare.'],
-            ['code' => 'advanced_reports', 'name' => 'Rapports & Audits Avancés', 'description' => 'Débloque les graphiques de performances financières et l\'exportation de livres de caisses.'],
-            ['code' => 'driver_app_api', 'name' => 'Interface API Chauffeurs', 'description' => 'Permet la synchronisation des fiches de routes sur l\'application mobile des conducteurs.']
-        ];
+                $this->addFlash('success', sprintf('Les paramètres du forfait [%s] ont été mis à jour.', $plan->getName()));
+                return $this->redirectToRoute('admin_platform_subscription_index');
+            } catch (\Throwable $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
+        }
 
-        // 3. Extraction des codes actuellement liés à ce forfait dans ta table associative "32. PlanFeature"
-        $planActiveFeatures = ['online_booking', 'shipment_module', 'advanced_reports'];
+        $activeCodes = [];
+        foreach ($plan->getPlanFeatures() as $pf) {
+            if (null !== $pf->getFeature()?->getCode()) {
+                $activeCodes[] = (string) $pf->getFeature()->getCode();
+            }
+        }
 
         return $this->render('admin/platform/subscription_plan/form.html.twig', [
-            'page' => 'subscription',
-            'is_edit' => true,
-            'plan' => $plan,
-            'system_features' => $systemFeatures,
-            'plan_active_features' => $planActiveFeatures
+            'page'                 => 'subscription',
+            'is_edit'              => true,
+            'plan'                 => [
+                'id'               => $plan->getId(),
+                'name'             => $plan->getName(),
+                'price'            => $plan->getPrice(),
+                'currency'         => $plan->getCurrency()?->getCode(),
+                'duration_days'    => $plan->getDurationDays(),
+                'max_branches'     => $plan->getMaxBranches(),
+                'max_buses'        => $plan->getMaxBuses(),
+                'max_users'        => $plan->getMaxUsers(),
+                'promo_trial_days' => $plan->getPromoTrialDays(),
+                'promo_starts_at'  => $plan->getPromoStartsAt(),
+                'promo_ends_at'    => $plan->getPromoEndsAt(),
+                'status'           => $plan->getStatus()->value,
+            ],
+            'currencies'           => $this->em->getRepository(Currency::class)->findBy([], ['code' => 'ASC']),
+            'system_features'      => $this->em->getRepository(Feature::class)->findBy(['status' => ActiveStatus::Active], ['name' => 'ASC']),
+            'plan_active_features' => $activeCodes,
         ]);
-    } //editPlan
+    }
 
-
-    // src/Controller/Admin/Platform/PlatformSubscriptionController.php
-
-// ... (Conserve tes autres méthodes d'abonnements, plans et invoices)
-
-    /**
-     * 30. ADD FEATURE : DÉCLARATION D'UN NOUVEAU VERROU APPLICATIF SYSTÈME
-     */
     #[Route('/admin/platform/features/add', name: 'admin_platform_feature_add', methods: ['GET', 'POST'])]
     public function addFeature(Request $request): Response
     {
-        if ($request->isMethod('POST')) {
-            // EN LOGIQUE DE SOUCHE DOCTRINE :
-            // $feature = new Feature();
-            // $feature->setCode($request->request->get('code'));
-            // $feature->setName($request->request->get('name'));
-            // $feature->setDescription($request->request->get('description'));
-            // $feature->setStatus($request->request->has('status') ? 'active' : 'inactive');
-            // $feature->setCreatedAt(new \DateTimeImmutable());
-            // $feature->setCreatedBy($this->getUser());
-            // $em->persist($feature); $em->flush();
+        $this->denyAccessUnlessGranted('plan.write');
+        $actor = $this->actor();
 
-            $this->addFlash('success', 'La nouvelle fonctionnalité d\'usine a été greffée au catalogue mondial.');
-            return $this->redirectToRoute('admin_platform_subscription_index');
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('platform_feature_form', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
+
+            $code = strtolower(trim((string) $request->request->get('code')));
+            $name = trim((string) $request->request->get('name'));
+            $desc = trim((string) $request->request->get('description'));
+
+            if ('' === $code || '' === $name) {
+                $this->addFlash('error', 'Le code technique et le nom du module sont obligatoires.');
+            } else {
+                $feature = (new Feature())
+                    ->setCode($code)
+                    ->setName($name)
+                    ->setDescription('' !== $desc ? $desc : null)
+                    ->setStatus($request->request->has('status') ? ActiveStatus::Active : ActiveStatus::Inactive)
+                    ->setCreatedBy($actor);
+
+                $this->em->persist($feature);
+                $this->em->flush();
+
+                $this->addFlash('success', sprintf('La fonctionnalité [%s] a été ajoutée au catalogue.', $name));
+                return $this->redirectToRoute('admin_platform_subscription_index');
+            }
         }
 
         return $this->render('admin/platform/feature/form.html.twig', [
-            'page' => 'subscription',
-            'is_edit' => false
+            'page'    => 'subscription',
+            'is_edit' => false,
         ]);
-    }//addFeature
+    }
 
-    /**
-     * 30. EDIT FEATURE : MODIFICATION DU DESCRIPTIF OU DU STATUT DU MODULE
-     */
     #[Route('/admin/platform/features/{code}/edit', name: 'admin_platform_feature_edit', methods: ['GET', 'POST'])]
     public function editFeature(string $code, Request $request): Response
     {
-        // Extraction de l'entité existante depuis ton dictionnaire de base de données (Table 30)
-        $feature = [
-            'code' => $code,
-            'name' => 'Réservation en Ligne',
-            'description' => 'Permet aux agences de vendre des billets en temps réel avec sélection tactile sur Seatmap.',
-            'status' => 'active'
-        ];
+        $this->denyAccessUnlessGranted('plan.write');
+        $this->actor();
+
+        $feature = $this->em->getRepository(Feature::class)->findOneBy(['code' => $code]);
+        if (!$feature instanceof Feature) {
+            throw $this->createNotFoundException('Fonctionnalité introuvable.');
+        }
 
         if ($request->isMethod('POST')) {
-            // Mise à jour de l'entité
-            $this->addFlash('success', sprintf('Le module technique "%s" a été mis à jour de manière sécurisée.', $code));
+            if (!$this->isCsrfTokenValid('platform_feature_form', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
+
+            $feature
+                ->setName(trim((string) $request->request->get('name')))
+                ->setDescription(trim((string) $request->request->get('description')) ?: null)
+                ->setStatus($request->request->has('status') ? ActiveStatus::Active : ActiveStatus::Inactive);
+
+            $this->em->flush();
+            $this->addFlash('success', sprintf('Le module [%s] a été mis à jour.', $feature->getCode()));
+
             return $this->redirectToRoute('admin_platform_subscription_index');
         }
 
         return $this->render('admin/platform/feature/form.html.twig', [
-            'page' => 'subscription',
+            'page'    => 'subscription',
             'is_edit' => true,
-            'feature' => $feature
+            'feature' => [
+                'code'        => $feature->getCode(),
+                'name'        => $feature->getName(),
+                'description' => $feature->getDescription(),
+                'status'      => $feature->getStatus()->value,
+            ],
         ]);
-    } //editFeature
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function hydrateAndSavePlan(SubscriptionPlan $plan, array $payload, \App\Entity\User $actor): void
+    {
+        $currencyCode = strtoupper(trim((string) ($payload['currency'] ?? 'USD')));
+        $currency = $this->em->getRepository(Currency::class)->findOneBy(['code' => $currencyCode]);
+        if (!$currency instanceof Currency) {
+            throw new \DomainException(sprintf('Devise [%s] introuvable en base.', $currencyCode));
+        }
+
+        $parseNullableInt = static function (mixed $val): ?int {
+            $str = trim((string) ($val ?? ''));
+            return '' === $str ? null : max(0, (int) $str);
+        };
+
+        $promoDays = $parseNullableInt($payload['promo_trial_days'] ?? null);
+        $promoStartStr = trim((string) ($payload['promo_starts_at'] ?? ''));
+        $promoEndStr = trim((string) ($payload['promo_ends_at'] ?? ''));
+
+        $plan
+            ->setName(trim((string) ($payload['name'] ?? '')))
+            ->setPrice(number_format((float) ($payload['price'] ?? 0), 2, '.', ''))
+            ->setCurrency($currency)
+            ->setDurationDays(max(1, (int) ($payload['duration_days'] ?? 30)))
+            ->setMaxBranches($parseNullableInt($payload['max_branches'] ?? null))
+            ->setMaxBuses($parseNullableInt($payload['max_buses'] ?? null))
+            ->setMaxUsers($parseNullableInt($payload['max_users'] ?? null))
+            ->setPromoTrialDays($promoDays)
+            ->setPromoStartsAt('' !== $promoStartStr ? new \DateTimeImmutable($promoStartStr . ' 00:00:00') : null)
+            ->setPromoEndsAt('' !== $promoEndStr ? new \DateTimeImmutable($promoEndStr . ' 23:59:59') : null)
+            ->setStatus(isset($payload['status']) ? ActiveStatus::Active : ActiveStatus::Inactive);
+        $this->em->persist($plan);
+        $this->em->flush();
+        // Réalignement des PlanFeature
+        $oldLinks = $this->em->getRepository(PlanFeature::class)->findBy(['plan' => $plan]);
+        foreach ($oldLinks as $old) {
+            $this->em->remove($old);
+        }
+        $this->em->flush();
+        /** @var list $selectedCodes */
+        $selectedCodes = \is_array($payload['features'] ?? null) ? $payload['features'] : [];
+        foreach ($selectedCodes as $code) {
+            $feature = $this->em->getRepository(Feature::class)->findOneBy(['code' => $code]);
+            if ($feature instanceof Feature) {
+                $pf = (new PlanFeature())
+                    ->setPlan($plan)
+                    ->setFeature($feature)
+                    ->setCreatedBy($actor);
+                $this->em->persist($pf);
+            }
+        }
+        $this->em->flush();
+    }
+
+    #[Route('/admin/platform/features/{code}/toggle', name: 'admin_platform_feature_toggle', methods: ['POST'])]
+    public function toggleFeature(string $code, Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('plan.write');
+        $this->actor();
+
+        if (!$this->isCsrfTokenValid('toggle_feature_' . $code, (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $feature = $this->em->getRepository(Feature::class)->findOneBy(['code' => $code]);
+        if (!$feature instanceof Feature) {
+            throw $this->createNotFoundException('Fonctionnalité introuvable.');
+        }
+
+        $newStatus = ActiveStatus::Active === $feature->getStatus() ? ActiveStatus::Inactive : ActiveStatus::Active;
+        $feature->setStatus($newStatus);
+        $this->em->flush();
+
+        $this->addFlash('success', sprintf(
+            'Le module [%s] a été %s.',
+            $feature->getName(),
+            ActiveStatus::Active === $newStatus ? 'activé' : 'désactivé'
+        ));
+
+        return $this->redirectToRoute('admin_platform_subscription_index');
+    }
 }

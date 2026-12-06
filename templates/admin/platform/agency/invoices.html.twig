@@ -8,7 +8,8 @@
 
 {% block body %}
 	<div
-		class="admin-platform-invoice-scope container">
+		class="admin-platform-invoice-scope container"
+	>
 
 		{# --- EN-TÊTE --- #}
 		<header class="header-refined my-25">
@@ -83,7 +84,8 @@
 								{{ invoice.currency }}
 							</td>
 							<td
-								class="text-center">
+								class="text-center"
+							>
 								{# Gestion sémantique de tes 5 états de statuts Invoice [MCD 34] #}
 								<span class="pill-report-audit {% if invoice.status == 'paid' %}closed{% elseif invoice.status == 'overdue' %}open{% elseif invoice.status == 'cancelled' %}cancelled-status{% else %}draft{% endif %}">
 									{{ invoice.status|upper }}
@@ -91,9 +93,10 @@
 							</td>
 							<td class="text-right">
 								<div class="action-group-refined">
-									<a href="#" class="action-link view-file" title="Télécharger le PDF / Reçu officiel">
-										<i class="fa-solid fa-file-pdf"></i>
+									<a target="_blank" href="{{ path('admin_platform_invoice_receipt', {'invoiceNumber': invoice.invoiceNumber}) }}" class="action-link view-file" title="Afficher et imprimer la facture / quittance">
+										<i class="fa-solid fa-print"></i>
 									</a>
+
 								</div>
 							</td>
 						</tr>

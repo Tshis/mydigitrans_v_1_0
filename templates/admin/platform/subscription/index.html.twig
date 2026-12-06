@@ -138,13 +138,10 @@
 										>
 											<i class="fa-solid fa-calendar-plus"></i>
 										</a>
-										<a
-											href="{{ path('admin_platform_agency_invoices', {'id': sub.id}) }}"
-											class="action-link view-file"
-											title="Consulter les factures"
-										>
+										<a href="{{ path('admin_platform_agency_invoices', {'code': sub.agency_code}) }}" class="action-link view-file" title="Consulter les factures">
 											<i class="fa-solid fa-receipt"></i>
 										</a>
+
 									</div>
 								</td>
 							</tr>
@@ -273,32 +270,26 @@
 								<td class="text-right">
 									<div class="action-group-refined">
 										<a
-											href="{{ path('admin_platform_feature_edit', {'code': 'dhdh'}) }}"
+											href="{{ path('admin_platform_feature_edit', {'code': feature.code}) }}"
 											class="action-link edit"
 											title="Modifier la fonctionnalité"
 										>
 											<i class="fa-solid fa-edit"></i>
 										</a>
-										{% if feature.status == 'active' %}
-											<a
-												id="ctaBtn"
-												data-target="{{ path('admin_platform_agency_invoices', {'id': 5}) }}"
-												class="action-link view-file"
-												title="Desactiver la fonctionnalité"
-											>
-												<i class="fa-solid fa-trash-can"></i>
-											</a>
-										{% else %}
-											<a
-												id="ctaBtn"
-												data-target="{{ path('admin_platform_agency_invoices', {'id': 5}) }}"
-												class="action-link view-file"
-												title="Activer la fonctionnalité"
-											>
-												<i class="fa-solid fa-circle-check"></i>
-											</a>
+										
+										<form method="post" action="{{ path('admin_platform_feature_toggle', {'code': feature.code}) }}" class="inline-form">
+											<input type="hidden" name="_token" value="{{ csrf_token('toggle_feature_' ~ feature.code) }}">
+											{% if feature.status == 'active' %}
+												<button type="submit" class="action-link view-file" title="Désactiver la fonctionnalité">
+													<i class="fa-solid fa-trash-can"></i>
+												</button>
+											{% else %}
+												<button type="submit" class="action-link edit" title="Activer la fonctionnalité">
+													<i class="fa-solid fa-circle-check"></i>
+												</button>
+											{% endif %}
+										</form>
 
-										{% endif %}
 
 
 
