@@ -65,6 +65,10 @@ class SubscriptionPlan
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $promoEndsAt = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $promoMaxAgencies = null;
+
+
 
     public function __construct()
     {
@@ -245,6 +249,18 @@ class SubscriptionPlan
     public function setPromoEndsAt(?\DateTimeImmutable $promoEndsAt): static
     {
         $this->promoEndsAt = $promoEndsAt;
+
+        return $this;
+    }
+
+    public function getPromoMaxAgencies(): ?int
+    {
+        return $this->promoMaxAgencies;
+    }
+
+    public function setPromoMaxAgencies(?int $promoMaxAgencies): static
+    {
+        $this->promoMaxAgencies = $promoMaxAgencies;
 
         return $this;
     }

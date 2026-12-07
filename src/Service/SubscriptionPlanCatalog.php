@@ -145,4 +145,34 @@ final class SubscriptionPlanCatalog
             'isExpiringSoon' => $daysRemaining <= 7,
         ];
     }
+
+    /**
+     * Verifie si la promotion lancée par rapport à un plan est valable à la souscription ou au renouvellement
+     */
+    public function isLaunchPromoAvailable(SubscriptionPlan $plan, ?\DateTimeImmutable $at = null): bool
+    {
+        $at ??= new \DateTimeImmutable();
+        if (!$plan->hasActiveLaunchPromo($at)) {
+            return false;
+        }
+
+        $maxAgencies = $plan->getPromoMaxAgencies();
+        if (null === $maxAgencies) {
+            return true;
+        }
+
+        $qb = $this->em->createQueryBuilder()
+            ->select('COUNT(DISTINCT IDENTITY(s.agency))')
+            ->from(Subscription::class, 's')
+            ->andWhere('s.plan = :plan')
+            ->setParameter('plan', $plan);
+
+        if (null !== $plan->getPromoStartsAt()) {
+            $qb->andWhere('s.createdAt >= :start')->setParameter('start', $plan->getPromoStartsAt());
+        }
+
+        $beneficiariesCount = (int) $qb->getQuery()->getSingleScalarResult();
+
+        return $beneficiariesCount < $maxAgencies;
+    }
 }
