@@ -19,9 +19,7 @@
 			</div>
 		</header>
 
-		<form action="{{ path('admin_platform_agency_add') }}" method="POST">
-			<input type="hidden" name="_token" value="{{ csrf_token('platform_agency_add') }}">
-
+		{{ form_start(form) }}
 			<div class="main-form-panel">
 				<div class="card control-card mb-20">
 					<h2 class="card-title-fix">
@@ -29,37 +27,21 @@
 						1. Identité de la Compagnie
 					</h2>
 
+					{{ form_errors(form) }}
+
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Raison Sociale / Nom commercial *</label>
-							<input type="text" name="name" class="admin-bus-layout-add-input" placeholder="Ex: TransKin Express" required>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Adresse email officielle compagnie *</label>
-							<input type="email" name="email" class="admin-bus-layout-add-input" placeholder="Ex: contact@transkin.com" required>
-						</div>
+						<div class="field">{{ form_label(form.name) }}{{ form_widget(form.name) }}{{ form_errors(form.name) }}</div>
+						<div class="field">{{ form_label(form.email) }}{{ form_widget(form.email) }}{{ form_errors(form.email) }}</div>
 					</div>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Numéro de Téléphone Officiel *</label>
-							<input type="tel" name="phone" class="admin-bus-layout-add-input" placeholder="Ex: +243 81..." required>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Adresse Physique du Siège Social *</label>
-							<input type="text" name="address" class="admin-bus-layout-add-input" placeholder="Ex: Croisement Bd Lumumba / Ndolo, Kinshasa" required>
-						</div>
+						<div class="field">{{ form_label(form.phone) }}{{ form_widget(form.phone) }}{{ form_errors(form.phone) }}</div>
+						<div class="field">{{ form_label(form.address) }}{{ form_widget(form.address) }}{{ form_errors(form.address) }}</div>
 					</div>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Numéro RCCM (Optionnel)</label>
-							<input type="text" name="registration_number" class="admin-bus-layout-add-input" placeholder="Ex: CD/KIN/RCCM/...">
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Numéro Impôt / NIF (Optionnel)</label>
-							<input type="text" name="tax_number" class="admin-bus-layout-add-input" placeholder="Ex: A09...">
-						</div>
+						<div class="field">{{ form_label(form.registrationNumber) }}{{ form_widget(form.registrationNumber) }}{{ form_errors(form.registrationNumber) }}</div>
+						<div class="field">{{ form_label(form.taxNumber) }}{{ form_widget(form.taxNumber) }}{{ form_errors(form.taxNumber) }}</div>
 					</div>
 
 					<h2 class="card-title-fix pt-10">
@@ -68,25 +50,13 @@
 					</h2>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Prénom du Responsable *</label>
-							<input type="text" name="owner_firstname" class="admin-bus-layout-add-input" placeholder="Ex: Jean" required>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Nom du Responsable *</label>
-							<input type="text" name="owner_lastname" class="admin-bus-layout-add-input" placeholder="Ex: Mukendi" required>
-						</div>
+						<div class="field">{{ form_label(form.ownerFirstname) }}{{ form_widget(form.ownerFirstname) }}{{ form_errors(form.ownerFirstname) }}</div>
+						<div class="field">{{ form_label(form.ownerLastname) }}{{ form_widget(form.ownerLastname) }}{{ form_errors(form.ownerLastname) }}</div>
 					</div>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Email de connexion Admin Agence *</label>
-							<input type="email" name="owner_email" class="admin-bus-layout-add-input" placeholder="Ex: dg@transkin.com" required>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Mot de passe provisoire *</label>
-							<input type="password" name="owner_password" class="admin-bus-layout-add-input" value="Mdt@2026!" required>
-						</div>
+						<div class="field">{{ form_label(form.ownerEmail) }}{{ form_widget(form.ownerEmail) }}{{ form_errors(form.ownerEmail) }}</div>
+						<div class="field">{{ form_label(form.ownerPassword) }}{{ form_widget(form.ownerPassword) }}{{ form_errors(form.ownerPassword) }}</div>
 					</div>
 
 					<h2 class="card-title-fix pt-10">
@@ -95,28 +65,9 @@
 					</h2>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Pays d'Exploitation Principal *</label>
-							<select name="country" class="admin-bus-layout-add-select" required>
-								<option value="CD" selected>RD Congo (RDC)</option>
-								<option value="CG">Congo-Brazzaville</option>
-								<option value="GA">Gabon</option>
-								<option value="AO">Angola</option>
-								<option value="ZM">Zambie</option>
-							</select>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Ville du Siège Principal *</label>
-							<input type="text" name="city" class="admin-bus-layout-add-input" value="Kinshasa" required>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Devise de Base Comptable *</label>
-							<select name="base_currency" class="admin-bus-layout-add-select" required>
-								{% for curr in currencies %}
-									<option value="{{ curr.code }}" {{ curr.code == 'CDF' ? 'selected' : '' }}>{{ curr.code }} - {{ curr.name }}</option>
-								{% endfor %}
-							</select>
-						</div>
+						<div class="field">{{ form_label(form.country) }}{{ form_widget(form.country) }}{{ form_errors(form.country) }}</div>
+						<div class="field">{{ form_label(form.city) }}{{ form_widget(form.city) }}{{ form_errors(form.city) }}</div>
+						<div class="field">{{ form_label(form.baseCurrency) }}{{ form_widget(form.baseCurrency) }}{{ form_errors(form.baseCurrency) }}</div>
 					</div>
 
 					<h2 class="card-title-fix pt-10">
@@ -125,28 +76,17 @@
 					</h2>
 
 					<div class="field-group mb-20">
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Formule Forfait SaaS *</label>
-							<select name="plan_id" class="admin-bus-layout-add-select" required>
-								{% for plan in plans %}
-									<option value="{{ plan.id }}" {{ plan.hasActiveLaunchPromo ? 'selected' : '' }}>
-										{{ plan.name }} — {{ plan.price|number_format(0) }} {{ plan.currency.code }} / {{ plan.durationDays }}j
-										{% if plan.hasActiveLaunchPromo %}(Promo {{ plan.promoTrialDays }}j gratuits){% endif %}
-									</option>
-								{% endfor %}
-							</select>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Statut initial de la licence *</label>
-							<select name="subscription_status" class="admin-bus-layout-add-select" required>
-								<option value="active" selected>Activer immédiatement (Payé ou Offert)</option>
-								<option value="suspended">En attente de paiement</option>
-							</select>
-						</div>
-						<div class="field">
-							<label class="admin-bus-layout-add-label">Date d'échéance initiale *</label>
-							<input type="date" name="expired_at" class="admin-bus-layout-add-input" value="{{ 'now'|date_modify('+30 days')|date('Y-m-d') }}" required>
-						</div>
+						<div class="field">{{ form_label(form.plan) }}{{ form_widget(form.plan) }}{{ form_errors(form.plan) }}</div>
+						<div class="field">{{ form_label(form.subscriptionStatus) }}{{ form_widget(form.subscriptionStatus) }}{{ form_errors(form.subscriptionStatus) }}</div>
+						<div class="field">{{ form_label(form.expiredAt) }}{{ form_widget(form.expiredAt) }}{{ form_errors(form.expiredAt) }}</div>
+					</div>
+
+					<div class="mb-20">
+						<label class="checkbox-container">
+							{{ form_widget(form.isVerified) }}
+							<span class="checkmark"></span>
+							{{ form.isVerified.vars.label }}
+						</label>
 					</div>
 
 					<div class="field-button-right">
@@ -158,6 +98,6 @@
 					</div>
 				</div>
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}

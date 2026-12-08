@@ -112,40 +112,46 @@
 							<tr>
 								<td>
 									<strong>{{ sub.agency_name }}</strong>
+									<div class="text-gray text-size-11 monospace">{{ sub.agency_code }}</div>
 								</td>
 								<td>
-									<span class="font-bold text-primary-mode">{{ sub.plan_name }}</span>
+									<span class="font-bold {{ sub.status == 'unsubscribed' ? 'text-gray italic' : 'text-primary-mode' }}">
+										{{ sub.plan_name }}
+									</span>
 								</td>
-								<td class="monospace text-size-12">{{ sub.start_at|date('d/m/Y') }}</td>
-								<td class="monospace font-bold {% if sub.status == 'Expiré' %}text-danger-mode{% endif %}">
-									{{ sub.end_at|date('d/m/Y') }}
+								<td class="monospace text-size-12">
+									{{ sub.start_at ? sub.start_at|date('d/m/Y') : '—' }}
 								</td>
-								<td class="text-right font-bold monospace">{{ sub.price|number_format(2, ',', ' ') }}
-									$</td>
+								<td class="monospace font-bold {{ sub.status == 'expired' ? 'text-danger-mode' : '' }}">
+									{{ sub.end_at ? sub.end_at|date('d/m/Y') : '—' }}
+								</td>
+								<td class="text-right font-bold monospace">
+									{{ sub.price|number_format(2, ',', ' ') }} $
+								</td>
 								<td class="text-center">
-									<span
-										class="pill-report-audit {% if sub.status == 'active' %}closed{% elseif sub.status == 'expired' %}expired{% else %}suspended{% endif %}"
-									>
-										{{ sub.status }}
+									<span class="pill-report-audit {% if sub.status == 'active' %}closed{% elseif sub.status == 'expired' %}expired{% else %}suspended{% endif %}">
+										{{ sub.status == 'unsubscribed' ? 'Sans licence' : sub.status }}
 									</span>
 								</td>
 								<td class="text-right">
 									<div class="action-group-refined">
-										<a
-											href="{{ path('admin_platform_subscription_renew', {'id': sub.id}) }}"
-											class="action-link edit"
-											title="Prolonger ou Renouveler"
-										>
-											<i class="fa-solid fa-calendar-plus"></i>
-										</a>
+										{% if sub.id %}
+											<a href="{{ path('admin_platform_subscription_renew', {'id': sub.id}) }}" class="action-link edit" title="Prolonger ou Renouveler">
+												<i class="fa-solid fa-calendar-plus"></i>
+											</a>
+										{% else %}
+											<a href="{{ path('admin_platform_subscription_add', {'agency': sub.agency_id}) }}" class="action-link edit" title="Attribuer un premier forfait">
+												<i class="fa-solid fa-plus-circle"></i>
+											</a>
+										{% endif %}
 										<a href="{{ path('admin_platform_agency_invoices', {'code': sub.agency_code}) }}" class="action-link view-file" title="Consulter les factures">
 											<i class="fa-solid fa-receipt"></i>
 										</a>
-
 									</div>
 								</td>
 							</tr>
 						{% endfor %}
+
 					</tbody>
 				</table>
 			</div>

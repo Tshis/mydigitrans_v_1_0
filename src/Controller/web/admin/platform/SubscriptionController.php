@@ -7,6 +7,7 @@ namespace App\Controller\web\admin\platform;
 use App\Controller\web\admin\AbstractAdminController;
 use App\Entity\Subscription;
 use App\Enum\Scope;
+use App\Form\platform\SubscriptionFormType;
 use App\Service\PlatformSubscriptionService;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -43,14 +44,25 @@ final class SubscriptionController extends AbstractAdminController
         $this->denyAccessUnlessGranted('plan.write');
         $actor = $this->actor();
 
-        if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('platform_subscription_form', (string) $request->request->get('_token'))) {
-                throw new BadRequestHttpException('Jeton CSRF invalide.');
-            }
+        $now = new \DateTimeImmutable();
+        $dto = new \App\Dto\admin\platform\SubscriptionFormData();
+        $dto->startAt = $now;
+        $dto->endAt = $now->modify('+30 days');
 
+        $agencyId = $request->query->getInt('agency', 0);
+        if ($agencyId > 0) {
+            $dto->agency = $this->em->getRepository(\App\Entity\Agency::class)->find($agencyId);
+        }
+
+
+        $form = $this->createForm(SubscriptionFormType::class, $dto, [
+            'is_renewal' => false,
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
             try {
-
-                $sub = $this->subscriptionService->createOrRenewSubscription($actor, $request->request->all());
+                $sub = $this->subscriptionService->createOrRenewFromDto($actor, $dto);
                 $this->addFlash('success', 'La souscription et sa facture acquittée ont été enregistrées avec succès.');
 
                 return $this->redirectToRoute('admin_platform_agency_invoices', [
@@ -64,7 +76,8 @@ final class SubscriptionController extends AbstractAdminController
         return $this->render('admin/platform/subscription/add.html.twig', [
             'page'       => 'subscription',
             'is_renewal' => false,
-        ] + $this->subscriptionService->getFormOptions());
+            'form'       => $form->createView(),
+        ]);
     }
 
     #[Route('/admin/platform/subscriptions/{id}/renew', name: 'admin_platform_subscription_renew', methods: ['GET', 'POST'])]
@@ -78,41 +91,71 @@ final class SubscriptionController extends AbstractAdminController
             throw $this->createNotFoundException('Souscription introuvable.');
         }
 
-        if ($request->isMethod('POST')) {
-            if (!$this->isCsrfTokenValid('platform_subscription_form', (string) $request->request->get('_token'))) {
-                throw new BadRequestHttpException('Jeton CSRF invalide.');
-            }
+        $now = new \DateTimeImmutable();
+        $baseEnd = $current->getEndAt() ?? $now;
+        $suggestedStart = $baseEnd > $now ? $baseEnd : $now;
+        $days = (int) ($current->getPlan()?->getDurationDays() ?? 30);
+        $basePrice = (float) ($current->getPlan()?->getPrice() ?? 0);
 
+        $agency = $current->getAgency();
+        $eligibleDiscount = null !== $agency
+            ? $this->subscriptionService->findEligibleLaunchDiscount($agency, $now)
+            : null;
+
+        $netPrice = $basePrice;
+        if (null !== $eligibleDiscount) {
+            $val = (float) $eligibleDiscount->getValue();
+            $deduction = \App\Enum\FeeType::Percent === $eligibleDiscount->getType()
+                ? round(($basePrice * $val) / 100, 2)
+                : min($basePrice, round($val, 2));
+            $netPrice = max(0.0, $basePrice - $deduction);
+        }
+
+        $dto = new \App\Dto\admin\platform\SubscriptionFormData();
+        $dto->agency = $agency;
+        $dto->plan = $current->getPlan();
+        $dto->startAt = $suggestedStart;
+        $dto->endAt = $suggestedStart->modify(sprintf('+%d days', $days));
+        $dto->price = $netPrice;
+        $dto->discountId = $eligibleDiscount?->getId();
+
+        $form = $this->createForm(SubscriptionFormType::class, $dto, [
+            'is_renewal' => true,
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $this->subscriptionService->createOrRenewSubscription($actor, $request->request->all());
-                $this->addFlash('success', sprintf('La licence de %s a été renouvelée avec succès.', $current->getAgency()?->getName()));
+                $sub = $this->subscriptionService->createOrRenewFromDto($actor, $dto);
+                $this->addFlash('success', sprintf(
+                    'La licence de %s a été renouvelée avec succès jusqu\'au %s.',
+                    $sub->getAgency()?->getName(),
+                    $sub->getEndAt()?->format('d/m/Y')
+                ));
 
-                return $this->redirectToRoute('admin_platform_subscription_index');
+                return $this->redirectToRoute('admin_platform_agency_invoices', [
+                    'code' => $sub->getAgency()?->getCode(),
+                ]);
             } catch (\Throwable $e) {
                 $this->addFlash('error', $e->getMessage());
             }
         }
 
-        $now = new \DateTimeImmutable();
-        $baseEnd = $current->getEndAt() ?? $now;
-        $suggestedStart = $baseEnd > $now ? $baseEnd : $now;
-        $days = (int) ($current->getPlan()?->getDurationDays() ?? 30);
-
         return $this->render('admin/platform/subscription/add.html.twig', [
-            'page'            => 'subscription',
-            'is_renewal'      => true,
-            'sub'             => [
+            'page'              => 'subscription',
+            'is_renewal'        => true,
+            'eligible_discount' => $eligibleDiscount,
+            'sub'               => [
                 'id'          => $current->getId(),
-                'agency_id'   => $current->getAgency()?->getId(),
-                'agency_name' => $current->getAgency()?->getName(),
-                'country'     => $current->getAgency()?->getCountry(),
-                'plan_id'     => $current->getPlan()?->getId(),
-                'price'       => (float) ($current->getPlan()?->getPrice() ?? 0),
+                'agency_name' => $agency?->getName(),
+                'country'     => $agency?->getCountry(),
+                'price'       => $netPrice,
             ],
-            'suggested_start' => $suggestedStart,
-            'suggested_end'   => $suggestedStart->modify(sprintf('+%d days', $days)),
-        ] + $this->subscriptionService->getFormOptions());
+            'form'              => $form->createView(),
+        ]);
     }
+
+
 
     #[Route('/admin/platform/subscriptions/{id}/cancel-error', name: 'admin_platform_subscription_cancel_error', methods: ['POST'])]
     public function cancelErrorInvoice(int $id, Request $request): Response
@@ -136,6 +179,7 @@ final class SubscriptionController extends AbstractAdminController
     } //CancelInvoice
 
 
+
     #[Route('/admin/platform/invoices/{invoiceNumber}/receipt', name: 'admin_platform_invoice_receipt', methods: ['GET'])]
     public function invoiceReceipt(string $invoiceNumber): Response
     {
@@ -149,16 +193,17 @@ final class SubscriptionController extends AbstractAdminController
             throw $this->createNotFoundException('Facture introuvable.');
         }
 
-        $payment = $this->em->getRepository(\App\Entity\SubscriptionPayment::class)->findOneBy([
-            'invoice' => $invoice,
-        ]);
+        $payment = $this->em->getRepository(\App\Entity\SubscriptionPayment::class)->findOneBy(
+            ['invoice' => $invoice],
+            ['paidAt' => 'DESC', 'id' => 'DESC']
+        );
 
         $logoPath = $this->getParameter('kernel.project_dir') . '/public/img-core/logo.png';
         $logoBase64 = is_file($logoPath)
             ? 'data:image/png;base64,' . base64_encode((string) file_get_contents($logoPath))
             : null;
 
-        $html = $this->renderView('admin/platform/agency/invoice_receipt_pdf.html.twig', [
+        $html = $this->renderView('admin/platform/invoice/print.html.twig', [
             'invoice'     => $invoice,
             'payment'     => $payment,
             'agency'      => $invoice->getAgency(),

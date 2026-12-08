@@ -197,14 +197,13 @@
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </a>
 
-                                        <a
-                                            id="ctaBtn"
-                                            data-target="{{ path('admin_platform_fee_rule_toggle', {'id': rule.id}) }}"
-                                            class="action-link {{ rule.isActive ? 'text-primary' : 'text-success' }}"
-                                            title="Changer le statut opérationnel"
-                                        >
-                                            <i class="fa-solid {{ rule.isActive ? 'fa-ban' : 'fa-circle-check' }}"></i>
-                                        </a>
+                                        <form method="post" action="{{ path('admin_platform_fee_rule_toggle', {'id': rule.id}) }}" class="inline-form">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('toggle_fee_rule_' ~ rule.id) }}">
+                                            <button type="submit" class="action-link {{ rule.isActive ? 'text-primary' : 'text-success' }}" title="Changer le statut opérationnel">
+                                                <i class="fa-solid {{ rule.isActive ? 'fa-ban' : 'fa-circle-check' }}"></i>
+                                            </button>
+                                        </form>
+
 
                                     </div>
                                 </td>

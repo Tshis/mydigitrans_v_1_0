@@ -2,10 +2,7 @@
 {% extends "admin/base.html.twig" %}
 
 {% block body %}
-	<div
-		class="admin-platform-agency-edit-scope container"
-	>
-		{# --- EN-TÊTE DE LA FICHE CLIENT --- #}
+	<div class="admin-platform-agency-edit-scope container">
 		<header class="header mb-25">
 			<div class="header-main-info">
 				<a href="{{ path('admin_platform_agency_index') }}" class="agency-back-action">
@@ -15,81 +12,48 @@
 					<div class="sub-header-flex">
 						<span class="text-gray text-size-13">Supervision Réseau</span>
 						<span class="arrow-divider">•</span>
-						<span class="text-primary text-size-13 text-highlight">Fiche Modification :
-							{{ agency.code }}</span>
+						<span class="text-primary text-size-13 text-highlight">Fiche Modification : {{ agency.code }}</span>
 					</div>
-					<h1 class="mt-5">Éditer l'Agence :
-						{{ agency.name }}</h1>
+					<h1 class="mt-5">Éditer l'Agence : {{ agency.name }}</h1>
 				</div>
 			</div>
 		</header>
 
-		{# --- LAYOUT DOUBLE COLONNE COMPOSANT --- #}
-		<form action="{{ path('admin_platform_agency_edit', {'code': agency.code}) }}" method="POST">
-
-			<input type="hidden" name="_token" value="{{ csrf_token('platform_agency_edit_' ~ agency.code) }}">
-			
+		{{ form_start(form, {'attr': {'class': 'settings-form-layout'}}) }}
 			<div class="settings-container-grid">
 
-				{# COLONNE GAUCHE : FORMULAIRE DE MISE À JOUR ADMINISTRATIVE #}
 				<div class="main-form-panel">
 					<div class="card control-card mb-20">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-file-invoice text-primary"></i>
-							1. Informations Administratives & Légales</h2>
+							1. Informations Administratives & Légales
+						</h2>
+
+						{{ form_errors(form) }}
 
 						<div class="direct-pricing-row mb-20">
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Raison Sociale / Nom commercial *</label>
-								<input type="text" name="name" class="admin-bus-layout-add-input" value="{{ agency.name }}" required>
-							</div>
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Adresse email de contact (Admin) *</label>
-								<input type="email" name="email" class="admin-bus-layout-add-input" value="{{ agency.email }}" required>
-							</div>
+							<div class="field">{{ form_label(form.name) }}{{ form_widget(form.name) }}{{ form_errors(form.name) }}</div>
+							<div class="field">{{ form_label(form.email) }}{{ form_widget(form.email) }}{{ form_errors(form.email) }}</div>
 						</div>
 
 						<div class="direct-pricing-row mb-20">
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Numéro de Téléphone Officiel *</label>
-								<input type="tel" name="phone" class="admin-bus-layout-add-input" value="{{ agency.phone }}" required>
-							</div>
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Adresse Physique du Siège Social *</label>
-								<input type="text" name="address" class="admin-bus-layout-add-input" value="{{ agency.address }}" required>
-							</div>
+							<div class="field">{{ form_label(form.phone) }}{{ form_widget(form.phone) }}{{ form_errors(form.phone) }}</div>
+							<div class="field">{{ form_label(form.address) }}{{ form_widget(form.address) }}{{ form_errors(form.address) }}</div>
 						</div>
 
 						<div class="direct-pricing-row mb-20">
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Numéro de Registre de Commerce (Registration Number)</label>
-								<input type="text" name="registration_number" class="admin-bus-layout-add-input" value="{{ agency.registrationNumber }}" placeholder="Ex: RCCM-KIN-...">
-							</div>
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Numéro d'Identification Fiscale (Tax Number)</label>
-								<input type="text" name="tax_number" class="admin-bus-layout-add-input" value="{{ agency.taxNumber }}" placeholder="Ex: ID-NAT-...">
-							</div>
+							<div class="field">{{ form_label(form.registrationNumber) }}{{ form_widget(form.registrationNumber) }}{{ form_errors(form.registrationNumber) }}</div>
+							<div class="field">{{ form_label(form.taxNumber) }}{{ form_widget(form.taxNumber) }}{{ form_errors(form.taxNumber) }}</div>
 						</div>
 
 						<h2 class="card-title-fix pt-10">
 							<i class="fa-solid fa-id-card-clip text-primary"></i>
-							2. Suivi de l'Abonnement & Forfait SaaS</h2>
+							2. Suivi de l'Abonnement & Forfait SaaS
+						</h2>
 
 						<div class="direct-pricing-row mb-20">
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Formule Forfait Active *</label>
-								<select name="plan_id" class="admin-bus-layout-add-select" required>
-									{% for plan in plans %}
-										<option value="{{ plan.id }}" {{ agency.plan_id == plan.id ? 'selected' : '' }}>
-											{{ plan.name }} ({{ plan.price|number_format(0) }} {{ plan.currency.code }} / {{ plan.durationDays }}j)
-										</option>
-									{% endfor %}
-								</select>
-							</div>
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Date d'Échéance du Contrat *</label>
-								<input type="date" name="expired_at" class="admin-bus-layout-add-input" value="{{ agency.expired_at|date('Y-m-d') }}" required>
-							</div>
+							<div class="field">{{ form_label(form.plan) }}{{ form_widget(form.plan) }}{{ form_errors(form.plan) }}</div>
+							<div class="field">{{ form_label(form.expiredAt) }}{{ form_widget(form.expiredAt) }}{{ form_errors(form.expiredAt) }}</div>
 						</div>
 
 						<div class="admin-bus-layout-add-action-zone">
@@ -102,41 +66,37 @@
 					</div>
 				</div>
 
-				{# COLONNE DROITE : CONTRÔLE DES VERROUS ET SÉCURITÉ CONTRACTUELLE #}
 				<aside class="sidebar-action-panel">
 					<div class="card sticky-aside-card">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-key"></i>
-							Autorisations & Statuts</h2>
+							Autorisations & Statuts
+						</h2>
 
-						{# Gestion des Switchs / Checkboxes de tes nouveaux champs #}
 						<div class="currency-checkbox-group mb-20">
 							<label class="checkbox-container">
-								<input type="checkbox" name="is_verified" value="1" {% if agency.isVerified %} checked {% endif %}>
+								{{ form_widget(form.isVerified) }}
 								<span class="checkmark"></span>
-								Compte Agence Vérifié
+								{{ form.isVerified.vars.label }}
 							</label>
 
 							<label class="checkbox-container mt-15">
-								<input type="checkbox" name="is_active" value="1" {% if agency.isActive %} checked {% endif %}>
+								{{ form_widget(form.isActive) }}
 								<span class="checkmark"></span>
-								Accès Réseau Actif
+								{{ form.isActive.vars.label }}
 							</label>
 						</div>
 
 						<div class="notice-box-info info-warning">
 							<p>
-								<strong>
-									<i class="fa-solid fa-bolt"></i>
-									Coupure Réseau :</strong>
-								Décocher la case
-								<strong class="monospace">Acceès Réseau</strong>
-								suspendra instantanément l'accès au guichet pour tous les caissiers de cette compagnie, sans supprimer leurs données de vente historiques.</p>
+								<strong><i class="fa-solid fa-bolt"></i> Coupure Réseau :</strong>
+								Décocher la case <strong class="monospace">Accès Réseau Actif</strong> suspendra instantanément l'accès au guichet pour tous les caissiers de cette compagnie, sans supprimer leurs données historiques.
+							</p>
 						</div>
 					</div>
 				</aside>
 
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}

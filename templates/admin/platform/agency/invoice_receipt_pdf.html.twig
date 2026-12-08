@@ -10,12 +10,9 @@
             body {
                 font-family: "DejaVu Sans", sans-serif;
                 font-size: 11px;
-                color: #1e293b;
+                color: #0c326d;
                 margin: 0;
                 padding: 0;
-            }
-            .w-100 {
-                width: 100%;
             }
             .text-right {
                 text-align: right;
@@ -26,41 +23,31 @@
             .font-bold {
                 font-weight: bold;
             }
-            .text-primary {
-                color: #ef6e17;
-            }
-            .text-success {
-                color: #16a34a;
-            }
-            .text-danger {
-                color: #dc2626;
-            }
-            .text-muted {
-                color: #64748b;
+            .monospace {
+                font-family: monospace;
+                font-size: 11px;
             }
 
             .header-table {
                 width: 100%;
-                border-bottom: 2px solid #e2e8f0;
+                border-bottom: 2px solid #0c326d;
                 padding-bottom: 14px;
                 margin-bottom: 18px;
             }
-            .brand-logo {
-                width: 48px;
-                height: 48px;
-                vertical-align: middle;
-                margin-right: 10px;
+            .brand-logo-wrap {
+                display: block;
+                margin-bottom: 6px;
             }
             .brand-title {
-                font-size: 17px;
+                font-size: 15px;
                 font-weight: bold;
-                color: #ef6e17;
-                margin: 0 0 3px;
+                color: #0c326d;
+                margin: 0 0 2px;
             }
             .doc-title {
-                font-size: 18px;
+                font-size: 22px;
                 font-weight: bold;
-                color: #0f172a;
+                color: #0c326d;
                 margin: 4px 0;
             }
 
@@ -72,26 +59,26 @@
                 font-weight: bold;
             }
             .status-paid {
-                background-color: #dcfce7;
-                color: #15803d;
+                background-color: #e0f2fe;
+                color: #1684c5;
+                border: 1px solid #1684c5;
             }
             .status-pending {
-                background-color: #fee2e2;
-                color: #b91c1c;
+                background-color: #ffedd5;
+                color: #d94516;
+                border: 1px solid #d94516;
             }
 
             .parties-table {
                 width: 100%;
                 border-collapse: separate;
                 border-spacing: 12px 0;
-                margin-left: -12px;
-                margin-right: -12px;
-                margin-bottom: 20px;
+                margin: 0 -12px 18px;
             }
             .party-card {
                 width: 50%;
                 background-color: #f8fafc;
-                border: 1px solid #cbd5e1;
+                border: 1px solid #afd3e7;
                 border-radius: 6px;
                 padding: 12px 14px;
                 vertical-align: top;
@@ -100,20 +87,30 @@
                 font-size: 9px;
                 font-weight: bold;
                 text-transform: uppercase;
-                color: #ef6e17;
-                margin-bottom: 6px;
+                color: #4b5563;
+                margin-bottom: 5px;
                 display: block;
             }
             .party-name {
                 font-size: 13px;
                 font-weight: bold;
-                color: #0f172a;
+                color: #0c326d;
                 margin: 0 0 5px;
             }
             .party-line {
                 margin: 2px 0;
                 font-size: 10.5px;
-                color: #475569;
+                color: #4b5563;
+            }
+
+            .period-banner {
+                background-color: #f0f9ff;
+                border: 1px dashed #1684c5;
+                padding: 8px 12px;
+                border-radius: 6px;
+                font-size: 10.5px;
+                color: #0c326d;
+                margin-bottom: 18px;
             }
 
             .items-table {
@@ -122,7 +119,7 @@
                 margin-bottom: 22px;
             }
             .items-table th {
-                background-color: #0f172a;
+                background-color: #0c326d;
                 color: #ffffff;
                 font-size: 10px;
                 font-weight: bold;
@@ -134,71 +131,97 @@
             }
             .items-table td {
                 padding: 11px 10px;
-                border-bottom: 1px solid #e2e8f0;
+                border-bottom: 1px solid #afd3e7;
                 vertical-align: top;
             }
             .item-desc {
                 font-size: 9.5px;
-                color: #64748b;
+                color: #4b5563;
                 margin-top: 3px;
             }
 
             .footer-table {
                 width: 100%;
                 border-collapse: collapse;
-                margin-top: 10px;
+                margin-top: 8px;
             }
             .notes-cell {
-                width: 55%;
+                width: 50%;
                 vertical-align: top;
                 padding-right: 18px;
                 font-size: 10px;
-                color: #64748b;
+                color: #4b5563;
                 line-height: 1.45;
             }
             .totals-cell {
-                width: 45%;
+                width: 50%;
                 vertical-align: top;
             }
             .totals-box {
                 background-color: #f8fafc;
-                border: 1px solid #cbd5e1;
+                border: 1px solid #afd3e7;
                 border-radius: 6px;
                 padding: 10px 14px;
             }
-            .totals-inner {
-                width: 100%;
-                border-collapse: collapse;
-            }
-            .totals-inner td {
+            .summary-line {
                 padding: 4px 0;
                 font-size: 10.5px;
+                color: #0c326d;
             }
-            .grand-total td {
-                border-top: 1px solid #cbd5e1;
-                padding-top: 8px;
-                font-size: 13px;
+            .summary-line.grand {
+                border-top: 1px solid #afd3e7;
+                margin-top: 4px;
+                padding-top: 6px;
+                font-size: 12px;
                 font-weight: bold;
-                color: #ef6e17;
+                color: #0c326d;
+            }
+            .summary-line.paid {
+                color: #1684c5;
+                font-weight: bold;
+            }
+            .summary-line.balance {
+                border-top: 1px dashed #afd3e7;
+                margin-top: 4px;
+                padding-top: 6px;
+                font-size: 11.5px;
+                font-weight: bold;
+            }
+            .float-right {
+                float: right;
+            }
+            .clear {
+                clear: both;
             }
 
-            .stamp-box {
-                display: inline-block;
-                margin-top: 10px;
-                padding: 5px 14px;
-                border: 2px solid #16a34a;
-                color: #16a34a;
-                font-weight: bold;
-                font-size: 11px;
-                border-radius: 4px;
-            }
-            .bottom-footer {
-                margin-top: 30px;
-                padding-top: 10px;
-                border-top: 1px dashed #cbd5e1;
+            .legal-footer {
+                border-top: 1px solid #afd3e7;
+                padding-top: 12px;
+                font-size: 9px;
+                color: #4b5563;
                 text-align: center;
-                font-size: 9.5px;
-                color: #94a3b8;
+                margin-top: 34px;
+                position: relative;
+            }
+            .watermark-stamp {
+                position: absolute;
+                top: -68px;
+                left: 24px;
+                font-size: 28px;
+                font-weight: bold;
+                text-transform: uppercase;
+                transform: rotate(-12deg);
+                opacity: 0.16;
+                padding: 5px 18px;
+                border-radius: 6px;
+            }
+            .stamp-paid {
+                color: #1684c5;
+                border: 4px solid #1684c5;
+            }
+            .stamp-unpaid {
+                color: #d94516;
+                border: 4px solid #d94516;
             }
         </style>
     </head>
@@ -206,26 +229,29 @@
 
         <table class="header-table">
             <tr>
-                <td style="vertical-align: top;">
-                    {% if logo_base64 %}
-                        <img src="{{ logo_base64 }}" alt="MyDigitrans" class="brand-logo">
-                    {% endif %}
-                    <div style="display: inline-block; vertical-align: middle;">
-                        <p class="brand-title">MyDigitrans SaaS</p>
-                        <p class="party-line">Plateforme de Gestion du Transport Interurbain</p>
-                        <p class="party-line">Kinshasa, République Démocratique du Congo</p>
-                        <p class="party-line">contact@mydigitrans.com</p>
-                    </div>
+                <td style="vertical-align: top; width: 55%;">
+                    <span class="brand-logo-wrap">
+                        {% if logo_base64 %}
+                            <img src="{{ logo_base64 }}" alt="MYDIGITRANS SaaS" width="170">
+                        {% else %}
+                            <img src="/img-core/logo.png" alt="MYDIGITRANS SaaS" width="170">
+                        {% endif %}
+                    </span>
+                    <p class="brand-title">MyDigitrans SaaS</p>
+                    <p class="party-line">La plateforme digitale du transport et du business</p>
+                    <p class="party-line">Rép. Dém. du Congo / Kinshasa • contact@mydigitrans.com</p>
                 </td>
-                <td class="text-right" style="vertical-align: top;">
+                <td class="text-right" style="vertical-align: top; width: 45%;">
                     <span class="status-badge {{ invoice.status.value == 'paid' ? 'status-paid' : 'status-pending' }}">
                         {{ invoice.status.value == 'paid' ? 'FACTURE ACQUITTÉE / PAYÉE' : invoice.status.value|upper }}
                     </span>
                     <p class="doc-title">FACTURE &amp; QUITTANCE</p>
-                    <p class="party-line">N° <strong>{{ invoice.invoiceNumber }}</strong></p>
+                    <p class="party-line">N° <strong class="monospace">{{ invoice.invoiceNumber }}</strong></p>
                     <p class="party-line">Émise le : <strong>{{ invoice.issuedAt ? invoice.issuedAt|date('d/m/Y') : '-' }}</strong></p>
                     {% if invoice.paidAt %}
                         <p class="party-line">Réglée le : <strong>{{ invoice.paidAt|date('d/m/Y à H:i') }}</strong></p>
+                    {% elseif invoice.dueDate %}
+                        <p class="party-line">Échéance : <strong style="color: #d94516;">{{ invoice.dueDate|date('d/m/Y') }}</strong></p>
                     {% endif %}
                 </td>
             </tr>
@@ -236,7 +262,7 @@
                 <td class="party-card">
                     <span class="box-label">Facturé à (Compagnie Partenaire)</span>
                     <p class="party-name">{{ agency.name }}</p>
-                    <p class="party-line">Code Agence : <strong>{{ agency.code }}</strong></p>
+                    <p class="party-line">Code Agence : <strong class="monospace">{{ agency.code }}</strong></p>
                     {% if agency.registrationNumber %}
                         <p class="party-line">RCCM : {{ agency.registrationNumber }}</p>
                     {% endif %}
@@ -262,19 +288,26 @@
                     </p>
                     <p class="party-line">
                         Période couverte :
-                        <strong>
+                        <strong class="monospace">
                             {{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '-' }}
                             au
                             {{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '-' }}
                         </strong>
                     </p>
                     {% if payment %}
-                        <p class="party-line">Réf. Paiement : <strong>{{ payment.reference }}</strong></p>
+                        <p class="party-line">Réf. Paiement : <strong class="monospace">{{ payment.reference }}</strong></p>
                         <p class="party-line">Mode : <strong>{{ payment.method.value|capitalize }}</strong></p>
                     {% endif %}
                 </td>
             </tr>
         </table>
+
+        <div class="period-banner">
+            Facturation des prestations pour la période du
+            <strong>{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '-' }}</strong>
+            au
+            <strong>{{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '-' }}</strong>.
+        </div>
 
         <table class="items-table">
             <thead>
@@ -300,10 +333,10 @@
                         </strong>
                         <div class="item-desc">Accès complet aux modules du forfait, hébergement sécurisé et support technique.</div>
                     </td>
-                    <td>{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '' }} – {{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '' }}</td>
-                    <td class="text-right">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
-                    <td class="text-right">{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
-                    <td class="text-right font-bold">{{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+                    <td class="monospace">{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '' }} – {{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '' }}</td>
+                    <td class="text-right monospace">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+                    <td class="text-right monospace">{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+                    <td class="text-right monospace font-bold">{{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
                 </tr>
             </tbody>
         </table>
@@ -311,25 +344,57 @@
         <table class="footer-table">
             <tr>
                 <td class="notes-cell">
-                    <p class="font-bold" style="color: #1e293b; margin: 0 0 4px;">Conditions &amp; Mentions :</p>
-                    <p style="margin: 0;">La présente quittance atteste du règlement de la période indiquée ci-dessus. Toute période entamée reste due conformément aux conditions générales d'utilisation de MyDigitrans.</p>
-                    {% if invoice.status.value == 'paid' %}
-                        <div class="stamp-box">PAYÉ &amp; VALIDÉ</div>
-                    {% endif %}
+                    <p class="font-bold" style="color: #0c326d; margin: 0 0 4px;">Conditions &amp; Mentions :</p>
+                    <p style="margin: 0;">La présente pièce atteste de l'opération de facturation et des règlements enregistrés pour la période indiquée ci-dessus.</p>
                 </td>
                 <td class="totals-cell">
                     <div class="totals-box">
-                        <table class="totals-inner">
-                            <tr>
-                                <td>Sous-total</td>
-                                <td class="text-right">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
-                            </tr>
-                            {% if invoice.discountTotal > 0 %}
-                                <tr>
-                                    <td>Remise commerciale</td>
-                                    <td class="text-right">-{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
-                                </tr>
-                            {% endif %}
-                            Total Facturé
-                            {{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}Solde restant dû
-                            {{ invoice.balanceDue|number_format(2, ',', ' ') }} {{ invoice.currency.code }}Document officiel généré électroniquement par MyDigitrans • {{ 'now'|date('d/m/Y H:i') }}
+                        <div class="summary-line">
+                            <span>Sous-total :</span>
+                            <span class="float-right monospace">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+                            <div class="clear"></div>
+                        </div>
+
+                        {% if invoice.discountTotal > 0 %}
+                            <div class="summary-line" style="color: #d94516;">
+                                <span>Remise commerciale :</span>
+                                <span class="float-right monospace">-{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+                                <div class="clear"></div>
+                            </div>
+                        {% endif %}
+
+                        <div class="summary-line grand">
+                            <span>Net à payer (Total) :</span>
+                            <span class="float-right monospace">{{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+                            <div class="clear"></div>
+                        </div>
+
+                        {% set amount_paid = invoice.total - invoice.balanceDue %}
+                        <div class="summary-line paid">
+                            <span>Montant déjà versé :</span>
+                            <span class="float-right monospace">{{ amount_paid|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+                            <div class="clear"></div>
+                        </div>
+
+                        <div class="summary-line balance" style="color: {{ invoice.balanceDue > 0 ? '#d94516' : '#1684c5' }};">
+                            <span>Reste à liquider :</span>
+                            <span class="float-right monospace">{{ invoice.balanceDue|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+                            <div class="clear"></div>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <footer class="legal-footer">
+            <div class="watermark-stamp {{ invoice.status.value == 'paid' ? 'stamp-paid' : 'stamp-unpaid' }}">
+                {{ invoice.status.value|upper }}
+            </div>
+            <p style="margin: 0;">
+                Facture générée électroniquement par MyDigitrans • {{ 'now'|date('d/m/Y H:i') }}.
+                En cas de litige, veuillez contacter notre support technique muni du numéro de référence unique de cette quittance.
+            </p>
+        </footer>
+
+    </body>
+</html>

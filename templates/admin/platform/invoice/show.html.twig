@@ -3,7 +3,8 @@
 
 {% block body %}
 	<div
-		class="admin-platform-scope container">
+		class="admin-platform-scope container"
+	>
 
 		{# --- EN-TÊTE --- #}
 		<header class="header-refined my-25">
@@ -23,7 +24,7 @@
 				</div>
 			</div>
 			<div class="header-actions">
-				<a href="{{path('admin_platform_invoice_pdf',{'id':101})}}" class="btn-refined btn-primary-gradient">
+				<a href="{{ path('admin_platform_invoice_pdf', {'id': invoice.id}) }}" class="btn-refined btn-primary-gradient">
 					<i class="fa-solid fa-file-pdf"></i>
 					Exporter en PDF
 				</a>
@@ -33,7 +34,8 @@
 		{# --- LAYOUT DOUBLE COLONNE INVERSÉ --- #}
 		<div class="settings-form-layout">
 			<div
-				class="settings-container-grid">
+				class="settings-container-grid"
+			>
 
 				{# COLONNE DROITE : VERROUS CONTRAT ET SOLDE (PLACÉE EN PREMIER DANS LE HTML) #}
 				<aside class="sidebar-action-panel">
@@ -58,6 +60,31 @@
 							</span>
 						</div>
 
+						{% if payment_form is not null %}
+							<div class="mt-20 pt-15 border-top">
+								<h3 class="card-title-fix text-size-14 mb-10">
+									<i class="fa-solid fa-hand-holding-dollar text-primary"></i>
+									Encaisser un Versement / Solde
+								</h3>
+								{{ form_start(payment_form) }}
+									<div class="field mb-15">
+										{{ form_label(payment_form.amount) }}
+										{{ form_widget(payment_form.amount) }}
+										{{ form_errors(payment_form.amount) }}
+									</div>
+									<div class="field mb-15">
+										{{ form_label(payment_form.paymentMethod) }}
+										{{ form_widget(payment_form.paymentMethod) }}
+										{{ form_errors(payment_form.paymentMethod) }}
+									</div>
+									<button type="submit" class="btn-refined btn-success-gradient btn-full mb-20">
+										<i class="fa-solid fa-circle-check"></i> Valider le Règlement
+									</button>
+								{{ form_end(payment_form) }}
+							</div>
+						{% endif %}
+
+
 						<div class="notice-box-info">
 							<p>
 								<strong>
@@ -75,7 +102,8 @@
 
 				{# COLONNE GAUCHE : IDENTITÉ ET VENTILATION DES PIÈCES DIRECTES (platformFee) #}
 				<div
-					class="main-form-panel">
+					class="main-form-panel"
+				>
 
 					{# BLOC 1 : REGISTRE ADMINISTRATIVE #}
 					<div class="card control-card mb-20">

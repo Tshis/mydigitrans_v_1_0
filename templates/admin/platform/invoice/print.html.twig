@@ -1,444 +1,400 @@
-{# templates/admin/platform/invoice/print.html.twig #}
-{% extends "admin/base_clean.html.twig" %}
+<!DOCTYPE html>
+<html lang="fr">
+	<head>
+		<meta charset="UTF-8">
+		<title>Facture {{ invoice.invoiceNumber }}</title>
+		<style>
+			@page {
+				margin: 16mm 14mm;
+			}
+			body {
+				font-family: "DejaVu Sans", sans-serif;
+				font-size: 11px;
+				color: #0c326d;
+				margin: 0;
+				padding: 0;
+			}
+			.text-right {
+				text-align: right;
+			}
+			.text-center {
+				text-align: center;
+			}
+			.font-bold {
+				font-weight: bold;
+			}
+			.monospace {
+				font-family: monospace;
+				font-size: 11px;
+			}
 
-{% block javascripts %}
-{{ parent() }}
-<script src="/js/admin/platform_invoice_print.js" defer></script>
-{% endblock %}
+			.header-table {
+				width: 100%;
+				border-bottom: 2px solid #0c326d;
+				padding-bottom: 14px;
+				margin-bottom: 18px;
+			}
+			.brand-logo-wrap {
+				display: block;
+				margin-bottom: 6px;
+			}
+			.brand-title {
+				font-size: 15px;
+				font-weight: bold;
+				color: #0c326d;
+				margin: 0 0 2px;
+			}
+			.doc-title {
+				font-size: 22px;
+				font-weight: bold;
+				color: #0c326d;
+				margin: 4px 0;
+			}
 
-{% block stylesheets %}
-<style>
-	body {
-		font-family: 'Helvetica', 'Arial', sans-serif;
-		color: #0c326d;
-		font-size: 12px;
-		line-height: 1.4;
-		background: #ffffff;
-		padding: 0;
-		margin: 0;
-	}
+			.status-badge {
+				display: inline-block;
+				padding: 4px 10px;
+				border-radius: 4px;
+				font-size: 9.5px;
+				font-weight: bold;
+			}
+			.status-paid {
+				background-color: #e0f2fe;
+				color: #1684c5;
+				border: 1px solid #1684c5;
+			}
+			.status-pending {
+				background-color: #ffedd5;
+				color: #d94516;
+				border: 1px solid #d94516;
+			}
 
-	.invoice-sheet-paper {
-		padding: 15px;
-		position: relative;
-		background: #ffffff;
-	}
+			.parties-table {
+				width: 100%;
+				border-collapse: separate;
+				border-spacing: 12px 0;
+				margin: 0 -12px 18px;
+			}
+			.party-card {
+				width: 50%;
+				background-color: #f8fafc;
+				border: 1px solid #afd3e7;
+				border-radius: 6px;
+				padding: 12px 14px;
+				vertical-align: top;
+			}
+			.box-label {
+				font-size: 9px;
+				font-weight: bold;
+				text-transform: uppercase;
+				color: #4b5563;
+				margin-bottom: 5px;
+				display: block;
+			}
+			.party-name {
+				font-size: 13px;
+				font-weight: bold;
+				color: #0c326d;
+				margin: 0 0 5px;
+			}
+			.party-line {
+				margin: 2px 0;
+				font-size: 10.5px;
+				color: #4b5563;
+			}
 
-	/* Barre technique d'écran PC (masquée sur papier et PDF) */
-	.print-actions-top-bar {
-		width: 100%;
-		margin-bottom: 20px;
-		background: #f8fafc;
-		border: 1px solid #e2e8f0;
-		padding: 12px;
-		border-radius: 8px;
-		box-sizing: border-box;
-	}
+			.period-banner {
+				background-color: #f0f9ff;
+				border: 1px dashed #1684c5;
+				padding: 8px 12px;
+				border-radius: 6px;
+				font-size: 10.5px;
+				color: #0c326d;
+				margin-bottom: 18px;
+			}
 
-	/* En-tête structurelle Dompdf */
-	.dompdf-header-table-layout {
-		width: 100%;
-		border-collapse: collapse;
-		margin-bottom: 30px;
-		border-bottom: 2px solid #0c326d;
-	}
+			.items-table {
+				width: 100%;
+				border-collapse: collapse;
+				margin-bottom: 22px;
+			}
+			.items-table th {
+				background-color: #0c326d;
+				color: #ffffff;
+				font-size: 10px;
+				font-weight: bold;
+				text-align: left;
+				padding: 9px 10px;
+			}
+			.items-table th.text-right {
+				text-align: right;
+			}
+			.items-table td {
+				padding: 11px 10px;
+				border-bottom: 1px solid #afd3e7;
+				vertical-align: top;
+			}
+			.item-desc {
+				font-size: 9.5px;
+				color: #4b5563;
+				margin-top: 3px;
+			}
 
-	.brand-side-td {
-		width: 50%;
-		vertical-align: top;
-		padding-bottom: 15px;
-	}
+			.footer-table {
+				width: 100%;
+				border-collapse: collapse;
+				margin-top: 8px;
+			}
+			.notes-cell {
+				width: 50%;
+				vertical-align: top;
+				padding-right: 18px;
+				font-size: 10px;
+				color: #4b5563;
+				line-height: 1.45;
+			}
+			.totals-cell {
+				width: 50%;
+				vertical-align: top;
+			}
+			.totals-box {
+				background-color: #f8fafc;
+				border: 1px solid #afd3e7;
+				border-radius: 6px;
+				padding: 10px 14px;
+			}
+			.summary-line {
+				padding: 4px 0;
+				font-size: 10.5px;
+				color: #0c326d;
+			}
+			.summary-line.grand {
+				border-top: 1px solid #afd3e7;
+				margin-top: 4px;
+				padding-top: 6px;
+				font-size: 12px;
+				font-weight: bold;
+				color: #0c326d;
+			}
+			.summary-line.paid {
+				color: #1684c5;
+				font-weight: bold;
+			}
+			.summary-line.balance {
+				border-top: 1px dashed #afd3e7;
+				margin-top: 4px;
+				padding-top: 6px;
+				font-size: 11.5px;
+				font-weight: bold;
+			}
+			.float-right {
+				float: right;
+			}
+			.clear {
+				clear: both;
+			}
 
-	.meta-invoice-side-td {
-		width: 50%;
-		text-align: right;
-		vertical-align: top;
-		padding-bottom: 15px;
-	}
+			.legal-footer {
+				border-top: 1px solid #afd3e7;
+				padding-top: 12px;
+				font-size: 9px;
+				color: #4b5563;
+				text-align: center;
+				margin-top: 34px;
+				position: relative;
+			}
+			.watermark-stamp {
+				position: absolute;
+				top: -68px;
+				left: 24px;
+				font-size: 28px;
+				font-weight: bold;
+				text-transform: uppercase;
+				transform: rotate(-12deg);
+				opacity: 0.16;
+				padding: 5px 18px;
+				border-radius: 6px;
+			}
+			.stamp-paid {
+				color: #1684c5;
+				border: 4px solid #1684c5;
+			}
+			.stamp-unpaid {
+				color: #d94516;
+				border: 4px solid #d94516;
+			}
+		</style>
+	</head>
+	<body>
 
-	.brand-logo-text {
-		display: block;
-		margin-bottom: 6px;
-	}
-
-	.brand-sub-legal {
-		font-size: 11px;
-		font-weight: bold;
-		color: #4b5563;
-		margin: 4px 0 0 0;
-	}
-
-	.brand-address-text {
-		font-size: 11px;
-		color: #0c326d;
-		margin: 4px 0 0 0;
-	}
-
-	.invoice-main-title {
-		font-size: 26px;
-		font-weight: 900;
-		margin: 0;
-		color: #0c326d;
-	}
-
-	.invoice-number-badge {
-		background: #f1f5f9;
-		padding: 4px 12px;
-		border-radius: 4px;
-		font-weight: bold;
-		font-size: 13px;
-		margin-top: 8px;
-		display: inline-block;
-	}
-
-	.invoice-date-timeline {
-		font-size: 11px;
-		text-align: right;
-		margin-top: 10px;
-	}
-
-	.invoice-date-timeline p {
-		margin: 2px 0;
-	}
-
-	/* Blocs Tiers structurels Dompdf */
-	.dompdf-tiers-table-layout {
-		width: 100%;
-		border-collapse: collapse;
-		margin-bottom: 25px;
-	}
-
-	.tier-box-td {
-		width: 48%;
-		padding: 15px;
-		background: #f8fafc;
-		border: 1px solid #e2e8f0;
-		border-radius: 6px;
-		vertical-align: top;
-	}
-
-	.table-spacer-td {
-		width: 4%;
-	}
-
-	.admin-bus-layout-add-label {
-		font-size: 9px;
-		font-weight: bold;
-		color: #4b5563;
-		text-transform: uppercase;
-		margin-bottom: 5px;
-		display: block;
-	}
-
-	.tier-name {
-		font-size: 14px;
-		font-weight: bold;
-		color: #0c326d;
-		margin: 0 0 6px 0;
-	}
-
-	.tier-box-td p {
-		font-size: 11px;
-		margin: 2px 0;
-		color: #0c326d;
-	}
-
-	/* Bannière période */
-	.invoice-period-banner-alert {
-		background: #f0fdfa;
-		border: 1px dashed #1684c5;
-		padding: 10px 12px;
-		border-radius: 6px;
-		font-size: 11px;
-		color: #0c326d;
-		margin-bottom: 25px;
-	}
-
-	/* Spécifications Tableau Principal */
-	.table-print-invoice-spec {
-		width: 100%;
-		border-collapse: collapse;
-		margin-bottom: 25px;
-	}
-
-	.table-print-invoice-spec th {
-		background: #f8fafc;
-		border-bottom: 2px solid #e2e8f0;
-		padding: 10px 12px;
-		font-size: 10px;
-		text-transform: uppercase;
-		text-align: left;
-		color: #4b5563;
-	}
-
-	.table-print-invoice-spec td {
-		padding: 12px;
-		border-bottom: 1px solid #e2e8f0;
-		font-size: 12px;
-		color: #0c326d;
-		vertical-align: top;
-	}
-
-	/* Utilitaires alignements et styles */
-	.text-center {
-		text-align: center;
-	}
-
-	.text-right {
-		text-align: right;
-	}
-
-	.monospace {
-		font-family: monospace;
-		font-size: 12px;
-	}
-
-	.font-bold {
-		font-weight: bold;
-	}
-
-	.text-gray {
-		color: #4b5563;
-	}
-
-	.text-danger-color {
-		color: #d94516;
-	}
-
-	/* Bloc de calcul des Totaux */
-	.invoice-print-totals-layout {
-		width: 100%;
-		margin-bottom: 30px;
-	}
-
-	.sub-table-totals-calculations {
-		width: 280px;
-		float: right;
-		border-collapse: collapse;
-	}
-
-	.sub-table-totals-calculations td {
-		padding: 6px 0;
-		border-bottom: 1px dashed #e2e8f0;
-		color: #0c326d;
-		font-weight: 500;
-	}
-
-	.final-row-highlight td {
-		font-size: 13px;
-		font-weight: bold;
-		color: #1684c5;
-		border-bottom: 2px solid #1684c5;
-		padding-top: 10px;
-	}
-
-	.balance-row-highlight td {
-		font-size: 13px;
-		font-weight: bold;
-		color: #d94516;
-		border-bottom: none;
-		padding-top: 6px;
-	}
-
-	.dompdf-clear-fix {
-		clear: both;
-	}
-
-	/* Footer Légal & Tampon */
-	.invoice-print-footer-legal {
-		border-top: 1px solid #e2e8f0;
-		padding-top: 15px;
-		font-size: 9px;
-		color: #4b5563;
-		text-align: center;
-		margin-top: 30px;
-		position: relative;
-	}
-
-	.invoice-status-watermark-stamp {
-		position: absolute;
-		top: -80px;
-		right: 20px;
-		font-size: 32px;
-		font-weight: bold;
-		text-transform: uppercase;
-		transform: rotate(-15deg);
-		opacity: 0.12;
-		padding: 6px 20px;
-		border-radius: 6px;
-	}
-
-	.stamp-paid {
-		color: #1684c5;
-		border: 4px solid #1684c5;
-	}
-
-	.stamp-unpaid {
-		color: #d94516;
-		border: 4px solid #d94516;
-	}
-
-	/* Directive impression physique standard */
-	@media print {
-		.intentional-hidden-print {
-			display: none !important;
-		}
-
-		.invoice-sheet-paper {
-			padding: 0 !important;
-		}
-	}
-</style>
-{% endblock %}
-
-{% block body %}
-<div class="admin-platform-invoice-print-scope printable-document">
-
-	{# --- BARRE D'ACTIONS TECHNIQUE VIRTUELLLE (MASQUÉE À L'IMPRESSION ET DANS LE PDF) --- #}
-	{% if is_pdf_mode is not defined or not is_pdf_mode %}
-	<div class="print-actions-top-bar intentional-hidden-print">
-		<button type="button" id="js-trigger-print-cmd" class="btn-refined btn-success-gradient">
-			<i class="fa-solid fa-print"></i>
-			Lancer l'Impression de la Facture
-		</button>
-		<a href="{{ path('admin_platform_invoice_show', {'id': invoice.id}) }}" class="btn-refined btn-gray-gradient">
-			<i class="fa-solid fa-arrow-left"></i>
-			Retour à la Fiche Facture
-		</a>
-	</div>
-	{% endif %}
-
-	{# ================================================================= #}
-	{# CORPS OFFICIEL DE LA FACTURE PDF #}
-	{# ================================================================= #}
-	<div class="invoice-sheet-paper"> {# EN-TÊTE : RESTRUCTURÉ EN TABLEAU POUR DOMPDF (FLEXBOX INTERDIT) #}
-		<table class="dompdf-header-table-layout">
+		<table class="header-table">
 			<tr>
-				<td class="brand-side-td">
-					<span class="brand-logo-text">
-						<span class="brand-logo-text">
-							{% if logo_base64 is defined and logo_base64 %}
-							<img src="{{ logo_base64 }}" alt="MYDIGITRANS SaaS" width="180">
-							{% else %}
-							<img src="/img-core/logo.png" alt="MYDIGITRANS SaaS" width="180">
-							{% endif %}
-						</span>
+				<td style="vertical-align: top; width: 55%;">
+					<span class="brand-logo-wrap">
+						{% if logo_base64 %}
+							<img src="{{ logo_base64 }}" alt="MYDIGITRANS SaaS" width="170">
+						{% else %}
+							<img src="/img-core/logo.png" alt="MYDIGITRANS SaaS" width="170">
+						{% endif %}
 					</span>
-					<p class="brand-sub-legal">La plateforme digitale du transport et du business</p>
-					<p class="brand-address-text">Rep. Dem. du Congo/Kinshasa</p>
+					<p class="brand-title">MyDigitrans SaaS</p>
+					<p class="party-line">La plateforme digitale du transport et du business</p>
+					<p class="party-line">Rép. Dém. du Congo / Kinshasa • contact@mydigitrans.com</p>
 				</td>
-				<td class="meta-invoice-side-td">
-					<h1 class="invoice-main-title">FACTURE</h1>
-					<div class="invoice-number-badge monospace">{{ invoice.invoiceNumber }}</div>
-					<div class="invoice-date-timeline">
-						<p>Émise le :
-							<strong>{{ invoice.issuedAt|date('d/m/Y') }}</strong>
-						</p>
-						<p>Échéance :
-							<strong class="text-danger-color">{{ invoice.dueDate|date('d/m/Y') }}</strong>
-						</p>
+				<td class="text-right" style="vertical-align: top; width: 45%;">
+					<span class="status-badge {{ invoice.status.value == 'paid' ? 'status-paid' : 'status-pending' }}">
+						{{ invoice.status.value == 'paid' ? 'FACTURE ACQUITTÉE / PAYÉE' : invoice.status.value|upper }}
+					</span>
+					<p class="doc-title">FACTURE &amp; QUITTANCE</p>
+					<p class="party-line">N° <strong class="monospace">{{ invoice.invoiceNumber }}</strong></p>
+					<p class="party-line">Émise le : <strong>{{ invoice.issuedAt ? invoice.issuedAt|date('d/m/Y') : '-' }}</strong></p>
+					{% if invoice.paidAt %}
+						<p class="party-line">Réglée le : <strong>{{ invoice.paidAt|date('d/m/Y à H:i') }}</strong></p>
+					{% elseif invoice.dueDate %}
+						<p class="party-line">Échéance : <strong style="color: #d94516;">{{ invoice.dueDate|date('d/m/Y') }}</strong></p>
+					{% endif %}
+				</td>
+			</tr>
+		</table>
+
+		<table class="parties-table">
+			<tr>
+				<td class="party-card">
+					<span class="box-label">Facturé à (Compagnie Partenaire)</span>
+					<p class="party-name">{{ agency.name }}</p>
+					<p class="party-line">Code Agence : <strong class="monospace">{{ agency.code }}</strong></p>
+					{% if agency.registrationNumber %}
+						<p class="party-line">RCCM : {{ agency.registrationNumber }}</p>
+					{% endif %}
+					{% if agency.taxNumber %}
+						<p class="party-line">NIF / Impôt : {{ agency.taxNumber }}</p>
+					{% endif %}
+					<p class="party-line">{{ agency.address }}{% if agency.city %}, {{ agency.city }}{% endif %}</p>
+					<p class="party-line">{{ agency.phone }} • {{ agency.email }}</p>
+				</td>
+				<td class="party-card">
+					<span class="box-label">Détails du Contrat &amp; Règlement</span>
+					<p class="party-line">
+						Nature :
+						<strong>
+							{% if invoice.type.value == 'subscription' %}
+								Abonnement Licence SaaS
+							{% elseif invoice.type.value == 'platformFee' %}
+								Commissions &amp; Redevances Billetterie
+							{% else %}
+								Facturation Mixte
+							{% endif %}
+						</strong>
+					</p>
+					<p class="party-line">
+						Période couverte :
+						<strong class="monospace">
+							{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '-' }}
+							au
+							{{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '-' }}
+						</strong>
+					</p>
+					{% if payment %}
+						<p class="party-line">Réf. Paiement : <strong class="monospace">{{ payment.reference }}</strong></p>
+						<p class="party-line">Mode : <strong>{{ payment.method.value|capitalize }}</strong></p>
+					{% endif %}
+				</td>
+			</tr>
+		</table>
+
+		<div class="period-banner">
+			Facturation des prestations pour la période du
+			<strong>{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '-' }}</strong>
+			au
+			<strong>{{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '-' }}</strong>.
+		</div>
+
+		<table class="items-table">
+			<thead>
+				<tr>
+					<th>Désignation</th>
+					<th>Période</th>
+					<th class="text-right">Sous-total</th>
+					<th class="text-right">Remise</th>
+					<th class="text-right">Total</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr>
+					<td>
+						<strong>
+							{% if payment and payment.subscription and payment.subscription.plan %}
+								Licence SaaS MyDigitrans — Forfait {{ payment.subscription.plan.name }}
+							{% elseif invoice.type.value == 'subscription' %}
+								Abonnement Licence SaaS MyDigitrans
+							{% else %}
+								Redevance d'exploitation réseau &amp; billetterie
+							{% endif %}
+						</strong>
+						<div class="item-desc">Accès complet aux modules du forfait, hébergement sécurisé et support technique.</div>
+					</td>
+					<td class="monospace">{{ invoice.periodStart ? invoice.periodStart|date('d/m/Y') : '' }} – {{ invoice.periodEnd ? invoice.periodEnd|date('d/m/Y') : '' }}</td>
+					<td class="text-right monospace">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+					<td class="text-right monospace">{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+					<td class="text-right monospace font-bold">{{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</td>
+				</tr>
+			</tbody>
+		</table>
+
+		<table class="footer-table">
+			<tr>
+				<td class="notes-cell">
+					<p class="font-bold" style="color: #0c326d; margin: 0 0 4px;">Conditions &amp; Mentions :</p>
+					<p style="margin: 0;">La présente pièce atteste de l'opération de facturation et des règlements enregistrés pour la période indiquée ci-dessus.</p>
+				</td>
+				<td class="totals-cell">
+					<div class="totals-box">
+						<div class="summary-line">
+							<span>Sous-total :</span>
+							<span class="float-right monospace">{{ invoice.subtotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+							<div class="clear"></div>
+						</div>
+
+						{% if invoice.discountTotal > 0 %}
+							<div class="summary-line" style="color: #d94516;">
+								<span>Remise commerciale :</span>
+								<span class="float-right monospace">-{{ invoice.discountTotal|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+								<div class="clear"></div>
+							</div>
+						{% endif %}
+
+						<div class="summary-line grand">
+							<span>Net à payer (Total) :</span>
+							<span class="float-right monospace">{{ invoice.total|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+							<div class="clear"></div>
+						</div>
+
+						{% set amount_paid = invoice.total - invoice.balanceDue %}
+						<div class="summary-line paid">
+							<span>Montant déjà versé :</span>
+							<span class="float-right monospace">{{ amount_paid|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+							<div class="clear"></div>
+						</div>
+
+						<div class="summary-line balance" style="color: {{ invoice.balanceDue > 0 ? '#d94516' : '#1684c5' }};">
+							<span>Reste à liquider :</span>
+							<span class="float-right monospace">{{ invoice.balanceDue|number_format(2, ',', ' ') }} {{ invoice.currency.code }}</span>
+							<div class="clear"></div>
+						</div>
 					</div>
 				</td>
 			</tr>
 		</table>
 
-		{# BLOC TIERS : RESTRUCTURÉ EN TABLEAU POUR DOMPDF (GRID INTERDIT) #}
-		<table class="dompdf-tiers-table-layout">
-			<tr>
-				<td class="tier-box-td billing-from">
-					<label class="admin-bus-layout-add-label">Émetteur / Créancier</label>
-					<h3 class="tier-name">MyDigitrans Platform</h3>
-					<p>Service Comptabilité & Licences</p>
-					<p>contact@mydigitrans.com</p>
-				</td>
-				<td class="table-spacer-td"></td>
-				{# Espaceur structurel #}
-				<td class="tier-box-td billing-to">
-					<label class="admin-bus-layout-add-label">Client / Débiteur</label>
-					<h3 class="tier-name">{{ invoice.agency_name }}</h3>
-					<p>Registre :
-						{{ invoice.registrationNumber|default('En attente d\'audit') }}</p>
-					<p>Impôt : {{ invoice.taxNumber|default('En attente') }}</p>
-				</td>
-			</tr>
-		</table>
-
-		{# DESCRIPTIF DE LA PÉRIODE #}
-		<div class="invoice-period-banner-alert">
-			<span>Facturation de redevances sur trafic pour la période du <strong>{{ invoice.periodStart|date('d/m/Y')
-					}}</strong> au <strong>{{ invoice.periodEnd|date('d/m/Y') }}</strong>.</span>
-		</div>
-
-		{# TABLEAU DE VENTILATION COMPTABLE FINANCIÈRE #}
-		<table class="table-print-invoice-spec">
-			<thead>
-				<tr>
-					<th>Désignation des Prestations / Modules d'Usine</th>
-					<th class="text-center">Quantité / Volume</th>
-					<th class="text-right">Prix Unitaire</th>
-					<th class="text-right">Montant Total</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% if invoice.type == 'subscription' or invoice.type == 'mixed' %}
-				<tr>
-					<td>
-						<strong>Abonnement Mensuel SaaS Multi-Tenant</strong><br>
-						<small class="text-gray">Formule active : {{ invoice.plan_name|default('Premium') }}</small>
-					</td>
-					<td class="text-center monospace">1</td>
-					<td class="text-right monospace">{{
-						invoice.subscription_price|default(invoice.total)|number_format(2, ',', ' ') }} $</td>
-					<td class="text-right monospace">{{
-						invoice.subscription_price|default(invoice.total)|number_format(2, ',', ' ') }} $</td>
-				</tr>
-				{% endif %}
-
-				{% if invoice.type == 'platformFee' or invoice.type == 'mixed' %}
-				<tr>
-					<td>
-						<strong>Commissions d'Escales sur Flux de Ventes [MCD 36]</strong><br>
-						<small class="text-gray">Redevances fixes sur billets passagers et colisages en gares</small>
-					</td>
-					<td class="text-center monospace">{{ invoice.total_items_count|default(184) }}</td>
-					<td class="text-right monospace">1,00 $</td>
-					<td class="text-right monospace">{{ invoice.fees_price|default(invoice.total)|number_format(2, ',',
-						' ') }} $</td>
-				</tr>
-				{% endif %}
-			</tbody>
-
-		</table>{# BLOC DE CALCUL DES TOTAUX COMPTABLES #}<div class="invoice-print-totals-layout">
-			<table class="sub-table-totals-calculations">
-				<tr>
-					<td>Sous-Total H.T :</td>
-					<td class="text-right monospace font-bold">{{
-						invoice.subtotal|default(invoice.total)|number_format(2, ',', ' ') }}
-						$</td>
-				</tr>
-				<tr>
-					<td>Réduction / Promo :</td>
-					<td class="text-right monospace text-danger-color">-{{
-						invoice.discountTotal|default(0)|number_format(2, ',', ' ') }}
-						$</td>
-				</tr>
-				<tr class="final-row-highlight">
-					<td>NET À PAYER (TTC) :</td>
-					<td class="text-right monospace">{{ invoice.total|number_format(2, ',', ' ') }}
-						{{ invoice.currency }}</td>
-				</tr>
-				<tr class="balance-row-highlight">
-					<td>Reste à liquider (Balance Due) :</td>
-					<td class="text-right monospace">{{ invoice.balanceDue|number_format(2, ',', ' ') }}
-						{{ invoice.currency }}</td>
-				</tr>
-			</table>
-			<div class="dompdf-clear-fix"></div>
-		</div>{# FOOTER LÉGAL DE SÉCURITÉ DE LA FACTURE #}<footer class="invoice-print-footer-legal">
-			<p>Facture générée automatiquement par le système d'exploitation MyDigitrans. En cas de litige, veuillez
-				contacter notre support technique muni du numéro de référence unique de cette quittance.</p>
-			<div class="invoice-status-watermark-stamp {{ invoice.status == 'paid' ? 'stamp-paid' : 'stamp-unpaid' }}">
-				{{ invoice.status|upper }}</div>
+		<footer class="legal-footer">
+			<div class="watermark-stamp {{ invoice.status.value == 'paid' ? 'stamp-paid' : 'stamp-unpaid' }}">
+				{{ invoice.status.value|upper }}
+			</div>
+			<p style="margin: 0;">
+				Facture générée électroniquement par MyDigitrans • {{ 'now'|date('d/m/Y H:i') }}.
+				En cas de litige, veuillez contacter notre support technique muni du numéro de référence unique de cette quittance.
+			</p>
 		</footer>
-	</div>
-</div>{% endblock %}
+
+	</body>
+</html>

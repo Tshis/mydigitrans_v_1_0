@@ -304,4 +304,45 @@ final class PlatformAgencyService
             ['endAt' => 'DESC', 'id' => 'DESC']
         );
     }
+
+    //--
+    public function createAgencyFromDto(User $platformActor, \App\Dto\admin\platform\PlatformAgencyCreateData $dto): Agency
+    {
+        return $this->createAgencyByPlatform($platformActor, [
+            'name'                => $dto->name,
+            'email'               => $dto->email,
+            'phone'               => $dto->phone,
+            'address'             => $dto->address,
+            'registration_number' => $dto->registrationNumber,
+            'tax_number'          => $dto->taxNumber,
+            'owner_firstname'     => $dto->ownerFirstname,
+            'owner_lastname'      => $dto->ownerLastname,
+            'owner_email'         => $dto->ownerEmail,
+            'owner_phone'         => $dto->phone,
+            'owner_password'      => $dto->ownerPassword,
+            'country'             => $dto->country,
+            'city'                => $dto->city,
+            'base_currency'       => $dto->baseCurrency?->getCode(),
+            'plan_id'             => $dto->plan?->getId(),
+            'subscription_status' => $dto->subscriptionStatus->value,
+            'expired_at'          => $dto->expiredAt?->format('Y-m-d'),
+            'is_verified'         => $dto->isVerified,
+        ]);
+    }
+
+    public function updateAgencyFromDto(User $platformActor, Agency $agency, \App\Dto\admin\platform\PlatformAgencyEditData $dto): void
+    {
+        $this->updateAgency($platformActor, $agency, [
+            'name'                => $dto->name,
+            'email'               => $dto->email,
+            'phone'               => $dto->phone,
+            'address'             => $dto->address,
+            'registration_number' => $dto->registrationNumber,
+            'tax_number'          => $dto->taxNumber,
+            'plan_id'             => $dto->plan?->getId(),
+            'expired_at'          => $dto->expiredAt?->format('Y-m-d'),
+            'is_verified'         => $dto->isVerified,
+            'is_active'           => $dto->isActive,
+        ]);
+    }
 }
