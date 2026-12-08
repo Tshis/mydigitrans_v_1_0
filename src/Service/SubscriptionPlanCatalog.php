@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace App\Service;
 
-use App\Entity\Agency;
+
 use App\Entity\PlanFeature;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionPlan;
 use App\Enum\ActiveStatus;
-use App\Enum\SubscriptionStatus;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -107,44 +106,66 @@ final class SubscriptionPlanCatalog
     }
 
     /**
-     * Résumé de l'abonnement actif d'une agence pour le bandeau d'information (nombre de jours restants).
+     * Calcule les informations du bandeau d'abonnement côté agence en cumulant
+     * tous les blocs de souscriptions actives consécutifs payés d'avance (Mois 1, 2, 3...).
      *
      * @return array{planName: string, daysRemaining: int, endAt: \DateTimeImmutable, isExpiringSoon: bool}|null
      */
-    public function activeSubscriptionBanner(Agency $agency): ?array
+    public function activeSubscriptionBanner(\App\Entity\Agency $agency): ?array
     {
         $now = new \DateTimeImmutable();
 
-        $sub = $this->em->createQueryBuilder()
+        /** @var list<\App\Entity\Subscription> $activeSubs */
+        $activeSubs = $this->em->createQueryBuilder()
             ->select('s', 'p')
-            ->from(Subscription::class, 's')
+            ->from(\App\Entity\Subscription::class, 's')
             ->join('s.plan', 'p')
             ->andWhere('s.agency = :agency')
             ->andWhere('s.status = :active')
-            ->andWhere('s.startAt <= :now')
             ->andWhere('s.endAt > :now')
             ->setParameter('agency', $agency)
-            ->setParameter('active', SubscriptionStatus::Active)
+            ->setParameter('active', \App\Enum\SubscriptionStatus::Active)
             ->setParameter('now', $now)
-            ->orderBy('s.endAt', 'DESC')
-            ->setMaxResults(1)
+            ->orderBy('s.startAt', 'ASC')
+            ->addOrderBy('s.endAt', 'ASC')
             ->getQuery()
-            ->getOneOrNullResult();
+            ->getResult();
 
-        if (!$sub instanceof Subscription || null === $sub->getEndAt()) {
+        if ([] === $activeSubs) {
             return null;
         }
 
-        $secondsLeft = max(0, $sub->getEndAt()->getTimestamp() - $now->getTimestamp());
-        $daysRemaining = (int) ceil($secondsLeft / 86400);
+        $currentSub = $activeSubs[0];
+        $cumulativeEndAt = $currentSub->getEndAt();
+
+        // Chaînage de tous les blocs consécutifs payés d'avance
+        foreach ($activeSubs as $sub) {
+            $subStart = $sub->getStartAt();
+            $subEnd = $sub->getEndAt();
+            if (null === $subStart || null === $subEnd || null === $cumulativeEndAt) {
+                continue;
+            }
+            // Si ce bloc commence au plus tard à l'expiration du bloc précédent (avec 1 jour de tolérance), on étend l'échéance cumulée
+            if ($subStart <= $cumulativeEndAt->modify('+1 day') && $subEnd > $cumulativeEndAt) {
+                $cumulativeEndAt = $subEnd;
+            }
+        }
+
+        if (null === $cumulativeEndAt) {
+            return null;
+        }
+
+        $secondsRemaining = max(0, $cumulativeEndAt->getTimestamp() - $now->getTimestamp());
+        $daysRemaining = (int) ceil($secondsRemaining / 86400);
 
         return [
-            'planName'       => (string) $sub->getPlan()?->getName(),
+            'planName'       => (string) ($currentSub->getPlan()?->getName() ?? 'Standard'),
             'daysRemaining'  => $daysRemaining,
-            'endAt'          => $sub->getEndAt(),
+            'endAt'          => $cumulativeEndAt,
             'isExpiringSoon' => $daysRemaining <= 7,
         ];
     }
+
 
     /**
      * Verifie si la promotion lancée par rapport à un plan est valable à la souscription ou au renouvellement

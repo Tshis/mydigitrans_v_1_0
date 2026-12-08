@@ -15,4 +15,6 @@ final class InstallmentPaymentData
 
     #[Assert\NotNull(message: 'Veuillez sélectionner le mode de règlement.')]
     public SubscriptionPaymentMethod $paymentMethod = SubscriptionPaymentMethod::Manual;
+
+    public ?\DateTimeImmutable $startAt = null;
 }

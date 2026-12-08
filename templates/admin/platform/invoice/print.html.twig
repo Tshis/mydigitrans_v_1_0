@@ -386,15 +386,20 @@
 			</tr>
 		</table>
 
+		
 		<footer class="legal-footer">
 			<div class="watermark-stamp {{ invoice.status.value == 'paid' ? 'stamp-paid' : 'stamp-unpaid' }}">
 				{{ invoice.status.value|upper }}
 			</div>
+			<p style="margin: 0 0 4px; font-weight: bold; color: #0c326d;">
+				Clause de non-remboursement : Toute facture réglée (en totalité ou par acompte) n'est jamais remboursable et doit être consommée sur les services MyDigitrans.
+			</p>
 			<p style="margin: 0;">
 				Facture générée électroniquement par MyDigitrans • {{ 'now'|date('d/m/Y H:i') }}.
 				En cas de litige, veuillez contacter notre support technique muni du numéro de référence unique de cette quittance.
 			</p>
 		</footer>
+
 
 	</body>
 </html>

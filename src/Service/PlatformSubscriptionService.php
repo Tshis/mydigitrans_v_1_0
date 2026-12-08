@@ -72,7 +72,7 @@ final class PlatformSubscriptionService
             $paidAmountBySubId[(int) $row['subId']] = (float) $row['totalPaid'];
         }
 
-        // 3. Récupération de toutes les agences et de leur licence la plus récente
+                // 3. Récupération de toutes les agences et de leur couverture active cumulée
         /** @var list<Agency> $allAgencies */
         $allAgencies = $this->em->getRepository(Agency::class)->findBy([], ['createdAt' => 'DESC', 'id' => 'DESC']);
 
@@ -83,17 +83,15 @@ final class PlatformSubscriptionService
             ->join('s.agency', 'a')
             ->join('s.plan', 'p')
             ->join('p.currency', 'c')
-            ->orderBy('s.endAt', 'DESC')
-            ->addOrderBy('s.id', 'DESC')
+            ->orderBy('s.startAt', 'ASC')
+            ->addOrderBy('s.endAt', 'ASC')
             ->getQuery()
             ->getResult();
 
-        $latestSubByAgency = [];
+        /** @var array<int, list<Subscription>> $subsByAgency */
+        $subsByAgency = [];
         foreach ($subs as $sub) {
-            $agencyId = (int) $sub->getAgency()?->getId();
-            if (!isset($latestSubByAgency[$agencyId])) {
-                $latestSubByAgency[$agencyId] = $sub;
-            }
+            $subsByAgency[(int) $sub->getAgency()?->getId()][] = $sub;
         }
 
         $pendingExpirations = 0;
@@ -101,9 +99,9 @@ final class PlatformSubscriptionService
 
         foreach ($allAgencies as $agency) {
             $agencyId = (int) $agency->getId();
-            $sub = $latestSubByAgency[$agencyId] ?? null;
+            $agencySubs = $subsByAgency[$agencyId] ?? [];
 
-            if (!$sub instanceof Subscription) {
+            if ([] === $agencySubs) {
                 $subscriptionsList[] = [
                     'id'          => null,
                     'agency_id'   => $agencyId,
@@ -119,30 +117,76 @@ final class PlatformSubscriptionService
                 continue;
             }
 
-            $plan = $sub->getPlan();
-            $endAt = $sub->getEndAt();
-            $isPaid = isset($paidAmountBySubId[(int) $sub->getId()]);
-            $effectivePrice = $isPaid ? $paidAmountBySubId[(int) $sub->getId()] : 0.0;
+            // Filtrer les souscriptions actives en cours/futures pour calculer la vraie échéance cumulée
+            $activeSubs = array_values(array_filter(
+                $agencySubs,
+                static fn(Subscription $s): bool => SubscriptionStatus::Active === $s->getStatus() && null !== $s->getEndAt() && $s->getEndAt() > $now
+            ));
 
-            if (SubscriptionStatus::Active === $sub->getStatus() && null !== $endAt && $endAt > $now && $endAt <= $inSevenDays) {
-                ++$pendingExpirations;
+            if ([] !== $activeSubs) {
+                $currentSub = $activeSubs[0];
+                $cumulativeStart = $currentSub->getStartAt();
+                $cumulativeEnd = $currentSub->getEndAt();
+                $totalPaidActive = 0.0;
+
+                foreach ($activeSubs as $aSub) {
+                    $sStart = $aSub->getStartAt();
+                    $sEnd = $aSub->getEndAt();
+                    if (null !== $sStart && null !== $sEnd && null !== $cumulativeEnd && $sStart <= $cumulativeEnd->modify('+1 day')) {
+                        if ($sEnd > $cumulativeEnd) {
+                            $cumulativeEnd = $sEnd;
+                        }
+                        $totalPaidActive += $paidAmountBySubId[(int) $aSub->getId()] ?? 0.0;
+                    }
+                }
+
+                // On pointe sur le dernier bloc actif pour le bouton "Prolonger" afin de chaîner après la fin réelle
+                $lastActiveSub = end($activeSubs);
+                $plan = $currentSub->getPlan();
+                $isPaid = $totalPaidActive > 0.0;
+
+                if (null !== $cumulativeEnd && $cumulativeEnd <= $inSevenDays) {
+                    ++$pendingExpirations;
+                }
+
+                $subscriptionsList[] = [
+                    'id'          => (int) $lastActiveSub->getId(),
+                    'agency_id'   => $agencyId,
+                    'agency_code' => (string) $agency->getCode(),
+                    'agency_name' => (string) $agency->getName(),
+                    'plan_name'   => $isPaid
+                        ? (string) $plan?->getName()
+                        : sprintf('%s (Essai Promo)', (string) $plan?->getName()),
+                    'start_at'    => $cumulativeStart,
+                    'end_at'      => $cumulativeEnd,
+                    'price'       => $totalPaidActive,
+                    'currency'    => (string) $plan?->getCurrency()?->getCode(),
+                    'status'      => SubscriptionStatus::Active->value,
+                ];
+            } else {
+                // Aucune souscription active en cours : afficher la dernière souscription (Suspended / Expired / Cancelled)
+                /** @var Subscription $lastSub */
+                $lastSub = end($agencySubs);
+                $plan = $lastSub->getPlan();
+                $paidAmt = $paidAmountBySubId[(int) $lastSub->getId()] ?? 0.0;
+
+                $subscriptionsList[] = [
+                    'id'          => (int) $lastSub->getId(),
+                    'agency_id'   => $agencyId,
+                    'agency_code' => (string) $agency->getCode(),
+                    'agency_name' => (string) $agency->getName(),
+                    'plan_name'   => $paidAmt > 0
+                        ? (string) $plan?->getName()
+                        : sprintf('%s (En attente / Expiré)', (string) $plan?->getName()),
+                    'start_at'    => $lastSub->getStartAt(),
+                    'end_at'      => $lastSub->getEndAt(),
+                    'price'       => $paidAmt,
+                    'currency'    => (string) $plan?->getCurrency()?->getCode(),
+                    'status'      => $lastSub->getStatus()->value,
+                ];
             }
-
-            $subscriptionsList[] = [
-                'id'          => (int) $sub->getId(),
-                'agency_id'   => $agencyId,
-                'agency_code' => (string) $agency->getCode(),
-                'agency_name' => (string) $agency->getName(),
-                'plan_name'   => $isPaid
-                    ? (string) $plan?->getName()
-                    : sprintf('%s (Essai Promo)', (string) $plan?->getName()),
-                'start_at'    => $sub->getStartAt(),
-                'end_at'      => $endAt,
-                'price'       => $effectivePrice,
-                'currency'    => (string) $plan?->getCurrency()?->getCode(),
-                'status'      => $sub->getStatus()->value,
-            ];
         }
+
 
 
         // 4. Catalogue des fonctionnalités système
@@ -281,9 +325,12 @@ final class PlatformSubscriptionService
     }//createOrRenewFromDto
 
 
+
     /**
-     * Crée ou prolonge une souscription, gère les paiements complets ou partiels (acompte),
-     * applique la remise éventuelle (InvoicePlatformDiscount) et enregistre le paiement.
+     * Crée ou prolonge une souscription en appliquant automatiquement :
+     * - L'essai gratuit de lancement (0$) sur le 1er mois si disponible sur le forfait
+     * - La remise -50% (PlatformDiscount) sur le 2e mois (1 fois par agence, plafond 5 agences)
+     * - L'étalement multi-mois automatique si l'agence paie plusieurs mois d'avance.
      *
      * @param array<string, mixed> $payload
      */
@@ -300,170 +347,232 @@ final class PlatformSubscriptionService
         }
 
         $now = new \DateTimeImmutable();
-        $startAt = new \DateTimeImmutable((string) ($payload['start_at'] ?? $now->format('Y-m-d')) . ' 00:00:00');
-        $endAt = new \DateTimeImmutable((string) ($payload['end_at'] ?? $now->modify('+30 days')->format('Y-m-d')) . ' 23:59:59');
+        $cursorStart = new \DateTimeImmutable((string) ($payload['start_at'] ?? $now->format('Y-m-d')) . ' 00:00:00');
+        $firstEnd = new \DateTimeImmutable((string) ($payload['end_at'] ?? $now->modify('+30 days')->format('Y-m-d')) . ' 23:59:59');
 
-        if ($endAt <= $startAt) {
+        if ($firstEnd <= $cursorStart) {
             throw new \DomainException('La date de fin doit être postérieure à la date de prise d\'effet.');
         }
 
-        $baseSubtotal = (float) ($plan->getPrice() ?? 0);
-        $discountId = (int) ($payload['discount_id'] ?? 0);
-        $discount = $discountId > 0
-            ? $this->em->getRepository(\App\Entity\PlatformDiscount::class)->find($discountId)
-            : null;
+        $planPrice = round((float) ($plan->getPrice() ?? 0), 2);
+        $days = (int) ($plan->getDurationDays() ?? 30);
 
-        // Re-vérification stricte côté serveur que l'agence est bien éligible à cette remise
-        if ($discount instanceof \App\Entity\PlatformDiscount) {
-            $eligible = $this->findEligibleLaunchDiscount($agency, $now);
-            if (!$eligible instanceof \App\Entity\PlatformDiscount || $eligible->getId() !== $discount->getId()) {
-                $discount = null;
+        $existingSubCount = (int) $this->em->createQueryBuilder()
+            ->select('COUNT(s.id)')
+            ->from(Subscription::class, 's')
+            ->andWhere('s.agency = :agency')
+            ->setParameter('agency', $agency)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        $freeTrialAvailable = false;
+        if (0 === $existingSubCount && $plan->hasActiveLaunchPromo($now)) {
+            $maxPromoAgencies = $plan->getPromoMaxAgencies();
+            if (null === $maxPromoAgencies) {
+                $freeTrialAvailable = true;
+            } else {
+                $qb = $this->em->createQueryBuilder()
+                    ->select('COUNT(DISTINCT IDENTITY(s.agency))')
+                    ->from(Subscription::class, 's')
+                    ->andWhere('s.plan = :plan')
+                    ->setParameter('plan', $plan);
+                if (null !== $plan->getPromoStartsAt()) {
+                    $qb->andWhere('s.createdAt >= :pStart')->setParameter('pStart', $plan->getPromoStartsAt());
+                }
+                $freeTrialAvailable = ((int) $qb->getQuery()->getSingleScalarResult()) < $maxPromoAgencies;
             }
         }
 
-        $discountAmountFloat = 0.0;
-        if ($discount instanceof \App\Entity\PlatformDiscount) {
-            $val = (float) $discount->getValue();
-            $discountAmountFloat = \App\Enum\FeeType::Percent === $discount->getType()
-                ? round(($baseSubtotal * $val) / 100, 2)
-                : min($baseSubtotal, round($val, 2));
-        }
+        $launchDiscount = $this->findAvailableSecondMonthDiscount($agency, $now);
 
-        $expectedNetTotal = max(0.0, round($baseSubtotal - $discountAmountFloat, 2));
         $paidInput = isset($payload['price']) && '' !== trim((string) $payload['price'])
             ? round((float) $payload['price'], 2)
-            : $expectedNetTotal;
+            : $planPrice;
 
-        if ($paidInput <= 0 && $expectedNetTotal > 0) {
+        if ($paidInput <= 0 && !$freeTrialAvailable && $planPrice > 0) {
             throw new \DomainException('Le montant versé doit être supérieur à 0.');
         }
 
-        if ($paidInput > $expectedNetTotal) {
-            throw new \DomainException(sprintf(
-                'Le montant versé (%s %s) dépasse le total exigé (%s %s).',
-                number_format($paidInput, 2, ',', ' '),
-                $plan->getCurrency()?->getCode(),
-                number_format($expectedNetTotal, 2, ',', ' '),
-                $plan->getCurrency()?->getCode()
-            ));
-        }
-
-        $balanceDueFloat = max(0.0, round($expectedNetTotal - $paidInput, 2));
-        $isFullyPaid = $balanceDueFloat <= 0.0;
-
-        $subtotalStr = number_format($baseSubtotal, 2, '.', '');
-        $discountStr = number_format($discountAmountFloat, 2, '.', '');
-        $netTotalStr = number_format($expectedNetTotal, 2, '.', '');
-        $paidStr = number_format($paidInput, 2, '.', '');
-        $balanceDueStr = number_format($balanceDueFloat, 2, '.', '');
-
         $rawMethod = (string) ($payload['payment_method'] ?? 'manual');
         $method = \App\Enum\SubscriptionPaymentMethod::tryFrom($rawMethod) ?? \App\Enum\SubscriptionPaymentMethod::Manual;
-
         return $this->em->wrapInTransaction(function () use (
             $platformActor,
             $agency,
             $plan,
-            $startAt,
-            $endAt,
-            $subtotalStr,
-            $discountStr,
-            $netTotalStr,
-            $paidStr,
-            $balanceDueStr,
+            $cursorStart,
+            $firstEnd,
+            $days,
+            $planPrice,
+            $existingSubCount,
+            $freeTrialAvailable,
+            $launchDiscount,
             $paidInput,
-            $isFullyPaid,
-            $discount,
-            $discountAmountFloat,
             $method,
             $now
         ): Subscription {
-            $invoiceStatus = $isFullyPaid
-                ? InvoiceStatus::Paid
-                : (InvoiceStatus::tryFrom('partially_paid') ?? InvoiceStatus::Issued);
+            $remainingBudget = $paidInput;
+            $cycleIndex = $existingSubCount;
+            $currentStart = $cursorStart;
+            $firstCreatedSub = null;
+            $discountConsumed = false;
 
-            $invoice = (new Invoice())
-                ->setInvoiceNumber($this->referenceGenerator->next(Invoice::class, 'invoiceNumber', 'INV'))
-                ->setAgency($agency)
-                ->setType(InvoiceType::Subscription)
-                ->setAmount($netTotalStr)
-                ->setCurrency($plan->getCurrency())
-                ->setStatus($invoiceStatus)
-                ->setIssuedAt($now)
-                ->setPaidAt($isFullyPaid ? $now : null)
-                ->setPeriodStart($startAt)
-                ->setPeriodEnd($endAt)
-                ->setSubtotal($subtotalStr)
-                ->setDiscountTotal($discountStr)
-                ->setTotal($netTotalStr)
-                ->setBalanceDue($balanceDueStr)
-                ->setCreatedBy($platformActor);
-            $this->em->persist($invoice);
+            do {
+                $currentEnd = 0 === ($cycleIndex - $existingSubCount)
+                    ? $firstEnd
+                    : $currentStart->modify(sprintf('+%d days', $days));
 
-            if ($discount instanceof \App\Entity\PlatformDiscount && $discountAmountFloat > 0) {
-                $invoiceDiscount = (new \App\Entity\InvoicePlatformDiscount())
-                    ->setInvoice($invoice)
-                    ->setPlatformDiscount($discount)
-                    ->setAmount($discountStr)
-                    ->setCurrency($plan->getCurrency());
-                $this->em->persist($invoiceDiscount);
+                $cycleSubtotal = $planPrice;
+                $cycleDiscountAmt = 0.0;
+                $appliedDiscountEntity = null;
 
-                $discount->setUsedCount($discount->getUsedCount() + 1);
-            }
+                if (0 === $cycleIndex && $freeTrialAvailable) {
+                    $cycleDiscountAmt = $planPrice;
+                } elseif (1 === $cycleIndex && !$discountConsumed && $launchDiscount instanceof \App\Entity\PlatformDiscount) {
+                    $val = (float) $launchDiscount->getValue();
+                    $cycleDiscountAmt = \App\Enum\FeeType::Percent === $launchDiscount->getType()
+                        ? round(($planPrice * $val) / 100, 2)
+                        : min($planPrice, round($val, 2));
+                    $appliedDiscountEntity = $launchDiscount;
+                    $discountConsumed = true;
+                }
 
-            $subStatus = !$isFullyPaid
-                ? SubscriptionStatus::Suspended
-                : ($endAt > $now ? SubscriptionStatus::Active : SubscriptionStatus::Expired);
+                $cycleNetDue = max(0.0, round($cycleSubtotal - $cycleDiscountAmt, 2));
+                $cyclePaid = min($remainingBudget, $cycleNetDue);
+                $cycleBalance = max(0.0, round($cycleNetDue - $cyclePaid, 2));
+                $isFullyPaid = $cycleBalance <= 0.0;
 
-            $subscription = (new Subscription())
-                ->setAgency($agency)
-                ->setPlan($plan)
-                ->setStartAt($startAt)
-                ->setEndAt($endAt)
-                ->setStatus($subStatus)
-                ->setCreatedBy($platformActor);
-            $this->em->persist($subscription);
-
-            if ($paidInput > 0) {
-                $payment = (new \App\Entity\SubscriptionPayment())
-                    ->setSubscription($subscription)
-                    ->setInvoice($invoice)
-                    ->setAmount($paidStr)
+                $invoice = (new Invoice())
+                    ->setInvoiceNumber($this->referenceGenerator->next(Invoice::class, 'invoiceNumber', 'INV'))
+                    ->setAgency($agency)
+                    ->setType(InvoiceType::Subscription)
+                    ->setAmount(number_format($cycleNetDue, 2, '.', ''))
                     ->setCurrency($plan->getCurrency())
-                    ->setMethod($method)
-                    ->setPaidAt($now)
-                    ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
-                    ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
-                    ->setConfirmedBy($platformActor)
-                    ->setConfirmedAt($now)
+                    ->setStatus($isFullyPaid ? InvoiceStatus::Paid : InvoiceStatus::Issued)
+                    ->setIssuedAt($now)
+                    ->setPaidAt($isFullyPaid ? $now : null)
+                    ->setPeriodStart($currentStart)
+                    ->setPeriodEnd($currentEnd)
+                    ->setSubtotal(number_format($cycleSubtotal, 2, '.', ''))
+                    ->setDiscountTotal(number_format($cycleDiscountAmt, 2, '.', ''))
+                    ->setTotal(number_format($cycleNetDue, 2, '.', ''))
+                    ->setBalanceDue(number_format($cycleBalance, 2, '.', ''))
                     ->setCreatedBy($platformActor);
-                $this->em->persist($payment);
-            }
+                $this->em->persist($invoice);
 
-            return $subscription;
+                if ($appliedDiscountEntity instanceof \App\Entity\PlatformDiscount && $cycleDiscountAmt > 0) {
+                    $invDiscount = (new \App\Entity\InvoicePlatformDiscount())
+                        ->setInvoice($invoice)
+                        ->setPlatformDiscount($appliedDiscountEntity)
+                        ->setAmount(number_format($cycleDiscountAmt, 2, '.', ''))
+                        ->setCurrency($plan->getCurrency());
+                    $this->em->persist($invDiscount);
+
+                    $appliedDiscountEntity->setUsedCount($appliedDiscountEntity->getUsedCount() + 1);
+                }
+
+                $subStatus = !$isFullyPaid
+                    ? SubscriptionStatus::Suspended
+                    : ($currentEnd > $now ? SubscriptionStatus::Active : SubscriptionStatus::Expired);
+
+                $subscription = (new Subscription())
+                    ->setAgency($agency)
+                    ->setPlan($plan)
+                    ->setStartAt($currentStart)
+                    ->setEndAt($currentEnd)
+                    ->setStatus($subStatus)
+                    ->setCreatedBy($platformActor);
+                $this->em->persist($subscription);
+
+                if (null === $firstCreatedSub) {
+                    $firstCreatedSub = $subscription;
+                }
+
+                if ($cyclePaid > 0) {
+                    $payment = (new \App\Entity\SubscriptionPayment())
+                        ->setSubscription($subscription)
+                        ->setInvoice($invoice)
+                        ->setAmount(number_format($cyclePaid, 2, '.', ''))
+                        ->setCurrency($plan->getCurrency())
+                        ->setMethod($method)
+                        ->setPaidAt($now)
+                        ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
+                        ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
+                        ->setConfirmedBy($platformActor)
+                        ->setConfirmedAt($now)
+                        ->setCreatedBy($platformActor);
+                    $this->em->persist($payment);
+                }
+
+                $remainingBudget = round($remainingBudget - $cyclePaid, 2);
+                $currentStart = $currentEnd;
+                ++$cycleIndex;
+            } while ($remainingBudget > 0 && $planPrice > 0);
+
+            /** @var Subscription $firstCreatedSub */
+            return $firstCreatedSub;
         });
     }
 
-    /**
-     * Enregistre un versement complémentaire (solde d'acompte) sur une facture existante
-     * et active automatiquement l'abonnement dès que le solde atteint 0.
-     */
-    public function recordInstallmentPayment(User $platformActor, Invoice $invoice, float $amountPaid, string $rawMethod = 'manual'): void
+    private function findAvailableSecondMonthDiscount(Agency $agency, \DateTimeImmutable $at): ?\App\Entity\PlatformDiscount
     {
+        /** @var list<\App\Entity\PlatformDiscount> $discounts */
+        $discounts = $this->em->createQueryBuilder()
+            ->select('d')
+            ->from(\App\Entity\PlatformDiscount::class, 'd')
+            ->andWhere('d.status = :active')
+            ->andWhere('d.validFrom <= :now')
+            ->andWhere('d.validUntil IS NULL OR d.validUntil >= :now')
+            ->andWhere('d.maxUses IS NULL OR d.usedCount < d.maxUses')
+            ->setParameter('active', \App\Enum\PlatformDiscountStatus::Active)
+            ->setParameter('now', $at)
+            ->orderBy('d.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        foreach ($discounts as $discount) {
+            $alreadyUsed = (int) $this->em->createQueryBuilder()
+                ->select('COUNT(ipd.id)')
+                ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
+                ->join('ipd.invoice', 'inv')
+                ->andWhere('inv.agency = :agency')
+                ->andWhere('ipd.platformDiscount = :discount')
+                ->setParameter('agency', $agency)
+                ->setParameter('discount', $discount)
+                ->getQuery()
+                ->getSingleScalarResult();
+
+            if (0 === $alreadyUsed) {
+                return $discount;
+            }
+        }
+
+        return null;
+    }
+
+
+
+
+    /**
+     * Enregistre un versement sur une facture existante :
+     * - Recalcule la période (now -> now + durationDays) dès que la facture est soldée si l'ancien contrat était expiré
+     * - Si le montant versé dépasse le solde dû (ex: 200$ pour 150$), affecte automatiquement l'excédent (50$)
+     *   en acompte anticipé sur le cycle suivant !
+     */
+    public function recordInstallmentPayment(
+        User $platformActor,
+        Invoice $invoice,
+        float $amountPaid,
+        string $rawMethod = 'manual',
+        ?\DateTimeImmutable $customStartAt = null
+    ): void {
         $currentDue = round((float) $invoice->getBalanceDue(), 2);
         $amountPaid = round($amountPaid, 2);
 
-        if ($amountPaid <= 0 || $amountPaid > $currentDue) {
-            throw new \DomainException(sprintf(
-                'Montant invalide : le solde restant dû sur cette facture est de %s %s.',
-                number_format($currentDue, 2, ',', ' '),
-                $invoice->getCurrency()?->getCode()
-            ));
+        if ($amountPaid <= 0) {
+            throw new \DomainException('Le montant encaissé doit être strictement supérieur à 0.');
         }
 
         $now = new \DateTimeImmutable();
-        $newBalance = max(0.0, round($currentDue - $amountPaid, 2));
-        $isFullyPaid = $newBalance <= 0.0;
         $method = \App\Enum\SubscriptionPaymentMethod::tryFrom($rawMethod) ?? \App\Enum\SubscriptionPaymentMethod::Manual;
 
         $existingPayment = $this->em->getRepository(\App\Entity\SubscriptionPayment::class)->findOneBy([
@@ -471,14 +580,21 @@ final class PlatformSubscriptionService
         ]);
         $subscription = $existingPayment?->getSubscription();
 
+        $appliedToCurrent = min($amountPaid, $currentDue);
+        $advanceSurplus = max(0.0, round($amountPaid - $currentDue, 2));
+        $newBalance = max(0.0, round($currentDue - $appliedToCurrent, 2));
+        $isFullyPaid = $newBalance <= 0.0;
+
         $this->em->wrapInTransaction(function () use (
             $platformActor,
             $invoice,
             $subscription,
-            $amountPaid,
+            $appliedToCurrent,
+            $advanceSurplus,
             $newBalance,
             $isFullyPaid,
             $method,
+            $customStartAt,
             $now
         ): void {
             $invoice->setBalanceDue(number_format($newBalance, 2, '.', ''));
@@ -487,16 +603,29 @@ final class PlatformSubscriptionService
                 $invoice->setStatus(InvoiceStatus::Paid);
                 $invoice->setPaidAt($now);
 
-                if ($subscription instanceof Subscription && $subscription->getEndAt() > $now) {
-                    $subscription->setStatus(SubscriptionStatus::Active);
+                if ($subscription instanceof Subscription) {
+                    $days = (int) ($subscription->getPlan()?->getDurationDays() ?? 30);
+                    // Si la date de début initiale est déjà passée lors du solde, on fait démarrer la licence au jour du solde (ou date choisie)
+                    $effectiveStart = $customStartAt
+                        ?? ($subscription->getStartAt() < $now ? $now : $subscription->getStartAt());
+                    $effectiveEnd = $effectiveStart->modify(sprintf('+%d days', $days));
+
+                    $subscription
+                        ->setStartAt($effectiveStart)
+                        ->setEndAt($effectiveEnd)
+                        ->setStatus(SubscriptionStatus::Active);
+
+                    $invoice
+                        ->setPeriodStart($effectiveStart)
+                        ->setPeriodEnd($effectiveEnd);
                 }
             }
 
-            if ($subscription instanceof Subscription) {
+            if ($subscription instanceof Subscription && $appliedToCurrent > 0) {
                 $payment = (new \App\Entity\SubscriptionPayment())
                     ->setSubscription($subscription)
                     ->setInvoice($invoice)
-                    ->setAmount(number_format($amountPaid, 2, '.', ''))
+                    ->setAmount(number_format($appliedToCurrent, 2, '.', ''))
                     ->setCurrency($invoice->getCurrency())
                     ->setMethod($method)
                     ->setPaidAt($now)
@@ -506,6 +635,69 @@ final class PlatformSubscriptionService
                     ->setConfirmedAt($now)
                     ->setCreatedBy($platformActor);
                 $this->em->persist($payment);
+            }
+
+
+            // Boucle multi-mois : si le solde versé dépasse le reste dû (ex: 400$ versés alors qu'il restait 100$),
+            // l'excédent (300$) paie automatiquement les mois suivants !
+            if ($advanceSurplus > 0 && $subscription instanceof Subscription && null !== $subscription->getPlan()) {
+                $plan = $subscription->getPlan();
+                $agency = $subscription->getAgency();
+                $remainingSurplus = $advanceSurplus;
+                $cursorStart = $subscription->getEndAt() ?? $now;
+                $days = (int) ($plan->getDurationDays() ?? 30);
+                $planPrice = round((float) $plan->getPrice(), 2);
+
+                while ($remainingSurplus > 0 && $planPrice > 0) {
+                    $cursorEnd = $cursorStart->modify(sprintf('+%d days', $days));
+                    $cycleApplied = min($remainingSurplus, $planPrice);
+                    $cycleBalance = max(0.0, round($planPrice - $cycleApplied, 2));
+                    $cyclePaid = $cycleBalance <= 0.0;
+
+                    $cycleInvoice = (new Invoice())
+                        ->setInvoiceNumber($this->referenceGenerator->next(Invoice::class, 'invoiceNumber', 'INV'))
+                        ->setAgency($agency)
+                        ->setType(InvoiceType::Subscription)
+                        ->setAmount(number_format($planPrice, 2, '.', ''))
+                        ->setCurrency($plan->getCurrency())
+                        ->setStatus($cyclePaid ? InvoiceStatus::Paid : InvoiceStatus::Issued)
+                        ->setIssuedAt($now)
+                        ->setPaidAt($cyclePaid ? $now : null)
+                        ->setPeriodStart($cursorStart)
+                        ->setPeriodEnd($cursorEnd)
+                        ->setSubtotal(number_format($planPrice, 2, '.', ''))
+                        ->setDiscountTotal('0.00')
+                        ->setTotal(number_format($planPrice, 2, '.', ''))
+                        ->setBalanceDue(number_format($cycleBalance, 2, '.', ''))
+                        ->setCreatedBy($platformActor);
+                    $this->em->persist($cycleInvoice);
+
+                    $cycleSub = (new Subscription())
+                        ->setAgency($agency)
+                        ->setPlan($plan)
+                        ->setStartAt($cursorStart)
+                        ->setEndAt($cursorEnd)
+                        ->setStatus($cyclePaid ? SubscriptionStatus::Active : SubscriptionStatus::Suspended)
+                        ->setCreatedBy($platformActor);
+                    $this->em->persist($cycleSub);
+
+                    $cyclePayment = (new \App\Entity\SubscriptionPayment())
+                        ->setSubscription($cycleSub)
+                        ->setInvoice($cycleInvoice)
+                        ->setAmount(number_format($cycleApplied, 2, '.', ''))
+                        ->setCurrency($plan->getCurrency())
+                        ->setMethod($method)
+                        ->setPaidAt($now)
+                        ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
+                        ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
+                        ->setConfirmedBy($platformActor)
+                        ->setConfirmedAt($now)
+                        ->setCreatedBy($platformActor);
+                    $this->em->persist($cyclePayment);
+
+                    $remainingSurplus = round($remainingSurplus - $cycleApplied, 2);
+                    $cursorStart = $cursorEnd;
+                }
             }
         });
     }

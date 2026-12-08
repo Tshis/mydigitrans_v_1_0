@@ -91,6 +91,24 @@ final class SubscriptionController extends AbstractAdminController
             throw $this->createNotFoundException('Souscription introuvable.');
         }
 
+        $linkedPayment = $this->em->getRepository(\App\Entity\SubscriptionPayment::class)->findOneBy([
+            'subscription' => $current,
+        ]);
+        $openInvoice = $linkedPayment?->getInvoice();
+        if ($openInvoice instanceof \App\Entity\Invoice && (float) $openInvoice->getBalanceDue() > 0) {
+            $this->addFlash('info', sprintf(
+                'Cette souscription a déjà une facture en cours (%s) avec un solde restant de %s %s.',
+                $openInvoice->getInvoiceNumber(),
+                number_format((float) $openInvoice->getBalanceDue(), 2, ',', ' '),
+                $openInvoice->getCurrency()?->getCode()
+            ));
+
+            return $this->redirectToRoute('admin_platform_invoice_show', [
+                'id' => $openInvoice->getId(),
+            ]);
+        }
+
+
         $now = new \DateTimeImmutable();
         $baseEnd = $current->getEndAt() ?? $now;
         $suggestedStart = $baseEnd > $now ? $baseEnd : $now;

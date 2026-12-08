@@ -63,6 +63,7 @@ final class InvoiceController extends AbstractAdminController
         if ($balanceDue > 0 && $this->isGranted('invoice.write')) {
             $payDto = new InstallmentPaymentData();
             $payDto->amount = $balanceDue;
+            $payDto->startAt = new \DateTimeImmutable();
 
             $payForm = $this->createForm(InstallmentPaymentType::class, $payDto);
             $payForm->handleRequest($request);
@@ -73,7 +74,8 @@ final class InvoiceController extends AbstractAdminController
                         $actor,
                         $invoice,
                         (float) $payDto->amount,
-                        $payDto->paymentMethod->value
+                        $payDto->paymentMethod->value,
+                        $payDto->startAt?->setTime(0, 0, 0)
                     );
                     $this->addFlash('success', sprintf(
                         'Encaissement de %s %s enregistré avec succès.',

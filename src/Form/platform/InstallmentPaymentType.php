@@ -39,6 +39,14 @@ final class InstallmentPaymentType extends AbstractType
                     default         => 'Encaissement Manuel / Bureau',
                 },
                 'attr'         => self::SELECT,
+            ])
+            ->add('startAt', \Symfony\Component\Form\Extension\Core\Type\DateType::class, [
+                'label'      => 'Date de début d\'activation (si soldé)',
+                'label_attr' => self::LABEL,
+                'widget'     => 'single_text',
+                'input'      => 'datetime_immutable',
+                'required'   => false,
+                'attr'       => self::INPUT,
             ]);
     }
 

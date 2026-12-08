@@ -1,6 +1,8 @@
 {# templates/admin/platform/invoice/show.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block javascripts %}{{ parent() }}<script src="/js/admin/platform_confirm_modal.js" defer></script>{% endblock %}
+
 {% block body %}
 	<div
 		class="admin-platform-scope container"
@@ -24,7 +26,7 @@
 				</div>
 			</div>
 			<div class="header-actions">
-				<a href="{{ path('admin_platform_invoice_pdf', {'id': invoice.id}) }}" class="btn-refined btn-primary-gradient">
+				<a href="{{ path('admin_platform_invoice_pdf', {'id': invoice.id}) }}" target="_blank" class="btn-refined btn-primary-gradient">
 					<i class="fa-solid fa-file-pdf"></i>
 					Exporter en PDF
 				</a>
@@ -52,6 +54,15 @@
 								{{ invoice.currency }}</span>
 						</div>
 
+						{% set amount_paid = invoice.total - invoice.balanceDue %}
+						<div class="financial-block-summary mb-20">
+							<label class="admin-bus-layout-add-label">Montant Déjà Versé</label>
+							<span class="invoice-macro-amount text-weight-700 text-success">
+								{{ amount_paid|number_format(2, ',', ' ') }} {{ invoice.currency }}
+							</span>
+						</div>
+
+
 						<div class="financial-block-summary mb-20">
 							<label class="admin-bus-layout-add-label">Reste à Percevoir</label>
 							<span class="invoice-macro-amount text-weight-700 {% if invoice.balanceDue > 0 %}text-danger{% else %}text-success{% endif %}">
@@ -66,7 +77,7 @@
 									<i class="fa-solid fa-hand-holding-dollar text-primary"></i>
 									Encaisser un Versement / Solde
 								</h3>
-								{{ form_start(payment_form) }}
+								{{ form_start(payment_form, {'attr': {'data-confirm-modal': 'true', 'data-confirm-message': 'Cette opération d\'encaissement est irréversible. Confirmer le règlement ?'}}) }}
 									<div class="field mb-15">
 										{{ form_label(payment_form.amount) }}
 										{{ form_widget(payment_form.amount) }}
@@ -76,6 +87,11 @@
 										{{ form_label(payment_form.paymentMethod) }}
 										{{ form_widget(payment_form.paymentMethod) }}
 										{{ form_errors(payment_form.paymentMethod) }}
+									</div>
+									<div class="field mb-15">
+										{{ form_label(payment_form.startAt) }}
+										{{ form_widget(payment_form.startAt) }}
+										{{ form_errors(payment_form.startAt) }}
 									</div>
 									<button type="submit" class="btn-refined btn-success-gradient btn-full mb-20">
 										<i class="fa-solid fa-circle-check"></i> Valider le Règlement
@@ -93,7 +109,7 @@
 								Cette pièce émise le
 								{{ invoice.issuedAt|date('d/m/Y') }}
 								doit être soldée avant le
-								<strong class="monospace">{{ invoice.dueDate|date('d/m/Y') }}</strong>
+								<strong class="monospace">{{ invoice.dueDate ? invoice.dueDate|date('d/m/Y') : 'la date de prise d\'effet' }}</strong>
 								sous peine de suspension automatique du tenant agence.
 							</p>
 						</div>
@@ -101,9 +117,7 @@
 				</aside>
 
 				{# COLONNE GAUCHE : IDENTITÉ ET VENTILATION DES PIÈCES DIRECTES (platformFee) #}
-				<div
-					class="main-form-panel"
-				>
+				<div class="main-form-panel mb-20">
 
 					{# BLOC 1 : REGISTRE ADMINISTRATIVE #}
 					<div class="card control-card mb-20">
@@ -154,7 +168,7 @@
 
 					{# BLOC 2 : VENTILATION DES COMMISSIONS ATTACHÉES (platformFee) [MCD 36] #}
 					{% if invoice.type == 'platformFee' or invoice.type == 'mixed' %}
-						<div class="table-responsive-wrapper card control-card card-success ">
+						<div class="table-responsive-wrapper card control-card card-success mb-20">
 							<h2 class="card-title-fix py-10">
 								<i class="fa-solid fa-chart-pie text-success-mode"></i>
 								Ventilation Technique des Redevances de Trafic
@@ -201,4 +215,23 @@
 			</div>
 		</div>
 	</div>
+
+	{# Modale de confirmation irréversible #}
+	<div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-primary mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Opération Irréversible
+			</h3>
+			<p id="platformConfirmSummary" class="text-size-13 mb-20">
+				Confirmez-vous l'enregistrement définitif de ce règlement ?
+			</p>
+			<div class="field-button-right">
+				<button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+				<button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+					<i class="fa-solid fa-check"></i> Confirmer et Valider
+				</button>
+			</div>
+		</div>
+	</div>
+
 {% endblock %}
