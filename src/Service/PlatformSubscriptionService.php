@@ -72,7 +72,7 @@ final class PlatformSubscriptionService
             $paidAmountBySubId[(int) $row['subId']] = (float) $row['totalPaid'];
         }
 
-                // 3. Récupération de toutes les agences et de leur couverture active cumulée
+        // 3. Récupération de toutes les agences et de leur couverture active cumulée
         /** @var list<Agency> $allAgencies */
         $allAgencies = $this->em->getRepository(Agency::class)->findBy([], ['createdAt' => 'DESC', 'id' => 'DESC']);
 
@@ -204,15 +204,62 @@ final class PlatformSubscriptionService
             ];
         }
 
+                // 5. Campagnes promotionnelles (PlatformDiscount) et agences bénéficiaires (InvoicePlatformDiscount)
+        /** @var list<\App\Entity\PlatformDiscount> $discounts */
+        $discounts = $this->em->getRepository(\App\Entity\PlatformDiscount::class)->findBy([], ['id' => 'DESC']);
+        $platformDiscounts = [];
+        foreach ($discounts as $d) {
+            $platformDiscounts[] = [
+                'id'         => (int) $d->getId(),
+                'name'       => (string) $d->getName(),
+                'type'       => $d->getType()->value,
+                'value'      => (float) $d->getValue(),
+                'currency'   => $d->getCurrency()?->getCode(),
+                'validFrom'  => $d->getValidFrom(),
+                'validUntil' => $d->getValidUntil(),
+                'maxUses'    => $d->getMaxUses(),
+                'usedCount'  => $d->getUsedCount(),
+                'status'     => $d->getStatus()->value,
+            ];
+        }
+
+        /** @var list<\App\Entity\InvoicePlatformDiscount> $usages */
+        $usages = $this->em->createQueryBuilder()
+            ->select('ipd', 'd', 'inv', 'ag', 'cur')
+            ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
+            ->join('ipd.platformDiscount', 'd')
+            ->join('ipd.invoice', 'inv')
+            ->join('inv.agency', 'ag')
+            ->join('ipd.currency', 'cur')
+            ->orderBy('ipd.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+
+        $discountUsages = [];
+        foreach ($usages as $u) {
+            $discountUsages[] = [
+                'id'            => (int) $u->getId(),
+                'discount_name' => (string) $u->getPlatformDiscount()?->getName(),
+                'agency_name'   => (string) $u->getInvoice()?->getAgency()?->getName(),
+                'agency_code'   => (string) $u->getInvoice()?->getAgency()?->getCode(),
+                'invoiceNumber' => (string) $u->getInvoice()?->getInvoiceNumber(),
+                'amount'        => (float) $u->getAmount(),
+                'currency'      => (string) $u->getCurrency()?->getCode(),
+                'appliedAt'     => $u->getInvoice()?->getIssuedAt(),
+            ];
+        }
+
         return [
             'stats' => [
-                'mrr' => $monthlyCollected,
+                'mrr'                 => $monthlyCollected,
                 'pending_expirations' => $pendingExpirations,
-                'monthly_collected' => $lastCollected
+                'monthly_collected'   => $lastCollected,
             ],
             'subscriptions_list' => $subscriptionsList,
             'platform_plans'     => $this->planCatalog->activePlans(),
             'system_features'    => $systemFeatures,
+            'platform_discounts' => $platformDiscounts,
+            'discount_usages'    => $discountUsages,
         ];
     } //getOverview
 
