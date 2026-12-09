@@ -27,7 +27,7 @@ final class PlatformSubscriptionService
     /**
      * @return array<string, mixed>
      */
-    public function getOverview(): array
+    public function getOverview(array $filters = []): array
     {
         $now = new \DateTimeImmutable();
         $inSevenDays = $now->modify('+7 days');
@@ -204,7 +204,7 @@ final class PlatformSubscriptionService
             ];
         }
 
-                // 5. Campagnes promotionnelles (PlatformDiscount) et agences bénéficiaires (InvoicePlatformDiscount)
+                // 5. Campagnes promotionnelles (PlatformDiscount) et Top 25 des agences bénéficiaires filtrables
         /** @var list<\App\Entity\PlatformDiscount> $discounts */
         $discounts = $this->em->getRepository(\App\Entity\PlatformDiscount::class)->findBy([], ['id' => 'DESC']);
         $platformDiscounts = [];
@@ -223,8 +223,11 @@ final class PlatformSubscriptionService
             ];
         }
 
-        /** @var list<\App\Entity\InvoicePlatformDiscount> $usages */
-        $usages = $this->em->createQueryBuilder()
+        $filterDiscountId = (int) ($filters['discount_id'] ?? 0);
+        $filterDateFrom = trim((string) ($filters['date_from'] ?? ''));
+        $filterDateTo = trim((string) ($filters['date_to'] ?? ''));
+
+        $usageQb = $this->em->createQueryBuilder()
             ->select('ipd', 'd', 'inv', 'ag', 'cur')
             ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
             ->join('ipd.platformDiscount', 'd')
@@ -232,8 +235,20 @@ final class PlatformSubscriptionService
             ->join('inv.agency', 'ag')
             ->join('ipd.currency', 'cur')
             ->orderBy('ipd.id', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults(25);
+
+        if ($filterDiscountId > 0) {
+            $usageQb->andWhere('d.id = :discId')->setParameter('discId', $filterDiscountId);
+        }
+        if ('' !== $filterDateFrom) {
+            $usageQb->andWhere('inv.issuedAt >= :dFrom')->setParameter('dFrom', new \DateTimeImmutable($filterDateFrom . ' 00:00:00'));
+        }
+        if ('' !== $filterDateTo) {
+            $usageQb->andWhere('inv.issuedAt <= :dTo')->setParameter('dTo', new \DateTimeImmutable($filterDateTo . ' 23:59:59'));
+        }
+
+        /** @var list<\App\Entity\InvoicePlatformDiscount> $usages */
+        $usages = $usageQb->getQuery()->getResult();
 
         $discountUsages = [];
         foreach ($usages as $u) {
@@ -260,6 +275,11 @@ final class PlatformSubscriptionService
             'system_features'    => $systemFeatures,
             'platform_discounts' => $platformDiscounts,
             'discount_usages'    => $discountUsages,
+            'usage_filters'      => [
+                'discount_id' => $filterDiscountId,
+                'date_from'   => $filterDateFrom,
+                'date_to'     => $filterDateTo,
+            ],
         ];
     } //getOverview
 
@@ -298,61 +318,9 @@ final class PlatformSubscriptionService
     }
 
 
-    //----------
 
-    /**
-     * Méthode 1 : Vérifie si une agence est éligible à la remise lancement (-50% au 2e mois, max 5 agences, 1 fois par agence).
-     */
-    public function findEligibleLaunchDiscount(Agency $agency, ?\DateTimeImmutable $at = null): ?\App\Entity\PlatformDiscount
-    {
-        $at ??= new \DateTimeImmutable();
 
-        // L'agence doit être exactement à son 1er renouvellement (elle a déjà 1 souscription initiale, pas encore 2)
-        $subCount = (int) $this->em->createQueryBuilder()
-            ->select('COUNT(s.id)')
-            ->from(Subscription::class, 's')
-            ->andWhere('s.agency = :agency')
-            ->setParameter('agency', $agency)
-            ->getQuery()
-            ->getSingleScalarResult();
 
-        if (1 !== $subCount) {
-            return null;
-        }
-
-        /** @var list<\App\Entity\PlatformDiscount> $discounts */
-        $discounts = $this->em->createQueryBuilder()
-            ->select('d')
-            ->from(\App\Entity\PlatformDiscount::class, 'd')
-            ->andWhere('d.status = :active')
-            ->andWhere('d.validFrom <= :now')
-            ->andWhere('d.validUntil IS NULL OR d.validUntil >= :now')
-            ->andWhere('d.maxUses IS NULL OR d.usedCount < d.maxUses')
-            ->setParameter('active', \App\Enum\PlatformDiscountStatus::Active)
-            ->setParameter('now', $at)
-            ->orderBy('d.id', 'ASC')
-            ->getQuery()
-            ->getResult();
-
-        foreach ($discounts as $discount) {
-            $alreadyUsedByAgency = (int) $this->em->createQueryBuilder()
-                ->select('COUNT(ipd.id)')
-                ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
-                ->join('ipd.invoice', 'inv')
-                ->andWhere('inv.agency = :agency')
-                ->andWhere('ipd.platformDiscount = :discount')
-                ->setParameter('agency', $agency)
-                ->setParameter('discount', $discount)
-                ->getQuery()
-                ->getSingleScalarResult();
-
-            if (0 === $alreadyUsedByAgency) {
-                return $discount;
-            }
-        }
-
-        return null;
-    }
 
 
     /**
@@ -430,7 +398,7 @@ final class PlatformSubscriptionService
             }
         }
 
-        $launchDiscount = $this->findAvailableSecondMonthDiscount($agency, $now);
+        $launchDiscount = $this->findAvailableActiveDiscount($agency, $now);
 
         $paidInput = isset($payload['price']) && '' !== trim((string) $payload['price'])
             ? round((float) $payload['price'], 2)
@@ -474,7 +442,7 @@ final class PlatformSubscriptionService
 
                 if (0 === $cycleIndex && $freeTrialAvailable) {
                     $cycleDiscountAmt = $planPrice;
-                } elseif (1 === $cycleIndex && !$discountConsumed && $launchDiscount instanceof \App\Entity\PlatformDiscount) {
+                } elseif (!$discountConsumed && $launchDiscount instanceof \App\Entity\PlatformDiscount) {
                     $val = (float) $launchDiscount->getValue();
                     $cycleDiscountAmt = \App\Enum\FeeType::Percent === $launchDiscount->getType()
                         ? round(($planPrice * $val) / 100, 2)
@@ -560,10 +528,16 @@ final class PlatformSubscriptionService
         });
     }
 
-    private function findAvailableSecondMonthDiscount(Agency $agency, \DateTimeImmutable $at): ?\App\Entity\PlatformDiscount
+
+
+    public function findEligibleLaunchDiscount(Agency $agency, ?\DateTimeImmutable $at = null): ?\App\Entity\PlatformDiscount
     {
-        /** @var list<\App\Entity\PlatformDiscount> $discounts */
-        $discounts = $this->em->createQueryBuilder()
+        return $this->findAvailableActiveDiscount($agency, $at ?? new \DateTimeImmutable());
+    }
+
+    private function findAvailableActiveDiscount(Agency $agency, \DateTimeImmutable $at): ?\App\Entity\PlatformDiscount
+    {
+        $discount = $this->em->createQueryBuilder()
             ->select('d')
             ->from(\App\Entity\PlatformDiscount::class, 'd')
             ->andWhere('d.status = :active')
@@ -572,29 +546,29 @@ final class PlatformSubscriptionService
             ->andWhere('d.maxUses IS NULL OR d.usedCount < d.maxUses')
             ->setParameter('active', \App\Enum\PlatformDiscountStatus::Active)
             ->setParameter('now', $at)
-            ->orderBy('d.id', 'ASC')
+            ->orderBy('d.id', 'DESC')
+            ->setMaxResults(1)
             ->getQuery()
-            ->getResult();
+            ->getOneOrNullResult();
 
-        foreach ($discounts as $discount) {
-            $alreadyUsed = (int) $this->em->createQueryBuilder()
-                ->select('COUNT(ipd.id)')
-                ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
-                ->join('ipd.invoice', 'inv')
-                ->andWhere('inv.agency = :agency')
-                ->andWhere('ipd.platformDiscount = :discount')
-                ->setParameter('agency', $agency)
-                ->setParameter('discount', $discount)
-                ->getQuery()
-                ->getSingleScalarResult();
-
-            if (0 === $alreadyUsed) {
-                return $discount;
-            }
+        if (!$discount instanceof \App\Entity\PlatformDiscount) {
+            return null;
         }
 
-        return null;
+        $alreadyUsed = (int) $this->em->createQueryBuilder()
+            ->select('COUNT(ipd.id)')
+            ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
+            ->join('ipd.invoice', 'inv')
+            ->andWhere('inv.agency = :agency')
+            ->andWhere('ipd.platformDiscount = :discount')
+            ->setParameter('agency', $agency)
+            ->setParameter('discount', $discount)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        return 0 === $alreadyUsed ? $discount : null;
     }
+
 
 
 

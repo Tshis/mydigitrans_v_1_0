@@ -39,9 +39,6 @@
 				<i class="fa-solid fa-cubes"></i>
 				Catalogue des Fonctionnalités
 			</button>
-			<button type="button" class="tab-nav-btn" data-target="panel-discounts">
-				<i class="fa-solid fa-tags"></i> Remises &amp; Promos ({{ platform_discounts|length }})
-			</button>
 		</div>
 
 		{# ================================================================= #}
@@ -311,132 +308,10 @@
 			</div>
 		</div>
 
-		{# ================================================================= #}
-		{# --- ONGLET 4 : REMISES PROMOTIONNELLES & SUIVI DES BÉNÉFICIAIRES --- #}
-		{# ================================================================= #}
-		<div class="tab-panel-content" id="panel-discounts">
-			<div class="table-macro-actions-bar mb-15">
-				<div class="actions-hint-text">
-					<i class="fa-solid fa-gift text-primary-mode"></i>
-					<span>Campagnes promotionnelles (ex: -50 % au 2e mois pour les 5 premières agences) et registre des agences bénéficiaires.</span>
-				</div>
-				<a href="{{ path('admin_platform_discount_add') }}" class="btn-refined btn-primary-gradient">
-					<i class="fa-solid fa-plus"></i> Nouvelle Remise Promo
-				</a>
-			</div>
+		
 
-			<div class="table-responsive-wrapper card mb-25">
-				<table class="table table-scrollable table-striped">
-					<thead>
-						<tr>
-							<th>Campagne</th>
-							<th>Réduction</th>
-							<th>Période de Validité</th>
-							<th class="text-center">Quota Consommé</th>
-							<th class="text-center">Statut</th>
-							<th class="text-right">Actions</th>
-						</tr>
-					</thead>
-					<tbody>
-						{% for disc in platform_discounts %}
-							{% set is_quota_full = disc.maxUses is not null and disc.usedCount >= disc.maxUses %}
-							{% set is_date_expired = disc.validUntil is not null and disc.validUntil|date('U') < 'now'|date('U') %}
-							{% set effective_status = (disc.status == 'expired' or is_quota_full or is_date_expired)
-                                ? 'expired'
-                                : disc.status %}
-							<tr>
-								<td><strong>{{ disc.name }}</strong></td>
-								<td class="monospace font-bold text-primary-mode">
-									{{ disc.value|number_format(2, ',', ' ') }}
-									{{ disc.type == 'percent' ? '%' : (disc.currency|default('USD')) }}
-								</td>
-								<td class="monospace text-size-12">
-									Du {{ disc.validFrom ? disc.validFrom|date('d/m/Y') : '-' }}
-									{{ disc.validUntil ? 'au ' ~ disc.validUntil|date('d/m/Y') : '(Sans fin)' }}
-								</td>
-								<td class="text-center monospace font-bold">
-									{{ disc.usedCount }} / {{ disc.maxUses ?? '∞' }}
-								</td>
-								<td class="text-center">
-									<span class="pill-report-audit {% if effective_status == 'active' %}closed{% elseif effective_status == 'expired' %}expired{% else %}suspended{% endif %}">
-										{% if effective_status == 'active' %}
-											Active
-										{% elseif effective_status == 'expired' %}
-											Expirée
-										{% else %}
-											Annulée / Suspendue
-										{% endif %}
-									</span>
-								</td>
-								<td class="text-right">
-									<div class="action-group-refined">
-										<a href="{{ path('admin_platform_discount_edit', {'id': disc.id}) }}" class="action-link edit" title="Modifier la remise">
-											<i class="fa-solid fa-pen-to-square"></i>
-										</a>
-										<form method="post" action="{{ path('admin_platform_discount_toggle', {'id': disc.id}) }}" class="inline-form">
-											<input type="hidden" name="_token" value="{{ csrf_token('toggle_discount_' ~ disc.id) }}">
-											<button type="submit" class="action-link {{ disc.status == 'active' ? 'text-primary' : 'text-success' }}" title="{{ disc.status == 'active' ? 'Suspendre / Annuler la campagne' : 'Réactiver la campagne' }}">
-												<i class="fa-solid {{ disc.status == 'active' ? 'fa-ban' : 'fa-circle-check' }}"></i>
-											</button>
-										</form>
-									</div>
-								</td>
-							</tr>
-						{% else %}
-							<tr>
-								<td colspan="6" class="text-center text-gray py-20">Aucune campagne promotionnelle configurée.</td>
-							</tr>
-						{% endfor %}
-					</tbody>
-				</table>
-			</div>
-
-			{# --- REGISTRE D'AUDIT DES AGENCES AYANT BÉNÉFICIÉ D'UNE REMISE --- #}
-			<div class="table-responsive-wrapper card">
-				<h3 class="card-title-fix py-10 px-15">
-					<i class="fa-solid fa-user-check text-success-mode"></i>
-					Agences Bénéficiaires des Remises (Historique Auditable)
-				</h3>
-				<table class="table table-scrollable table-striped">
-					<thead>
-						<tr>
-							<th>Agence</th>
-							<th>Remise Appliquée</th>
-							<th>Facture Liée</th>
-							<th>Date d'Application</th>
-							<th class="text-right">Montant Économisé</th>
-						</tr>
-					</thead>
-					<tbody>
-						{% for usage in discount_usages %}
-							<tr>
-								<td>
-									<strong>{{ usage.agency_name }}</strong>
-									<div class="text-gray text-size-11 monospace">{{ usage.agency_code }}</div>
-								</td>
-								<td><strong>{{ usage.discount_name }}</strong></td>
-								<td class="monospace">
-									<a href="{{ path('admin_platform_invoice_receipt', {'invoiceNumber': usage.invoiceNumber}) }}" target="_blank" class="text-primary-mode font-bold">
-										{{ usage.invoiceNumber }}
-									</a>
-								</td>
-								<td class="monospace text-size-12">{{ usage.appliedAt ? usage.appliedAt|date('d/m/Y') : '-' }}</td>
-								<td class="text-right font-bold monospace text-success-mode">
-									-{{ usage.amount|number_format(2, ',', ' ') }} {{ usage.currency }}
-								</td>
-							</tr>
-						{% else %}
-							<tr>
-								<td colspan="5" class="text-center text-gray py-20">Aucune agence n'a encore consommé de remise promotionnelle.</td>
-							</tr>
-						{% endfor %}
-					</tbody>
-				</table>
-			</div>
-		</div>
-
-	</div>
+				
 
 
-	{% include "admin/partials/_modal.html.twig" %}
+		{% include "admin/partials/_modal.html.twig" %}
 {% endblock %}

@@ -33,7 +33,17 @@
 		</span>
 		<span class="text">Modules & Fonctionnalités</span>
 	</a>
+
+	<a href="{{ path('admin_platform_discount_index') }}" class="menu-link {{ page == 'discount' ? 'active' : '' }}" data-tooltip="Catalogue des promotions et remises">
+		<span class="icon">
+			<i class="fa-solid fa-tags"></i>
+		</span>
+		<span class="text">Promotions &amp; Remises</span>
+	</a>
+
 {% endif %}
+
+
 
 {# 4. RÉFÉRENTIELS TECHNIQUES (GABARITS & VILLES/AXES) #}
 {% if is_granted('bus_layout.view') %}
