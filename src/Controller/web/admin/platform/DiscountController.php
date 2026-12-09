@@ -35,7 +35,38 @@ final class DiscountController extends AbstractAdminController
         $this->denyAccessUnlessGranted('plan.view');
         $this->actor();
 
-        $discounts = $this->em->getRepository(PlatformDiscount::class)->findBy([], ['id' => 'DESC']);
+        $activeTab = (string) $request->query->get('tab', 'campaigns');
+
+        // 1. Onglet 1 : Filtre Campagnes (Top 25)
+        $campFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('campaign', \App\Form\platform\PlatformDiscountAutocompleteField::class, [
+                'label'    => 'Rechercher une campagne',
+                'required' => false,
+            ])
+            ->getForm();
+        $campFilterForm->handleRequest($request);
+
+        /** @var PlatformDiscount|null $selectedCampaign */
+        $selectedCampaign = $campFilterForm->get('campaign')->getData();
+        $campaignStatus = trim((string) $request->query->get('status', ''));
+        $hasCampaignFilters = null !== $selectedCampaign || '' !== $campaignStatus;
+
+        $campQb = $this->em->createQueryBuilder()
+            ->select('d', 'c')
+            ->from(PlatformDiscount::class, 'd')
+            ->leftJoin('d.currency', 'c')
+            ->orderBy('d.id', 'DESC')
+            ->setMaxResults(25);
+
+        if (null !== $selectedCampaign) {
+            $campQb->andWhere('d = :camp')->setParameter('camp', $selectedCampaign);
+        }
+        if ('' !== $campaignStatus && null !== ($enumStatus = PlatformDiscountStatus::tryFrom($campaignStatus))) {
+            $campQb->andWhere('d.status = :st')->setParameter('st', $enumStatus);
+        }
+
+        /** @var list<PlatformDiscount> $discounts */
+        $discounts = $campQb->getQuery()->getResult();
         $platformDiscounts = [];
         foreach ($discounts as $d) {
             $platformDiscounts[] = [
@@ -52,10 +83,20 @@ final class DiscountController extends AbstractAdminController
             ];
         }
 
-        $filterDiscountId = $request->query->getInt('discount_id', 0);
+        // 2. Onglet 2 : Filtre Agences Bénéficiaires (Top 25)
+        $filterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('discount', \App\Form\platform\PlatformDiscountAutocompleteField::class, [
+                'label'    => 'Campagne Promotionnelle',
+                'required' => false,
+            ])
+            ->getForm();
+        $filterForm->handleRequest($request);
+
+        /** @var PlatformDiscount|null $selectedDiscount */
+        $selectedDiscount = $filterForm->get('discount')->getData();
         $filterDateFrom = trim((string) $request->query->get('date_from', ''));
         $filterDateTo = trim((string) $request->query->get('date_to', ''));
-        $hasFilters = $filterDiscountId > 0 || '' !== $filterDateFrom || '' !== $filterDateTo;
+        $hasBeneficiaryFilters = null !== $selectedDiscount || '' !== $filterDateFrom || '' !== $filterDateTo;
 
         $usageQb = $this->em->createQueryBuilder()
             ->select('ipd', 'd', 'inv', 'ag', 'cur')
@@ -67,8 +108,8 @@ final class DiscountController extends AbstractAdminController
             ->orderBy('ipd.id', 'DESC')
             ->setMaxResults(25);
 
-        if ($filterDiscountId > 0) {
-            $usageQb->andWhere('d.id = :discId')->setParameter('discId', $filterDiscountId);
+        if (null !== $selectedDiscount) {
+            $usageQb->andWhere('d = :disc')->setParameter('disc', $selectedDiscount);
         }
         if ('' !== $filterDateFrom) {
             $usageQb->andWhere('inv.issuedAt >= :dFrom')->setParameter('dFrom', new \DateTimeImmutable($filterDateFrom . ' 00:00:00'));
@@ -96,16 +137,24 @@ final class DiscountController extends AbstractAdminController
 
         return $this->render('admin/platform/discount/index.html.twig', [
             'page'               => 'discount',
-            'active_tab'         => $hasFilters ? 'beneficiaries' : (string) $request->query->get('tab', 'campaigns'),
+            'active_tab'         => $hasBeneficiaryFilters ? 'beneficiaries' : $activeTab,
             'platform_discounts' => $platformDiscounts,
             'discount_usages'    => $discountUsages,
+            'camp_filter_form'   => $campFilterForm->createView(),
+            'filter_form'        => $filterForm->createView(),
+            'campaign_filters'   => [
+                'has_active' => $hasCampaignFilters,
+                'status'     => $campaignStatus,
+            ],
             'usage_filters'      => [
-                'discount_id' => $filterDiscountId,
-                'date_from'   => $filterDateFrom,
-                'date_to'     => $filterDateTo,
+                'has_active' => $hasBeneficiaryFilters,
+                'date_from'  => $filterDateFrom,
+                'date_to'    => $filterDateTo,
             ],
         ]);
     }
+
+
 
     #[Route('/admin/platform/discounts/add', name: 'admin_platform_discount_add', methods: ['GET', 'POST'])]
     public function add(Request $request): Response

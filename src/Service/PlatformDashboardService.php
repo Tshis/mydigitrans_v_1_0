@@ -170,7 +170,7 @@ final class PlatformDashboardService
                 ->join('s.plan', 'p')
                 ->join('p.currency', 'c')
                 ->orderBy('s.createdAt', 'DESC')
-                ->setMaxResults(12)
+                ->setMaxResults(5)
                 ->getQuery()
                 ->getResult();
 

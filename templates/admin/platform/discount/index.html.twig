@@ -1,9 +1,14 @@
 {# templates/admin/platform/discount/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/admin/platform_tabs.js" defer></script>
+    <script src="/js/datatable.js" defer></script>
 {% endblock %}
 
 {% block body %}
@@ -38,9 +43,46 @@
             </button>
         </div>
 
+        {# ================================================================= #}
+        {# ONGLET 1 : CAMPAGNES PROMOTIONNELLES                              #}
+        {# ================================================================= #}
         <div class="tab-panel-content {{ active_tab != 'beneficiaries' ? 'active' : '' }}" id="panel-campaigns">
+            <div class="card control-card mb-20">
+                {{ form_start(camp_filter_form) }}
+                    <input type="hidden" name="tab" value="campaigns">
+
+                    <div class="field-group mb-15">
+                        <div class="field">
+                            {{ form_label(camp_filter_form.campaign, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                            {{ form_widget(camp_filter_form.campaign) }}
+                        </div>
+
+                        <div class="field">
+                            <label class="admin-bus-layout-add-label">Statut de la Campagne</label>
+                            <select name="status" class="admin-bus-layout-add-select">
+                                <option value="">-- Tous les statuts --</option>
+                                <option value="active" {{ campaign_filters.status == 'active' ? 'selected' : '' }}>Active</option>
+                                <option value="expired" {{ campaign_filters.status == 'expired' ? 'selected' : '' }}>Expirée</option>
+                                <option value="cancelled" {{ campaign_filters.status == 'cancelled' ? 'selected' : '' }}>Annulée / Suspendue</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field-button-right">
+                        {% if campaign_filters.has_active %}
+                            <a href="{{ path('admin_platform_discount_index', {'tab': 'campaigns'}) }}" class="btn-refined btn-gray-gradient mr-10">
+                                Réinitialiser
+                            </a>
+                        {% endif %}
+                        <button type="submit" class="btn-refined btn-primary-gradient">
+                            <i class="fa-solid fa-filter"></i> Filtrer
+                        </button>
+                    </div>
+                {{ form_end(camp_filter_form) }}
+            </div>
+
             <div class="table-responsive-wrapper card">
-                <table class="table table-scrollable table-striped">
+                <table class="table table-scrollable table-striped js-datatable">
                     <thead>
                         <tr>
                             <th>Campagne</th>
@@ -105,48 +147,42 @@
                 </table>
             </div>
         </div>
+        {# ================================================================= #}
+        {# ONGLET 2 : 25 DERNIÈRES AGENCES BÉNÉFICIAIRES                      #}
+        {# ================================================================= #}
         <div class="tab-panel-content {{ active_tab == 'beneficiaries' ? 'active' : '' }}" id="panel-beneficiaries">
             <div class="card control-card mb-20">
-                <form method="get" action="{{ path('admin_platform_discount_index') }}" class="field-group">
+                {{ form_start(filter_form) }}
                     <input type="hidden" name="tab" value="beneficiaries">
 
-                    <div class="field">
-                        <label class="admin-bus-layout-add-label">Campagne Promotionnelle</label>
-                        <select
-                            name="discount_id"
-                            class="admin-bus-layout-add-select"
-                            {{ stimulus_controller('symfony/ux-autocomplete/autocomplete') }}
-                        >
-                            <option value="">-- Toutes les campagnes --</option>
-                            {% for disc in platform_discounts %}
-                                <option value="{{ disc.id }}" {{ usage_filters.discount_id == disc.id ? 'selected' : '' }}>
-                                    {{ disc.name }}
-                                </option>
-                            {% endfor %}
-                        </select>
-                    </div>
+                    <div class="field-group mb-15">
+                        <div class="field">
+                            {{ form_label(filter_form.discount, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                            {{ form_widget(filter_form.discount) }}
+                        </div>
 
-                    <div class="field">
-                        <label class="admin-bus-layout-add-label">Date d'Application (Du)</label>
-                        <input type="date" name="date_from" value="{{ usage_filters.date_from }}" class="admin-bus-layout-add-input">
-                    </div>
+                        <div class="field">
+                            <label class="admin-bus-layout-add-label">Date d'Application (Du)</label>
+                            <input type="date" name="date_from" value="{{ usage_filters.date_from }}" class="admin-bus-layout-add-input">
+                        </div>
 
-                    <div class="field">
-                        <label class="admin-bus-layout-add-label">Date d'Application (Au)</label>
-                        <input type="date" name="date_to" value="{{ usage_filters.date_to }}" class="admin-bus-layout-add-input">
+                        <div class="field">
+                            <label class="admin-bus-layout-add-label">Date d'Application (Au)</label>
+                            <input type="date" name="date_to" value="{{ usage_filters.date_to }}" class="admin-bus-layout-add-input">
+                        </div>
                     </div>
 
                     <div class="field-button-right">
-                        <button type="submit" class="btn-refined btn-primary-gradient">
-                            <i class="fa-solid fa-filter"></i> Filtrer
-                        </button>
-                        {% if usage_filters.discount_id or usage_filters.date_from or usage_filters.date_to %}
-                            <a href="{{ path('admin_platform_discount_index', {'tab': 'beneficiaries'}) }}" class="btn-refined btn-gray-gradient ml-10">
+                        {% if usage_filters.has_active %}
+                            <a href="{{ path('admin_platform_discount_index', {'tab': 'beneficiaries'}) }}" class="btn-refined btn-gray-gradient mr-10">
                                 Réinitialiser
                             </a>
                         {% endif %}
+                        <button type="submit" class="btn-refined btn-primary-gradient">
+                            <i class="fa-solid fa-filter"></i> Filtrer
+                        </button>
                     </div>
-                </form>
+                {{ form_end(filter_form) }}
             </div>
 
             <div class="table-responsive-wrapper card">
@@ -154,7 +190,7 @@
                     <i class="fa-solid fa-user-check text-success-mode"></i>
                     25 Dernières Agences Bénéficiaires
                 </h3>
-                <table class="table table-scrollable table-striped">
+                <table class="table table-scrollable table-striped js-datatable">
                     <thead>
                         <tr>
                             <th>Agence</th>

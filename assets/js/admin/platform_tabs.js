@@ -1,19 +1,29 @@
 // public/js/admin/platform_tabs.js
 
-document.addEventListener('DOMContentLoaded', () => {
-    const tabsButtons = document.querySelectorAll('.tab-nav-btn');
-    const tabsPanels = document.querySelectorAll('.tab-panel-content');
+function initPlatformTabs() {
+    const tabBtns = document.querySelectorAll('.platform-tabs-navigation .tab-nav-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel-content');
 
-    tabsButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const targetId = button.getAttribute('data-target');
+    if (!tabBtns.length || !tabPanels.length) return;
 
-            tabsButtons.forEach(btn => btn.classList.remove('active'));
-            tabsPanels.forEach(panel => panel.classList.remove('active'));
+    tabBtns.forEach((btn) => {
+        if (btn.dataset.tabsBound === '1') return;
+        btn.dataset.tabsBound = '1';
 
-            button.classList.add('active');
-            const targetPanel = document.querySelector(`#${targetId}`);
-            if (targetPanel) targetPanel.classList.add('active');
+        btn.addEventListener('click', () => {
+            const targetId = btn.dataset.target;
+            tabBtns.forEach((b) => b.classList.remove('active'));
+            tabPanels.forEach((p) => p.classList.remove('active'));
+
+            btn.classList.add('active');
+            const targetPanel = document.getElementById(targetId);
+            if (targetPanel) {
+                targetPanel.classList.add('active');
+            }
         });
     });
-});
+}
+
+document.addEventListener('DOMContentLoaded', initPlatformTabs);
+document.addEventListener('turbo:load', initPlatformTabs);
+
