@@ -19,23 +19,26 @@
 			</div>
 		</header>
 
-		<form action="{{ path('admin_platform_bus_layout_edit', {'code': layout.code}) }}" method="POST" class="card control-card">
-			<input type="hidden" name="_token" value="{{ csrf_token('bus_layout_edit_' ~ layout.code) }}">
-
+		{{ form_start(form, {'attr': {'class': 'card control-card'}}) }}
 			<h2 class="card-title-fix">
 				<i class="fa-solid fa-sliders text-primary"></i>
-				Ajustement du Nom Commercial</h2>
+				Ajustement du Nom Commercial
+			</h2>
+
+			{{ form_errors(form) }}
 
 			<div class="direct-pricing-row mb-25">
 				<div class="field">
-					<label class="admin-bus-layout-add-label">Désignation du Gabarit *</label>
-					<input type="text" name="name" class="admin-bus-layout-add-input" value="{{ layout.name }}" required>
+					{{ form_label(form.name) }}
+					{{ form_widget(form.name) }}
+					{{ form_errors(form.name) }}
 				</div>
 			</div>
 
 			<h2 class="card-title-fix pt-10 locked-section-title">
 				<i class="fa-solid fa-lock text-gray"></i>
-				Spécifications Géométriques Verrouillées</h2>
+				Spécifications Géométriques Verrouillées
+			</h2>
 
 			<div class="field-group mb-20 locked-fields-row">
 				<div class="field">
@@ -56,8 +59,9 @@
 				<a href="{{ path('admin_platform_bus_layout_index') }}" class="btn-refined btn-gray-gradient mr-10">Annuler</a>
 				<button type="submit" class="btn-refined btn-success-gradient">
 					<i class="fa-solid fa-floppy-disk"></i>
-					Mettre à jour le nom</button>
+					Mettre à jour le nom
+				</button>
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}
