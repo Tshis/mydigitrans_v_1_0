@@ -72,29 +72,74 @@ final class PlatformSubscriptionService
             $paidAmountBySubId[(int) $row['subId']] = (float) $row['totalPaid'];
         }
 
-        // 3. Récupération de toutes les agences et de leur couverture active cumulée
-        /** @var list<Agency> $allAgencies */
-        $allAgencies = $this->em->getRepository(Agency::class)->findBy([], ['createdAt' => 'DESC', 'id' => 'DESC']);
 
-        /** @var list<Subscription> $subs */
-        $subs = $this->em->createQueryBuilder()
-            ->select('s', 'a', 'p', 'c')
-            ->from(Subscription::class, 's')
-            ->join('s.agency', 'a')
-            ->join('s.plan', 'p')
-            ->join('p.currency', 'c')
-            ->orderBy('s.startAt', 'ASC')
-            ->addOrderBy('s.endAt', 'ASC')
-            ->getQuery()
-            ->getResult();
+        // 3. Récupération filtrée (Top 25) des agences et de leur couverture active cumulée
+        $filterAgency = $filters['agency'] ?? null;
+        $filterPlanId = (int) ($filters['plan_id'] ?? 0);
+        $filterStatus = trim((string) ($filters['status'] ?? ''));
+        $hasFilters = ($filterAgency instanceof Agency) || $filterPlanId > 0 || '' !== $filterStatus;
+
+        $agencyQb = $this->em->createQueryBuilder()
+            ->select('a')
+            ->from(Agency::class, 'a')
+            ->orderBy('a.createdAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC');
+
+        if ($filterAgency instanceof Agency) {
+            $agencyQb->andWhere('a = :filterAgency')->setParameter('filterAgency', $filterAgency);
+        } elseif (!$hasFilters) {
+            $agencyQb->setMaxResults(25);
+        }
+
+        /** @var list<Agency> $allAgencies */
+        $allAgencies = $agencyQb->getQuery()->getResult();
+        $agencyIds = array_map(static fn(Agency $a): int => (int) $a->getId(), $allAgencies);
 
         /** @var array<int, list<Subscription>> $subsByAgency */
         $subsByAgency = [];
-        foreach ($subs as $sub) {
-            $subsByAgency[(int) $sub->getAgency()?->getId()][] = $sub;
+
+        if ([] !== $agencyIds) {
+            /** @var list<Subscription> $subs */
+            $subs = $this->em->createQueryBuilder()
+                ->select('s', 'a', 'p', 'c')
+                ->from(Subscription::class, 's')
+                ->join('s.agency', 'a')
+                ->join('s.plan', 'p')
+                ->join('p.currency', 'c')
+                ->andWhere('s.agency IN (:agencyIds)')
+                ->setParameter('agencyIds', $agencyIds)
+                ->orderBy('s.startAt', 'ASC')
+                ->addOrderBy('s.endAt', 'ASC')
+                ->getQuery()
+                ->getResult();
+
+            foreach ($subs as $sub) {
+                $subsByAgency[(int) $sub->getAgency()?->getId()][] = $sub;
+            }
         }
 
+        // Calcul global des alertes d'échéance (< 7 jours) sur l'ensemble du réseau
+        $activeMaxRows = $this->em->createQueryBuilder()
+            ->select('IDENTITY(s.agency) AS agencyId', 'MAX(s.endAt) AS maxEndAt')
+            ->from(Subscription::class, 's')
+            ->andWhere('s.status = :active')
+            ->andWhere('s.endAt > :now')
+            ->groupBy('s.agency')
+            ->setParameter('active', SubscriptionStatus::Active)
+            ->setParameter('now', $now)
+            ->getQuery()
+            ->getResult();
+
         $pendingExpirations = 0;
+        foreach ($activeMaxRows as $row) {
+            $maxEnd = $row['maxEndAt'] instanceof \DateTimeImmutable
+                ? $row['maxEndAt']
+                : new \DateTimeImmutable((string) $row['maxEndAt']);
+            if ($maxEnd <= $inSevenDays) {
+                ++$pendingExpirations;
+            }
+        }
+
         $subscriptionsList = [];
 
         foreach ($allAgencies as $agency) {
@@ -102,6 +147,9 @@ final class PlatformSubscriptionService
             $agencySubs = $subsByAgency[$agencyId] ?? [];
 
             if ([] === $agencySubs) {
+                if ($filterPlanId > 0 || ('' !== $filterStatus && 'unsubscribed' !== $filterStatus)) {
+                    continue;
+                }
                 $subscriptionsList[] = [
                     'id'          => null,
                     'agency_id'   => $agencyId,
@@ -117,7 +165,6 @@ final class PlatformSubscriptionService
                 continue;
             }
 
-            // Filtrer les souscriptions actives en cours/futures pour calculer la vraie échéance cumulée
             $activeSubs = array_values(array_filter(
                 $agencySubs,
                 static fn(Subscription $s): bool => SubscriptionStatus::Active === $s->getStatus() && null !== $s->getEndAt() && $s->getEndAt() > $now
@@ -125,6 +172,14 @@ final class PlatformSubscriptionService
 
             if ([] !== $activeSubs) {
                 $currentSub = $activeSubs[0];
+                $plan = $currentSub->getPlan();
+                if ($filterPlanId > 0 && (int) $plan?->getId() !== $filterPlanId) {
+                    continue;
+                }
+                if ('' !== $filterStatus && SubscriptionStatus::Active->value !== $filterStatus) {
+                    continue;
+                }
+
                 $cumulativeStart = $currentSub->getStartAt();
                 $cumulativeEnd = $currentSub->getEndAt();
                 $totalPaidActive = 0.0;
@@ -140,14 +195,8 @@ final class PlatformSubscriptionService
                     }
                 }
 
-                // On pointe sur le dernier bloc actif pour le bouton "Prolonger" afin de chaîner après la fin réelle
                 $lastActiveSub = end($activeSubs);
-                $plan = $currentSub->getPlan();
                 $isPaid = $totalPaidActive > 0.0;
-
-                if (null !== $cumulativeEnd && $cumulativeEnd <= $inSevenDays) {
-                    ++$pendingExpirations;
-                }
 
                 $subscriptionsList[] = [
                     'id'          => (int) $lastActiveSub->getId(),
@@ -164,10 +213,16 @@ final class PlatformSubscriptionService
                     'status'      => SubscriptionStatus::Active->value,
                 ];
             } else {
-                // Aucune souscription active en cours : afficher la dernière souscription (Suspended / Expired / Cancelled)
                 /** @var Subscription $lastSub */
                 $lastSub = end($agencySubs);
                 $plan = $lastSub->getPlan();
+                if ($filterPlanId > 0 && (int) $plan?->getId() !== $filterPlanId) {
+                    continue;
+                }
+                if ('' !== $filterStatus && $lastSub->getStatus()->value !== $filterStatus) {
+                    continue;
+                }
+
                 $paidAmt = $paidAmountBySubId[(int) $lastSub->getId()] ?? 0.0;
 
                 $subscriptionsList[] = [
@@ -185,7 +240,27 @@ final class PlatformSubscriptionService
                     'status'      => $lastSub->getStatus()->value,
                 ];
             }
+
+            if (\count($subscriptionsList) >= 25) {
+                break;
+            }
         }
+
+        return [
+            'stats' => [
+                'mrr'                 => $monthlyCollected,
+                'pending_expirations' => $pendingExpirations,
+                'monthly_collected'   => $lastCollected,
+            ],
+            'subscriptions_list' => $subscriptionsList,
+            'active_plans'       => $this->em->getRepository(SubscriptionPlan::class)->findBy(['status' => ActiveStatus::Active], ['price' => 'ASC']),
+            'sub_filters'        => [
+                'has_active' => $hasFilters,
+                'plan_id'    => $filterPlanId,
+                'status'     => $filterStatus,
+            ],
+        ];
+
 
 
 

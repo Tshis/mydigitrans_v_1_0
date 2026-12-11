@@ -27,13 +27,6 @@
 		<span class="text">Abonnements & Licences</span>
 	</a>
 
-	<a href="" class="menu-link {{ page is same as('feature') ? 'active' : '' }}" data-tooltip="Catalogue des fonctionnalités et verrous par forfait">
-		<span class="icon">
-			<i class="fa-solid fa-cubes"></i>
-		</span>
-		<span class="text">Modules & Fonctionnalités</span>
-	</a>
-
 	<a href="{{ path('admin_platform_discount_index') }}" class="menu-link {{ page == 'discount' ? 'active' : '' }}" data-tooltip="Catalogue des promotions et remises">
 		<span class="icon">
 			<i class="fa-solid fa-tags"></i>
@@ -41,6 +34,13 @@
 		<span class="text">Promotions &amp; Remises</span>
 	</a>
 
+
+	<a href="{{ path('admin_platform_plan_index') }}" class="menu-link {{ page == 'plan' ? 'active' : '' }}" data-tooltip="Catalogue et gestion des forfaits SaaS">
+		<span class="icon">
+			<i class="fa-solid fa-layer-group"></i>
+		</span>
+		<span class="text">Forfaits &amp; Plans</span>
+	</a>
 {% endif %}
 
 

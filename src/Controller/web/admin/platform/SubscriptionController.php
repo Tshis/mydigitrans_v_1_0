@@ -28,15 +28,31 @@ final class SubscriptionController extends AbstractAdminController
     }
 
     #[Route('/admin/platform/subscriptions', name: 'admin_platform_subscription_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $this->denyAccessUnlessGranted('plan.view');
         $this->actor();
 
+        $filterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('agency', \App\Form\platform\AgencyAutocompleteField::class, [
+                'label'    => 'Agence Compte',
+                'required' => false,
+            ])
+            ->getForm();
+        $filterForm->handleRequest($request);
+
+        $filters = [
+            'agency'  => $filterForm->get('agency')->getData(),
+            'plan_id' => $request->query->getInt('plan_id', 0),
+            'status'  => (string) $request->query->get('status', ''),
+        ];
+
         return $this->render('admin/platform/subscription/index.html.twig', [
-            'page' => 'subscription',
-        ] + $this->subscriptionService->getOverview());
+            'page'        => 'subscription',
+            'filter_form' => $filterForm->createView(),
+        ] + $this->subscriptionService->getOverview($filters));
     }
+
 
     #[Route('/admin/platform/subscriptions/add', name: 'admin_platform_subscription_add', methods: ['GET', 'POST'])]
     public function add(Request $request): Response

@@ -1,0 +1,328 @@
+{# templates/admin/platform/subscription_plan/index.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="/js/admin/platform_tabs.js" defer></script>
+    <script src="/js/datatable.js" defer></script>
+    <script src="/js/admin/platform_confirm_modal.js" defer></script>
+{% endblock %}
+
+
+{% block body %}
+    <div class="admin-platform-subscription-scope container">
+
+        <header class="header-refined my-30">
+            <div class="header-main-info">
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Architecture Commerciale SaaS</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight">Catalogue d'Usine</span>
+                    </div>
+                    <h1 class="mt-5">Forfaits, Plans &amp; Fonctionnalités</h1>
+                </div>
+            </div>
+        </header>
+
+        <div class="platform-tabs-navigation mb-25">
+            <button type="button" class="tab-nav-btn {{ active_tab != 'features' ? 'active' : '' }}" data-target="panel-plans">
+                <i class="fa-solid fa-layer-group"></i>
+                Forfaits &amp; Plans ({{ plan_stats.active }}/{{ plan_stats.total }})
+            </button>
+
+            <button type="button" class="tab-nav-btn {{ active_tab == 'features' ? 'active' : '' }}" data-target="panel-features">
+                <i class="fa-solid fa-cubes"></i>
+                Catalogue des Fonctionnalités ({{ feature_stats.active }}/{{ feature_stats.total }})
+            </button>
+        </div>
+
+        {# ================================================================= #}
+        {# ONGLET 1 : FORFAITS & PLANS                                       #}
+        {# ================================================================= #}
+        <div class="tab-panel-content {{ active_tab != 'features' ? 'active' : '' }}" id="panel-plans">
+
+            <div class="button-right mb-20">
+                <a href="{{ path('admin_platform_plan_add') }}" class="btn-refined btn-primary-gradient">
+                    <i class="fa-solid fa-plus"></i>
+                    Nouveau plan
+                </a>
+            </div>
+
+            <div class="card control-card mb-25">
+                {{ form_start(plan_filter_form) }}
+                    <input type="hidden" name="tab" value="plans">
+
+                    <div class="field-group mb-15">
+                        <div class="field">
+                            {{ form_label(plan_filter_form.plan, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                            {{ form_widget(plan_filter_form.plan) }}
+                        </div>
+
+                        <div class="field">
+                            <label class="admin-bus-layout-add-label">Statut du Forfait</label>
+                            <select name="status" class="admin-bus-layout-add-select">
+                                <option value="active" {{ plan_filters.status == 'active' ? 'selected' : '' }}>Actifs uniquement (Par défaut)</option>
+                                <option value="inactive" {{ plan_filters.status == 'inactive' ? 'selected' : '' }}>Désactivés uniquement</option>
+                                <option value="all" {{ plan_filters.status == 'all' ? 'selected' : '' }}>Tous les forfaits</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field-button-right">
+                        {% if plan_filters.has_active %}
+                            <a href="{{ path('admin_platform_plan_index', {'tab': 'plans'}) }}" class="btn-refined btn-gray-gradient mr-10">
+                                Réinitialiser
+                            </a>
+                        {% endif %}
+                        <button type="submit" class="btn-refined btn-primary-gradient">
+                            <i class="fa-solid fa-filter"></i> Filtrer
+                        </button>
+                    </div>
+                {{ form_end(plan_filter_form) }}
+            </div>
+
+            <div class="saas-plans-grid-pricing">
+                {% for plan in plans_list %}
+                    <div class="card control-card pricing-plan-factory-card">
+                        <div class="plan-header-meta">
+                            <span class="plan-badge-type">{{ plan.status == 'active' ? 'ACTIF' : 'DÉSACTIVÉ' }}</span>
+                            <h3 class="plan-name-title">{{ plan.name|upper }}</h3>
+                            <div class="plan-price-tag">
+                                <span class="amount">{{ plan.price|number_format(0) }} {{ plan.currency }}</span>
+                                <span class="period">/ {{ plan.duration_days }} jours</span>
+                            </div>
+                            <small class="text-gray text-size-11">{{ plan.sub_count }} souscription(s) liée(s)</small>
+                        </div>
+
+                        <div class="plan-features-list-wrapper">
+                            <label class="admin-bus-layout-add-label">Limitations Forfait d'Usine :</label>
+                            <ul class="features-bullet-list metric-limits-list">
+                                <li>
+                                    <i class="fa-solid fa-code-branch text-primary-mode"></i>
+                                    Gares autorisées : <strong>{{ plan.max_branches }}</strong>
+                                </li>
+                                <li>
+                                    <i class="fa-solid fa-bus-simple text-primary-mode"></i>
+                                    Flotte maximum : <strong>{{ plan.max_buses }}</strong>
+                                </li>
+                                <li>
+                                    <i class="fa-solid fa-users text-primary-mode"></i>
+                                    Utilisateurs max : <strong>{{ plan.max_users }}</strong>
+                                </li>
+                            </ul>
+
+                            {% if plan.promo_days %}
+                                <div class="notice-box-info info-warning my-10">
+                                    <p class="text-size-12">
+                                        <i class="fa-solid fa-gift text-primary"></i>
+                                        Promo : <strong>{{ plan.promo_days }}j offerts</strong>
+                                        {{ plan.promo_max ? '(max ' ~ plan.promo_max ~ ' agences)' : '' }}
+                                    </p>
+                                </div>
+                            {% endif %}
+
+                            <label class="admin-bus-layout-add-label section-divider-label">Modules Applicatifs Activés :</label>
+                            <ul class="features-bullet-list">
+                                {% for code, name in plan.features %}
+                                    <li>
+                                        <i class="fa-solid fa-circle-check text-success-mode"></i>
+                                        {{ name }}
+                                        <small class="monospace">({{ code }})</small>
+                                    </li>
+                                {% else %}
+                                    <li class="text-gray text-size-12">Aucun module associé</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+
+                        <div class="plan-action-footer-zone">
+                            <a href="{{ path('admin_platform_plan_edit', {'id': plan.id}) }}" class="btn-refined btn-primary-gradient plan-edit-btn mb-10">
+                                <i class="fa-solid fa-sliders"></i>
+                                Ajuster le Forfait Système
+                            </a>
+
+                            <form method="post" action="{{ path('admin_platform_plan_toggle', {'id': plan.id}) }}" class="w-100-percent mb-10" data-confirm-modal="true" data-confirm-message="{{ plan.status == 'active' ? 'Désactiver le forfait [' ~ plan.name ~ '] ? Il ne sera plus proposé aux nouvelles souscriptions.' : 'Réactiver le forfait [' ~ plan.name ~ '] dans le catalogue actif ?' }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('toggle_plan_' ~ plan.id) }}">
+                                <button type="submit" class="btn-refined {{ plan.status == 'active' ? 'btn-gray-gradient' : 'btn-success-gradient' }} plan-edit-btn w-100-percent">
+                                    <i class="fa-solid {{ plan.status == 'active' ? 'fa-ban' : 'fa-circle-check' }}"></i>
+                                    {{ plan.status == 'active' ? 'Désactiver le Forfait' : 'Réactiver le Forfait' }}
+                                </button>
+                            </form>
+
+
+                            {% if plan.sub_count == 0 %}
+                                {% if plan.sub_count == 0 %}
+                                    <form method="post" action="{{ path('admin_platform_plan_delete', {'id': plan.id}) }}" class="w-100-percent" data-confirm-modal="true" data-confirm-message="Attention : supprimer définitivement le forfait [{{ plan.name }}] ? Cette action est irréversible.">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('delete_plan_' ~ plan.id) }}">
+                                        <button type="submit" class="btn-refined btn-danger-gradient plan-edit-btn w-100-percent">
+                                            <i class="fa-solid fa-trash-can"></i>
+                                            Supprimer le Forfait
+                                        </button>
+                                    </form>
+                                {% endif %}
+
+                            {% endif %}
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="card control-card text-center py-25">
+                        <p class="text-gray">Aucun forfait trouvé pour ce filtre.</p>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+        {# ================================================================= #}
+        {# ONGLET 2 : CATALOGUE DES FONCTIONNALITÉS (ACTIVES PAR DÉFAUT)     #}
+        {# ================================================================= #}
+        <div class="tab-panel-content {{ active_tab == 'features' ? 'active' : '' }}" id="panel-features">
+
+            <div class="button-right mb-20">
+                <a href="{{ path('admin_platform_feature_add') }}" class="btn-refined btn-primary-gradient">
+                    <i class="fa-solid fa-plus"></i> Nouvelle Fonctionnalité
+                </a>
+            </div>
+
+            {# --- 3 CARTES KPI : TOTAL / ACTIVES / INACTIVES --- #}
+            <div class="stats-grid mb-25">
+                <div class="card control-card kpi-card">
+                    <div class="kpi-icon-wrapper text-primary-mode">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
+                    <div class="kpi-data">
+                        <label class="admin-bus-layout-add-label">Total Catalogue</label>
+                        <span class="kpi-value">{{ feature_stats.total }} Modules</span>
+                    </div>
+                </div>
+
+                <div class="card control-card kpi-card kpi-success">
+                    <div class="kpi-icon-wrapper text-success-mode">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <div class="kpi-data">
+                        <label class="admin-bus-layout-add-label">Fonctionnalités Actives</label>
+                        <span class="kpi-value text-success-color">{{ feature_stats.active }} Actives</span>
+                    </div>
+                </div>
+
+                <div class="card control-card kpi-card kpi-primary">
+                    <div class="kpi-icon-wrapper">
+                        <i class="fa-solid fa-ban"></i>
+                    </div>
+                    <div class="kpi-data">
+                        <label class="admin-bus-layout-add-label">Fonctionnalités Inactives</label>
+                        <span class="kpi-value text-warning-color">{{ feature_stats.inactive }} Inactives</span>
+                    </div>
+                </div>
+            </div>
+
+            {# --- FILTRE UX AUTOCOMPLETE + STATUT --- #}
+            <div class="card control-card mb-25">
+                {{ form_start(feature_filter_form) }}
+                    <input type="hidden" name="tab" value="features">
+
+                    <div class="field-group mb-15">
+                        <div class="field">
+                            {{ form_label(feature_filter_form.feature, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                            {{ form_widget(feature_filter_form.feature) }}
+                        </div>
+
+                        <div class="field">
+                            <label class="admin-bus-layout-add-label">Statut du Module</label>
+                            <select name="f_status" class="admin-bus-layout-add-select">
+                                <option value="active" {{ feature_filters.status == 'active' ? 'selected' : '' }}>Actives uniquement (Par défaut)</option>
+                                <option value="inactive" {{ feature_filters.status == 'inactive' ? 'selected' : '' }}>Inactives uniquement</option>
+                                <option value="all" {{ feature_filters.status == 'all' ? 'selected' : '' }}>Toutes les fonctionnalités</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="field-button-right">
+                        {% if feature_filters.has_active %}
+                            <a href="{{ path('admin_platform_plan_index', {'tab': 'features'}) }}" class="btn-refined btn-gray-gradient mr-10">
+                                Réinitialiser
+                            </a>
+                        {% endif %}
+                        <button type="submit" class="btn-refined btn-primary-gradient">
+                            <i class="fa-solid fa-filter"></i> Filtrer
+                        </button>
+                    </div>
+                {{ form_end(feature_filter_form) }}
+            </div>
+
+            {# --- TABLEAU DES FONCTIONNALITÉS (JS-DATATABLE) --- #}
+            <div class="table-responsive-wrapper card">
+                <table class="table table-scrollable table-striped js-datatable">
+                    <thead>
+                        <tr>
+                            <th>Code Technique</th>
+                            <th>Nom du Module</th>
+                            <th>Description</th>
+                            <th>Date de création</th>
+                            <th class="text-center">Statut Usine</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for feature in system_features %}
+                            <tr>
+                                <td class="monospace font-bold text-primary-mode">{{ feature.code }}</td>
+                                <td><strong>{{ feature.name }}</strong></td>
+                                <td><span class="text-gray text-size-13">{{ feature.description }}</span></td>
+                                <td class="monospace text-size-12">{{ feature.createdAt|date('d/m/Y') }}</td>
+                                <td class="text-center">
+                                    <span class="pill-report-audit {% if feature.status == 'active' %}closed{% else %}open{% endif %}">
+                                        {{ feature.status }}
+                                    </span>
+                                </td>
+                                <td class="text-right">
+                                    <div class="action-group-refined">
+                                        <a href="{{ path('admin_platform_feature_edit', {'code': feature.code}) }}" class="action-link edit" title="Modifier la fonctionnalité">
+                                            <i class="fa-solid fa-edit"></i>
+                                        </a>
+                                        <form method="post" action="{{ path('admin_platform_feature_toggle', {'code': feature.code}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ feature.status == 'active' ? 'Désactiver le module [' ~ feature.name ~ '] sur toute la plateforme ?' : 'Réactiver le module [' ~ feature.name ~ '] ?' }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('toggle_feature_' ~ feature.code) }}">
+                                            {% if feature.status == 'active' %}
+                                                <button type="submit" class="action-link view-file" title="Désactiver la fonctionnalité">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            {% else %}
+                                                <button type="submit" class="action-link edit" title="Activer la fonctionnalité">
+                                                    <i class="fa-solid fa-circle-check"></i>
+                                                </button>
+                                            {% endif %}
+                                        </form>
+
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+
+    <div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+        <div class="platform-modal-box card">
+            <h3 class="card-title-fix text-primary mb-10">
+                <i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+            </h3>
+            <p id="platformConfirmSummary" class="text-size-13 mb-20">
+                Confirmez-vous cette opération ?
+            </p>
+            <div class="field-button-right">
+                <button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+                <button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+                    <i class="fa-solid fa-check"></i> Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
