@@ -25,6 +25,7 @@ final class PlatformAgencyService
         private readonly AgencyRegistrationService $registrationService,
     ) {}
 
+
     /**
      * @return array{
      *     stats: array{total: int, active: int, inactive: int, alert: int},
@@ -46,18 +47,18 @@ final class PlatformAgencyService
 
         foreach ($agencies as $agency) {
             $baseCurrency = $this->findBaseCurrencyCode($agency);
-            $latestSub = $this->findLatestSubscription($agency);
+            $summary = $this->resolveEffectiveSubscriptionSummary($agency, $now);
 
-            $planName = $latestSub?->getPlan()?->getName() ?? 'Aucun forfait';
-            $expiredAt = $latestSub?->getEndAt();
+            $planName = $summary['plan_name'];
+            $expiredAt = $summary['end_at'];
+            $effectiveStatus = $summary['status'];
 
             $statusLabel = 'Expiré';
             if (!$agency->isActive()) {
                 $statusLabel = 'Suspendu';
                 ++$inactiveCount;
             } elseif (
-                $latestSub instanceof Subscription
-                && SubscriptionStatus::Active === $latestSub->getStatus()
+                SubscriptionStatus::Active === $effectiveStatus
                 && null !== $expiredAt
                 && $expiredAt > $now
             ) {
@@ -66,10 +67,7 @@ final class PlatformAgencyService
                 if ($expiredAt <= $inSevenDays) {
                     ++$alertCount;
                 }
-            } elseif (
-                $latestSub instanceof Subscription
-                && SubscriptionStatus::Suspended === $latestSub->getStatus()
-            ) {
+            } elseif (SubscriptionStatus::Suspended === $effectiveStatus) {
                 $statusLabel = 'En attente';
                 ++$inactiveCount;
             } else {
@@ -81,17 +79,22 @@ final class PlatformAgencyService
                 ? Countries::getName($rawCountry, 'fr')
                 : (string) $agency->getCountry();
 
+            $hasRccm = null !== $agency->getRegistrationNumber() && '' !== trim((string) $agency->getRegistrationNumber());
+            $hasNif = null !== $agency->getTaxNumber() && '' !== trim((string) $agency->getTaxNumber());
 
             $list[] = [
                 'id'            => (int) $agency->getId(),
                 'code'          => (string) $agency->getCode(),
                 'name'          => (string) $agency->getName(),
-                'country'       =>  $countryLabel,
+                'country'       => $countryLabel,
                 'base_currency' => $baseCurrency,
                 'plan_name'     => $planName,
                 'expired_at'    => $expiredAt,
                 'status'        => $statusLabel,
                 'is_verified'   => $agency->isVerified(),
+                'has_rccm'      => $hasRccm,
+                'has_nif'       => $hasNif,
+                'missing_docs'  => !$hasRccm || !$hasNif,
             ];
         }
 
@@ -105,6 +108,10 @@ final class PlatformAgencyService
             'companies_list' => $list,
         ];
     }
+
+
+
+
 
     /**
      * Création complète d'une agence par la Plateforme (Compagnie + Siège + Admin + Devise Base + Abonnement).
@@ -304,6 +311,62 @@ final class PlatformAgencyService
             ['endAt' => 'DESC', 'id' => 'DESC']
         );
     }
+
+    /**
+     * @return array{plan_name: string, end_at: ?\DateTimeImmutable, status: ?SubscriptionStatus}
+     */
+    private function resolveEffectiveSubscriptionSummary(Agency $agency, \DateTimeImmutable $now): array
+    {
+        /** @var list<Subscription> $subs */
+        $subs = $this->em->createQueryBuilder()
+            ->select('s', 'p')
+            ->from(Subscription::class, 's')
+            ->join('s.plan', 'p')
+            ->andWhere('s.agency = :agency')
+            ->setParameter('agency', $agency)
+            ->orderBy('s.startAt', 'ASC')
+            ->addOrderBy('s.endAt', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        if ([] === $subs) {
+            return ['plan_name' => 'Aucun forfait', 'end_at' => null, 'status' => null];
+        }
+
+        $activeSubs = array_values(array_filter(
+            $subs,
+            static fn(Subscription $s): bool => SubscriptionStatus::Active === $s->getStatus() && null !== $s->getEndAt() && $s->getEndAt() > $now
+        ));
+
+        if ([] !== $activeSubs) {
+            $firstActive = $activeSubs[0];
+            $cumulativeEnd = $firstActive->getEndAt();
+
+            foreach ($activeSubs as $aSub) {
+                $sStart = $aSub->getStartAt();
+                $sEnd = $aSub->getEndAt();
+                if (null !== $sStart && null !== $sEnd && null !== $cumulativeEnd && $sStart <= $cumulativeEnd->modify('+1 day') && $sEnd > $cumulativeEnd) {
+                    $cumulativeEnd = $sEnd;
+                }
+            }
+
+            return [
+                'plan_name' => (string) ($firstActive->getPlan()?->getName() ?? 'Standard'),
+                'end_at'    => $cumulativeEnd,
+                'status'    => SubscriptionStatus::Active,
+            ];
+        }
+
+        /** @var Subscription $last */
+        $last = end($subs);
+
+        return [
+            'plan_name' => (string) ($last->getPlan()?->getName() ?? 'Aucun forfait'),
+            'end_at'    => $last->getEndAt(),
+            'status'    => $last->getStatus(),
+        ];
+    }
+
 
     //--
     public function createAgencyFromDto(User $platformActor, \App\Dto\admin\platform\PlatformAgencyCreateData $dto): Agency

@@ -6,7 +6,6 @@ namespace App\Service;
 
 use App\Entity\Agency;
 use App\Entity\Currency;
-use App\Entity\Invoice;
 use App\Entity\Subscription;
 use App\Entity\Ticket;
 use App\Entity\User;
@@ -94,31 +93,53 @@ final class PlatformDashboardService
             $unverifiedCompanies = (int) $this->em->createQueryBuilder()
                 ->select('COUNT(a.id)')
                 ->from(Agency::class, 'a')
-                ->andWhere('a.isVerified = :false')
+                ->andWhere('a.isVerified = :false OR a.registrationNumber IS NULL OR TRIM(a.registrationNumber) = :empty OR a.taxNumber IS NULL OR TRIM(a.taxNumber) = :empty')
                 ->setParameter('false', false)
+                ->setParameter('empty', '')
                 ->getQuery()
                 ->getSingleScalarResult();
 
+
             // Agences dont l'abonnement expire dans moins de 7 jours
-            $alertCompanies = (int) $this->em->createQueryBuilder()
-                ->select('COUNT(DISTINCT IDENTITY(s.agency))')
+            $activeRows = $this->em->createQueryBuilder()
+                ->select('IDENTITY(s.agency) AS agencyId', 'MAX(s.endAt) AS maxEndAt')
                 ->from(Subscription::class, 's')
                 ->andWhere('s.status = :active')
                 ->andWhere('s.endAt > :now')
-                ->andWhere('s.endAt <= :limit')
+                ->groupBy('s.agency')
                 ->setParameter('active', SubscriptionStatus::Active)
                 ->setParameter('now', $now)
-                ->setParameter('limit', $inSevenDays)
                 ->getQuery()
-                ->getSingleScalarResult();
+                ->getResult();
+
+            $alertCompanies = 0;
+            foreach ($activeRows as $row) {
+                $maxEnd = $row['maxEndAt'] instanceof \DateTimeImmutable
+                    ? $row['maxEndAt']
+                    : new \DateTimeImmutable((string) $row['maxEndAt']);
+
+                if ($maxEnd <= $inSevenDays) {
+                    ++$alertCompanies;
+                }
+            }
+
 
             // Souscriptions en attente d'activation manuelle
+            // Agences en attente d'activation (ayant une licence Suspended mais aucune licence Active en cours)
             $pendingSubscriptions = (int) $this->em->createQueryBuilder()
-                ->select('COUNT(s.id)')
+                ->select('COUNT(DISTINCT IDENTITY(s.agency))')
                 ->from(Subscription::class, 's')
                 ->andWhere('s.status = :suspended')
                 ->andWhere('s.endAt > :now')
+                ->andWhere('NOT EXISTS (
+                    SELECT s2.id FROM App\Entity\Subscription s2
+                    WHERE s2.agency = s.agency
+                      AND s2.status = :active
+                      AND s2.startAt <= :now
+                      AND s2.endAt > :now
+                )')
                 ->setParameter('suspended', SubscriptionStatus::Suspended)
+                ->setParameter('active', SubscriptionStatus::Active)
                 ->setParameter('now', $now)
                 ->getQuery()
                 ->getSingleScalarResult();
@@ -150,16 +171,22 @@ final class PlatformDashboardService
 
         $monthlyRevenueUsd = 0.0;
         if ($perms['can_invoice'] || $perms['can_report']) {
+            $nextMonthStart = $now->modify('first day of next month')->setTime(0, 0, 0);
             $monthlyRevenueUsd = (float) ($this->em->createQueryBuilder()
-                ->select('COALESCE(SUM(i.total), 0)')
-                ->from(Invoice::class, 'i')
-                ->andWhere('i.issuedAt >= :monthStart')
+                ->select('COALESCE(SUM(sp.amount), 0)')
+                ->from(\App\Entity\SubscriptionPayment::class, 'sp')
+                ->andWhere('sp.status = :success')
+                ->andWhere('sp.paidAt >= :monthStart')
+                ->andWhere('sp.paidAt < :nextMonthStart')
+                ->setParameter('success', \App\Enum\SubscriptionPaymentStatus::Success)
                 ->setParameter('monthStart', $monthStart)
+                ->setParameter('nextMonthStart', $nextMonthStart)
                 ->getQuery()
                 ->getSingleScalarResult() ?? 0);
         }
 
-        // Journal des souscriptions et licences récentes
+
+        // Journal des souscriptions et licences récentes (5 dernières)
         $recentActivities = [];
         if ($perms['can_plan'] || $perms['can_agency']) {
             /** @var list<Subscription> $subs */
@@ -170,19 +197,40 @@ final class PlatformDashboardService
                 ->join('s.plan', 'p')
                 ->join('p.currency', 'c')
                 ->orderBy('s.createdAt', 'DESC')
+                ->addOrderBy('s.id', 'DESC')
                 ->setMaxResults(5)
                 ->getQuery()
                 ->getResult();
 
+            $subIds = array_map(static fn(Subscription $s): int => (int) $s->getId(), $subs);
+            $paidBySubId = [];
+
+            if ([] !== $subIds) {
+                /** @var list<array{subId: int, totalPaid: string}> $paidRows */
+                $paidRows = $this->em->createQueryBuilder()
+                    ->select('IDENTITY(sp.subscription) AS subId', 'COALESCE(SUM(sp.amount), 0) AS totalPaid')
+                    ->from(\App\Entity\SubscriptionPayment::class, 'sp')
+                    ->andWhere('sp.subscription IN (:subIds)')
+                    ->andWhere('sp.status = :success')
+                    ->groupBy('sp.subscription')
+                    ->setParameter('subIds', $subIds)
+                    ->setParameter('success', \App\Enum\SubscriptionPaymentStatus::Success)
+                    ->getQuery()
+                    ->getResult();
+
+                foreach ($paidRows as $row) {
+                    $paidBySubId[(int) $row['subId']] = (float) $row['totalPaid'];
+                }
+            }
+
             foreach ($subs as $sub) {
                 $plan = $sub->getPlan();
                 $agency = $sub->getAgency();
-                $isPromo = SubscriptionStatus::Active === $sub->getStatus()
-                    && null !== $plan?->getPromoTrialDays()
-                    && (float) $plan->getPrice() > 0;
+                $paidRevenue = $paidBySubId[(int) $sub->getId()] ?? 0.0;
+                $isFreeTrial = SubscriptionStatus::Active === $sub->getStatus() && 0.0 === $paidRevenue && (float) ($plan?->getPrice() ?? 0) > 0;
 
                 $eventType = match ($sub->getStatus()) {
-                    SubscriptionStatus::Active    => $isPromo ? 'Essai Promo' : 'Activation',
+                    SubscriptionStatus::Active    => $isFreeTrial ? 'Essai Promo' : 'Activation',
                     SubscriptionStatus::Expired   => 'Expiration',
                     SubscriptionStatus::Suspended => 'En attente',
                     SubscriptionStatus::Cancelled => 'Annulation',
@@ -198,12 +246,11 @@ final class PlatformDashboardService
                         $sub->getEndAt()?->format('d/m/Y') ?? '-'
                     ),
                     'created_at'   => $sub->getCreatedAt() ?? $now,
-                    'revenue'      => (SubscriptionStatus::Active === $sub->getStatus() && !$isPromo)
-                        ? (float) ($plan?->getPrice() ?? 0)
-                        : 0.0,
+                    'revenue'      => $paidRevenue,
                 ];
             }
         }
+
 
         // Catalogue des devises système
         $systemCurrencies = [];

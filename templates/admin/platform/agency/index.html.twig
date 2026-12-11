@@ -99,6 +99,19 @@
                         <tr>
                             <td>
                                 <strong>{{ company.name }}</strong>
+                                <div class="text-size-11 mt-5">
+                                    <p class="monospace text-gray">{{ company.code }}</p>
+                                    {% if company.missing_docs or not company.is_verified %}
+                                        <p class="pill-report-audit expired my-10">
+                                            <i class="fa-solid fa-triangle-exclamation"></i>
+                                            {{ not company.has_rccm and not company.has_nif ? 'RCCM & NIF' : (not company.has_rccm ? 'RCCM manquant' : (not company.has_nif ? 'NIF manquant' : 'À vérifier')) }}
+                                        </p>
+                                    {% else %}
+                                        <p class="pill-report-audit closed my-10">
+                                            <i class="fa-solid fa-circle-check"></i> Dossier vérifié
+                                        </p>
+                                    {% endif %}
+                                </div>
                             </td>
                             <td>{{ company.country }}</td>
                             <td class="monospace font-bold">{{ company.base_currency }}</td>
