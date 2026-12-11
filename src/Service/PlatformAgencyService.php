@@ -95,6 +95,7 @@ final class PlatformAgencyService
                 'has_rccm'      => $hasRccm,
                 'has_nif'       => $hasNif,
                 'missing_docs'  => !$hasRccm || !$hasNif,
+                'phone' => (string) ($agency->getPhone() ?? ''),
             ];
         }
 

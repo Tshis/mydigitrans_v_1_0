@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Agency;
-use App\Entity\Feature;
 use App\Entity\Invoice;
 use App\Entity\Subscription;
 use App\Entity\SubscriptionPlan;
@@ -142,6 +141,8 @@ final class PlatformSubscriptionService
 
         $subscriptionsList = [];
 
+        $subscriptionsList = [];
+
         foreach ($allAgencies as $agency) {
             $agencyId = (int) $agency->getId();
             $agencySubs = $subsByAgency[$agencyId] ?? [];
@@ -151,16 +152,19 @@ final class PlatformSubscriptionService
                     continue;
                 }
                 $subscriptionsList[] = [
-                    'id'          => null,
-                    'agency_id'   => $agencyId,
-                    'agency_code' => (string) $agency->getCode(),
-                    'agency_name' => (string) $agency->getName(),
-                    'plan_name'   => 'Aucun forfait souscrit',
-                    'start_at'    => null,
-                    'end_at'      => null,
-                    'price'       => 0.0,
-                    'currency'    => 'USD',
-                    'status'      => 'unsubscribed',
+                    'id'               => null,
+                    'agency_id'        => $agencyId,
+                    'agency_code'      => (string) $agency->getCode(),
+                    'agency_name'      => (string) $agency->getName(),
+                    'plan_name'        => 'Aucun forfait souscrit',
+                    'start_at'         => null,
+                    'end_at'           => null,
+                    'price'            => 0.0,
+                    'currency'         => 'USD',
+                    'status'           => 'unsubscribed',
+                    'is_expiring_soon' => false,
+                    'agency_phone' => (string) ($agency->getPhone() ?? ''),
+
                 ];
                 continue;
             }
@@ -174,9 +178,6 @@ final class PlatformSubscriptionService
                 $currentSub = $activeSubs[0];
                 $plan = $currentSub->getPlan();
                 if ($filterPlanId > 0 && (int) $plan?->getId() !== $filterPlanId) {
-                    continue;
-                }
-                if ('' !== $filterStatus && SubscriptionStatus::Active->value !== $filterStatus) {
                     continue;
                 }
 
@@ -197,20 +198,32 @@ final class PlatformSubscriptionService
 
                 $lastActiveSub = end($activeSubs);
                 $isPaid = $totalPaidActive > 0.0;
+                $isExpiringSoon = null !== $cumulativeEnd && $cumulativeEnd <= $inSevenDays;
+
+                if ('expiring_soon' === $filterStatus) {
+                    if (!$isExpiringSoon) {
+                        continue;
+                    }
+                } elseif ('' !== $filterStatus && SubscriptionStatus::Active->value !== $filterStatus) {
+                    continue;
+                }
 
                 $subscriptionsList[] = [
-                    'id'          => (int) $lastActiveSub->getId(),
-                    'agency_id'   => $agencyId,
-                    'agency_code' => (string) $agency->getCode(),
-                    'agency_name' => (string) $agency->getName(),
-                    'plan_name'   => $isPaid
+                    'id'               => (int) $lastActiveSub->getId(),
+                    'agency_id'        => $agencyId,
+                    'agency_code'      => (string) $agency->getCode(),
+                    'agency_name'      => (string) $agency->getName(),
+                    'plan_name'        => $isPaid
                         ? (string) $plan?->getName()
                         : sprintf('%s (Essai Promo)', (string) $plan?->getName()),
-                    'start_at'    => $cumulativeStart,
-                    'end_at'      => $cumulativeEnd,
-                    'price'       => $totalPaidActive,
-                    'currency'    => (string) $plan?->getCurrency()?->getCode(),
-                    'status'      => SubscriptionStatus::Active->value,
+                    'start_at'         => $cumulativeStart,
+                    'end_at'           => $cumulativeEnd,
+                    'price'            => $totalPaidActive,
+                    'currency'         => (string) $plan?->getCurrency()?->getCode(),
+                    'status'           => SubscriptionStatus::Active->value,
+                    'is_expiring_soon' => $isExpiringSoon,
+                    'agency_phone' => (string) ($agency->getPhone() ?? ''),
+
                 ];
             } else {
                 /** @var Subscription $lastSub */
@@ -226,18 +239,21 @@ final class PlatformSubscriptionService
                 $paidAmt = $paidAmountBySubId[(int) $lastSub->getId()] ?? 0.0;
 
                 $subscriptionsList[] = [
-                    'id'          => (int) $lastSub->getId(),
-                    'agency_id'   => $agencyId,
-                    'agency_code' => (string) $agency->getCode(),
-                    'agency_name' => (string) $agency->getName(),
-                    'plan_name'   => $paidAmt > 0
+                    'id'               => (int) $lastSub->getId(),
+                    'agency_id'        => $agencyId,
+                    'agency_code'      => (string) $agency->getCode(),
+                    'agency_name'      => (string) $agency->getName(),
+                    'plan_name'        => $paidAmt > 0
                         ? (string) $plan?->getName()
                         : sprintf('%s (En attente / Expiré)', (string) $plan?->getName()),
-                    'start_at'    => $lastSub->getStartAt(),
-                    'end_at'      => $lastSub->getEndAt(),
-                    'price'       => $paidAmt,
-                    'currency'    => (string) $plan?->getCurrency()?->getCode(),
-                    'status'      => $lastSub->getStatus()->value,
+                    'start_at'         => $lastSub->getStartAt(),
+                    'end_at'           => $lastSub->getEndAt(),
+                    'price'            => $paidAmt,
+                    'currency'         => (string) $plan?->getCurrency()?->getCode(),
+                    'status'           => $lastSub->getStatus()->value,
+                    'is_expiring_soon' => false,
+                    'agency_phone' => (string) ($agency->getPhone() ?? ''),
+
                 ];
             }
 
@@ -260,103 +276,8 @@ final class PlatformSubscriptionService
                 'status'     => $filterStatus,
             ],
         ];
-
-
-
-
-        // 4. Catalogue des fonctionnalités système
-        /** @var list<Feature> $features */
-        $features = $this->em->getRepository(Feature::class)->findBy([], ['name' => 'ASC']);
-        $systemFeatures = [];
-        foreach ($features as $feat) {
-            $systemFeatures[] = [
-                'id'          => (int) $feat->getId(),
-                'code'        => (string) $feat->getCode(),
-                'name'        => (string) $feat->getName(),
-                'description' => (string) ($feat->getDescription() ?? ''),
-                'createdAt'   => $feat->getCreatedAt(),
-                'status'      => $feat->getStatus()->value,
-            ];
-        }
-
-                // 5. Campagnes promotionnelles (PlatformDiscount) et Top 25 des agences bénéficiaires filtrables
-        /** @var list<\App\Entity\PlatformDiscount> $discounts */
-        $discounts = $this->em->getRepository(\App\Entity\PlatformDiscount::class)->findBy([], ['id' => 'DESC']);
-        $platformDiscounts = [];
-        foreach ($discounts as $d) {
-            $platformDiscounts[] = [
-                'id'         => (int) $d->getId(),
-                'name'       => (string) $d->getName(),
-                'type'       => $d->getType()->value,
-                'value'      => (float) $d->getValue(),
-                'currency'   => $d->getCurrency()?->getCode(),
-                'validFrom'  => $d->getValidFrom(),
-                'validUntil' => $d->getValidUntil(),
-                'maxUses'    => $d->getMaxUses(),
-                'usedCount'  => $d->getUsedCount(),
-                'status'     => $d->getStatus()->value,
-            ];
-        }
-
-        $filterDiscountId = (int) ($filters['discount_id'] ?? 0);
-        $filterDateFrom = trim((string) ($filters['date_from'] ?? ''));
-        $filterDateTo = trim((string) ($filters['date_to'] ?? ''));
-
-        $usageQb = $this->em->createQueryBuilder()
-            ->select('ipd', 'd', 'inv', 'ag', 'cur')
-            ->from(\App\Entity\InvoicePlatformDiscount::class, 'ipd')
-            ->join('ipd.platformDiscount', 'd')
-            ->join('ipd.invoice', 'inv')
-            ->join('inv.agency', 'ag')
-            ->join('ipd.currency', 'cur')
-            ->orderBy('ipd.id', 'DESC')
-            ->setMaxResults(25);
-
-        if ($filterDiscountId > 0) {
-            $usageQb->andWhere('d.id = :discId')->setParameter('discId', $filterDiscountId);
-        }
-        if ('' !== $filterDateFrom) {
-            $usageQb->andWhere('inv.issuedAt >= :dFrom')->setParameter('dFrom', new \DateTimeImmutable($filterDateFrom . ' 00:00:00'));
-        }
-        if ('' !== $filterDateTo) {
-            $usageQb->andWhere('inv.issuedAt <= :dTo')->setParameter('dTo', new \DateTimeImmutable($filterDateTo . ' 23:59:59'));
-        }
-
-        /** @var list<\App\Entity\InvoicePlatformDiscount> $usages */
-        $usages = $usageQb->getQuery()->getResult();
-
-        $discountUsages = [];
-        foreach ($usages as $u) {
-            $discountUsages[] = [
-                'id'            => (int) $u->getId(),
-                'discount_name' => (string) $u->getPlatformDiscount()?->getName(),
-                'agency_name'   => (string) $u->getInvoice()?->getAgency()?->getName(),
-                'agency_code'   => (string) $u->getInvoice()?->getAgency()?->getCode(),
-                'invoiceNumber' => (string) $u->getInvoice()?->getInvoiceNumber(),
-                'amount'        => (float) $u->getAmount(),
-                'currency'      => (string) $u->getCurrency()?->getCode(),
-                'appliedAt'     => $u->getInvoice()?->getIssuedAt(),
-            ];
-        }
-
-        return [
-            'stats' => [
-                'mrr'                 => $monthlyCollected,
-                'pending_expirations' => $pendingExpirations,
-                'monthly_collected'   => $lastCollected,
-            ],
-            'subscriptions_list' => $subscriptionsList,
-            'platform_plans'     => $this->planCatalog->activePlans(),
-            'system_features'    => $systemFeatures,
-            'platform_discounts' => $platformDiscounts,
-            'discount_usages'    => $discountUsages,
-            'usage_filters'      => [
-                'discount_id' => $filterDiscountId,
-                'date_from'   => $filterDateFrom,
-                'date_to'     => $filterDateTo,
-            ],
-        ];
     } //getOverview
+
 
 
 

@@ -45,7 +45,7 @@
                 </div>
             </div>
 
-            <div class="card control-card kpi-card kpi-primary">
+            <a href="{{ path('admin_platform_subscription_index', {'status': 'expiring_soon'}) }}" class="card control-card kpi-card kpi-primary" title="Afficher uniquement les agences expirant sous 7 jours">
                 <div class="kpi-icon-wrapper">
                     <i class="fa-solid fa-hourglass-half"></i>
                 </div>
@@ -53,7 +53,8 @@
                     <label class="admin-bus-layout-add-label">Alertes Échéances (7j)</label>
                     <span class="kpi-value text-warning-color">{{ stats.pending_expirations }} Agences</span>
                 </div>
-            </div>
+            </a>
+
 
             <div class="card control-card kpi-card kpi-success">
                 <div class="kpi-icon-wrapper text-primary-mode">
@@ -95,6 +96,7 @@
                             <option value="suspended" {{ sub_filters.status == 'suspended' ? 'selected' : '' }}>En attente (Suspended)</option>
                             <option value="expired" {{ sub_filters.status == 'expired' ? 'selected' : '' }}>Expirée</option>
                             <option value="unsubscribed" {{ sub_filters.status == 'unsubscribed' ? 'selected' : '' }}>Sans licence</option>
+                            <option value="expiring_soon" {{ sub_filters.status == 'expiring_soon' ? 'selected' : '' }}>Expirant dans moins de 7 jours</option>
                         </select>
                     </div>
                 </div>
@@ -131,8 +133,18 @@
                         <tr>
                             <td>
                                 <strong>{{ sub.agency_name }}</strong>
-                                <div class="text-gray text-size-11 monospace">{{ sub.agency_code }}</div>
+                                <div class="text-gray text-size-11 monospace">
+                                    {{ sub.agency_code }}
+                                    {% if sub.agency_phone %}
+                                        <p class="my-4 text-weight-600">
+                                            <a href="tel:{{ sub.agency_phone }}" class="text-primary-mode font-bold" title="Appeler l'agence">
+                                                <i class="fa-solid fa-phone"></i> {{ sub.agency_phone }}
+                                            </a>
+                                        </p>
+                                    {% endif %}
+                                </div>
                             </td>
+
                             <td>
                                 <span class="font-bold {{ sub.status == 'unsubscribed' ? 'text-gray italic' : 'text-primary-mode' }}">
                                     {{ sub.plan_name }}
@@ -141,8 +153,13 @@
                             <td class="monospace text-size-12">
                                 {{ sub.start_at ? sub.start_at|date('d/m/Y') : '—' }}
                             </td>
-                            <td class="monospace font-bold {{ sub.status == 'expired' ? 'text-danger-mode' : '' }}">
+                            <td class="monospace font-bold {{ sub.status == 'expired' or sub.is_expiring_soon ? 'text-danger-mode' : '' }}">
                                 {{ sub.end_at ? sub.end_at|date('d/m/Y') : '—' }}
+                                {% if sub.is_expiring_soon %}
+                                    <p class="pill-report-audit expired my-5">
+                                        <i class="fa-solid fa-clock"></i> &lt; 7jours
+                                    </p>
+                                {% endif %}
                             </td>
                             <td class="text-right font-bold monospace">
                                 {{ sub.price|number_format(2, ',', ' ') }} {{ sub.currency }}

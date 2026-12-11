@@ -53,7 +53,7 @@
                         </div>
                     </div>
 
-                    <div class="card control-card kpi-card kpi-primary">
+                    <a href="{{ path('admin_platform_subscription_index', {'status': 'expiring_soon'}) }}" class="card control-card kpi-card kpi-primary">
                         <div class="kpi-icon-wrapper">
                             <i class="fa-solid fa-triangle-exclamation"></i>
                         </div>
@@ -61,7 +61,7 @@
                             <label class="admin-bus-layout-add-label">Échéance &lt; 7 jours</label>
                             <span class="kpi-value">{{ stats.alert_companies }}</span>
                         </div>
-                    </div>
+                    </a>
                 {% endif %}
 
                 {% if permissions.can_report or permissions.can_agency %}
