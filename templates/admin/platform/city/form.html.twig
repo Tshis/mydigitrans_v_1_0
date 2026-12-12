@@ -1,0 +1,105 @@
+{# templates/admin/platform/city/form.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
+{% block body %}
+    <div class="admin-platform-scope container">
+
+        <header class="header-refined my-25">
+            <div class="header-main-info">
+                <a href="{{ path('admin_platform_city_index') }}" class="agency-back-action">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Topologie &amp; Géolocalisation</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight">Référentiel Unique</span>
+                    </div>
+                    <h1 class="mt-5">{{ is_edit ? 'Modifier la Ville : ' ~ city.name : 'Ajouter une Ville / Escale' }}</h1>
+                </div>
+            </div>
+        </header>
+
+        {{ form_start(form, {'attr': {'class': 'settings-form-layout'}}) }}
+            <div class="settings-container-grid">
+
+                <aside class="sidebar-action-panel">
+                    <div class="card sticky-aside-card">
+                        <h2 class="card-title-fix">
+                            <i class="fa-solid fa-toggle-on text-primary"></i>
+                            Visibilité Réseau
+                        </h2>
+
+                        <div class="currency-checkbox-group mb-15">
+                            <label class="checkbox-container">
+                                {{ form_widget(form.isActive) }}
+                                <span class="checkmark"></span>
+                                {{ form.isActive.vars.label }}
+                            </label>
+                        </div>
+
+                        <div class="notice-box-info">
+                            <p>
+                                <strong><i class="fa-solid fa-circle-info"></i> Unicité :</strong>
+                                Chaque ville active apparaît automatiquement dans le sélecteur des agences, gares et itinéraires.
+                            </p>
+                        </div>
+                    </div>
+                </aside>
+
+                <div class="main-form-panel">
+                    <div class="card control-card mb-20">
+                        <h2 class="card-title-fix"><i class="fa-solid fa-map-location-dot text-primary"></i> Coordonnées Géographiques</h2>
+
+                        {{ form_errors(form) }}
+
+                        <div class="field-group mb-20">
+                            <div class="field">
+                                {{ form_label(form.countryCode) }}
+                                {{ form_widget(form.countryCode) }}
+                                {{ form_errors(form.countryCode) }}
+                            </div>
+                            <div class="field">
+                                {{ form_label(form.region) }}
+                                {{ form_widget(form.region) }}
+                                {{ form_errors(form.region) }}
+                            </div>
+                        </div>
+
+                        <div class="field mb-20">
+                            {{ form_label(form.name) }}
+                            {{ form_widget(form.name) }}
+                            {{ form_errors(form.name) }}
+                        </div>
+
+                        <div class="field-group mb-20">
+                            <div class="field">
+                                {{ form_label(form.latitude) }}
+                                {{ form_widget(form.latitude) }}
+                                {{ form_errors(form.latitude) }}
+                            </div>
+                            <div class="field">
+                                {{ form_label(form.longitude) }}
+                                {{ form_widget(form.longitude) }}
+                                {{ form_errors(form.longitude) }}
+                            </div>
+                        </div>
+
+                        <div class="field-button-right">
+                            <a href="{{ path('admin_platform_city_index') }}" class="btn-refined btn-gray-gradient mr-10">Annuler</a>
+                            <button type="submit" class="btn-refined btn-success-gradient">
+                                <i class="fa-solid fa-floppy-disk"></i>
+                                {{ is_edit ? 'Enregistrer les Modifications' : 'Ajouter au Référentiel' }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

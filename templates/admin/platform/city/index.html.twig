@@ -1,0 +1,188 @@
+{# templates/admin/platform/city/index.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="/js/datatable.js" defer></script>
+    <script src="/js/admin/platform_confirm_modal.js" defer></script>
+{% endblock %}
+
+{% block body %}
+    <div class="admin-platform-scope container">
+
+        {# --- EN-TÊTE --- #}
+        <header class="header-refined my-30">
+            <div class="header-main-info">
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Topologie &amp; Géolocalisation</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight">Référentiel Unique</span>
+                    </div>
+                    <h1 class="mt-5">Villes &amp; Escales Réseau</h1>
+                </div>
+            </div>
+            {% if is_granted('location.write') %}
+                <div class="header-actions">
+                    <a href="{{ path('admin_platform_city_add') }}" class="btn-refined btn-primary-gradient">
+                        <i class="fa-solid fa-plus"></i>
+                        Nouvelle Ville / Escale
+                    </a>
+                </div>
+            {% endif %}
+        </header>
+
+        {# --- 3 CARTES KPI : TOTAL / ACTIVES / PAYS COUVERTS --- #}
+        <div class="stats-grid mb-25">
+            <div class="card control-card kpi-card">
+                <div class="kpi-icon-wrapper text-primary-mode">
+                    <i class="fa-solid fa-city"></i>
+                </div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Total Villes &amp; Escales</label>
+                    <span class="kpi-value">{{ stats.total }} Localités</span>
+                </div>
+            </div>
+
+            <div class="card control-card kpi-card kpi-success">
+                <div class="kpi-icon-wrapper text-success-mode">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Villes Actives (Catalogue)</label>
+                    <span class="kpi-value text-success-color">{{ stats.active }} Actives</span>
+                </div>
+            </div>
+
+            <div class="card control-card kpi-card kpi-primary">
+                <div class="kpi-icon-wrapper">
+                    <i class="fa-solid fa-earth-africa"></i>
+                </div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Pays Couverts</label>
+                    <span class="kpi-value text-warning-color">{{ stats.countries }} Pays</span>
+                </div>
+            </div>
+        </div>
+
+        {# --- FILTRE UX AUTOCOMPLETE (VILLE + PAYS + STATUT) --- #}
+        <div class="card control-card mb-25">
+            {{ form_start(filter_form) }}
+                <div class="field-group mb-15">
+                    <div class="field">
+                        {{ form_label(filter_form.city, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                        {{ form_widget(filter_form.city) }}
+                    </div>
+
+                    <div class="field">
+                        {{ form_label(filter_form.countryCode, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                        {{ form_widget(filter_form.countryCode) }}
+                    </div>
+
+                    <div class="field">
+                        <label class="admin-bus-layout-add-label">Statut Réseau</label>
+                        <select name="status" class="admin-bus-layout-add-select">
+                            <option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Actives uniquement (Par défaut)</option>
+                            <option value="inactive" {{ filters.status == 'inactive' ? 'selected' : '' }}>Désactivées uniquement</option>
+                            <option value="all" {{ filters.status == 'all' ? 'selected' : '' }}>Toutes les villes</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-button-right">
+                    {% if filters.has_active %}
+                        <a href="{{ path('admin_platform_city_index') }}" class="btn-refined btn-gray-gradient mr-10">
+                            Réinitialiser
+                        </a>
+                    {% endif %}
+                    <button type="submit" class="btn-refined btn-primary-gradient">
+                        <i class="fa-solid fa-filter"></i> Filtrer
+                    </button>
+                </div>
+            {{ form_end(filter_form) }}
+        </div>
+
+        {# --- TABLEAU DES VILLES (TOP 50) --- #}
+        <div class="table-responsive-wrapper card">
+            <table class="table table-scrollable table-striped js-datatable">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Ville / Escale</th>
+                        <th>Province / Région</th>
+                        <th>Pays</th>
+                        <th>Coordonnées GPS</th>
+                        <th class="text-center">Statut</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for city in cities_list %}
+                        <tr>
+                            <td class="monospace font-bold text-primary-mode">{{ city.code }}</td>
+                            <td><strong>{{ city.name }}</strong></td>
+                            <td><span class="text-gray text-size-13">{{ city.region }}</span></td>
+                            <td>
+                                <strong>{{ city.country_name }}</strong>
+                                <span class="text-gray text-size-11 monospace">({{ city.country_code }})</span>
+                            </td>
+                            <td class="monospace text-size-12">
+                                {% if city.latitude and city.longitude %}
+                                    {{ city.latitude }}, {{ city.longitude }}
+                                {% else %}
+                                    <span class="text-gray">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <span class="pill-report-audit {{ city.status == 'active' ? 'closed' : 'suspended' }}">
+                                    {{ city.status == 'active' ? 'Active' : 'Désactivée' }}
+                                </span>
+                            </td>
+                            <td class="text-right">
+                                {% if is_granted('location.write') %}
+                                    <div class="action-group-refined">
+                                        <a href="{{ path('admin_platform_city_edit', {'id': city.id}) }}" class="action-link edit" title="Modifier la ville">
+                                            <i class="fa-solid fa-pen-to-square"></i>
+                                        </a>
+                                        <form method="post" action="{{ path('admin_platform_city_toggle', {'id': city.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ city.status == 'active' ? 'Désactiver la ville [' ~ city.name ~ '] ? Elle ne sera plus proposée pour de nouvelles gares ou lignes.' : 'Réactiver la ville [' ~ city.name ~ '] dans le catalogue ?' }}">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('toggle_city_' ~ city.id) }}">
+                                            <button type="submit" class="action-link {{ city.status == 'active' ? 'text-primary' : 'text-success' }}" title="{{ city.status == 'active' ? 'Désactiver' : 'Réactiver' }}">
+                                                <i class="fa-solid {{ city.status == 'active' ? 'fa-ban' : 'fa-circle-check' }}"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center text-gray py-20">Aucune ville trouvée pour ces critères.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+        <div class="platform-modal-box card">
+            <h3 class="card-title-fix text-primary mb-10">
+                <i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+            </h3>
+            <p id="platformConfirmSummary" class="text-size-13 mb-20">
+                Confirmez-vous cette opération ?
+            </p>
+            <div class="field-button-right">
+                <button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+                <button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+                    <i class="fa-solid fa-check"></i> Confirmer
+                </button>
+            </div>
+        </div>
+    </div>
+{% endblock %}

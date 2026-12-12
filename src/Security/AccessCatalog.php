@@ -82,6 +82,7 @@ final class AccessCatalog
         'report' => ['Rapports', 'fa-chart-line', ['view']],
         'user' => ['Utilisateurs', 'fa-users', ['view', 'write', 'activate']],
         'role' => ['Fonctions et droits', 'fa-user-shield', ['view', 'write']],
+        'city' => ['Référentiel des villes et escales du réseau', 'fa-city', ['view', 'write']],
     ];
 
     /** code du rôle => [libellé, description, motifs de permissions : '*', 'module.*' ou 'module.action'] */
@@ -132,7 +133,7 @@ final class AccessCatalog
         'ROLE_PLATFORM_SUPPORT' => [
             'Support plateforme',
             'Accompagnement des agences et des partenaires.',
-            ['dashboard.view', 'agency.*', 'partner.view', 'currency.view', 'notification.*', 'user.view']
+            ['dashboard.view', 'agency.*', 'partner.view', 'currency.view', 'notification.*', 'user.view', 'city.*']
         ],
     ];
 
