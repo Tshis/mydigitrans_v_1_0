@@ -345,6 +345,7 @@ final class PlatformSubscriptionService
      *
      * @param array<string, mixed> $payload
      */
+
     public function createOrRenewSubscription(User $platformActor, array $payload): Subscription
     {
         $agencyId = (int) ($payload['agency_id'] ?? 0);
@@ -404,10 +405,15 @@ final class PlatformSubscriptionService
             throw new \DomainException('Le montant versé doit être supérieur à 0.');
         }
 
+        $actor = null !== $platformActor->getId()
+            ? ($this->em->find(User::class, (int) $platformActor->getId()) ?? $platformActor)
+            : $platformActor;
+
         $rawMethod = (string) ($payload['payment_method'] ?? 'manual');
         $method = \App\Enum\SubscriptionPaymentMethod::tryFrom($rawMethod) ?? \App\Enum\SubscriptionPaymentMethod::Manual;
+
         return $this->em->wrapInTransaction(function () use (
-            $platformActor,
+            $actor,
             $agency,
             $plan,
             $cursorStart,
@@ -426,6 +432,8 @@ final class PlatformSubscriptionService
             $currentStart = $cursorStart;
             $firstCreatedSub = null;
             $discountConsumed = false;
+            /** @var list<array{subscription: Subscription, paid: float}> $paidCycles */
+            $paidCycles = [];
 
             do {
                 $currentEnd = 0 === ($cycleIndex - $existingSubCount)
@@ -467,7 +475,7 @@ final class PlatformSubscriptionService
                     ->setDiscountTotal(number_format($cycleDiscountAmt, 2, '.', ''))
                     ->setTotal(number_format($cycleNetDue, 2, '.', ''))
                     ->setBalanceDue(number_format($cycleBalance, 2, '.', ''))
-                    ->setCreatedBy($platformActor);
+                    ->setCreatedBy($actor);
                 $this->em->persist($invoice);
 
                 if ($appliedDiscountEntity instanceof \App\Entity\PlatformDiscount && $cycleDiscountAmt > 0) {
@@ -491,7 +499,7 @@ final class PlatformSubscriptionService
                     ->setStartAt($currentStart)
                     ->setEndAt($currentEnd)
                     ->setStatus($subStatus)
-                    ->setCreatedBy($platformActor);
+                    ->setCreatedBy($actor);
                 $this->em->persist($subscription);
 
                 if (null === $firstCreatedSub) {
@@ -508,30 +516,39 @@ final class PlatformSubscriptionService
                         ->setPaidAt($now)
                         ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
                         ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
-                        ->setConfirmedBy($platformActor)
+                        ->setConfirmedBy($actor)
                         ->setConfirmedAt($now)
-                        ->setCreatedBy($platformActor);
+                        ->setCreatedBy($actor);
                     $this->em->persist($payment);
 
-                    $this->commissionService->generateCommissionsForAgencySubscription(
-                        $agency,
-                        $subscription,
-                        $cyclePaid,
-                        $plan->getCurrency()
-                    );
+                    $paidCycles[] = [
+                        'subscription' => $subscription,
+                        'paid'         => $cyclePaid,
+                    ];
                 }
-
-
 
                 $remainingBudget = round($remainingBudget - $cyclePaid, 2);
                 $currentStart = $currentEnd;
                 ++$cycleIndex;
             } while ($remainingBudget > 0 && $planPrice > 0);
 
+            if ([] !== $paidCycles && null !== $plan->getCurrency()) {
+                $this->em->flush();
+                foreach ($paidCycles as $cycle) {
+                    $this->commissionService->generateCommissionsForAgencySubscription(
+                        $agency,
+                        $cycle['subscription'],
+                        $cycle['paid'],
+                        $plan->getCurrency()
+                    );
+                }
+            }
+
             /** @var Subscription $firstCreatedSub */
             return $firstCreatedSub;
         });
     }
+
 
 
 
@@ -611,8 +628,12 @@ final class PlatformSubscriptionService
         $newBalance = max(0.0, round($currentDue - $appliedToCurrent, 2));
         $isFullyPaid = $newBalance <= 0.0;
 
+        $actor = null !== $platformActor->getId()
+            ? ($this->em->find(User::class, (int) $platformActor->getId()) ?? $platformActor)
+            : $platformActor;
+
         $this->em->wrapInTransaction(function () use (
-            $platformActor,
+            $actor,
             $invoice,
             $subscription,
             $appliedToCurrent,
@@ -623,6 +644,9 @@ final class PlatformSubscriptionService
             $customStartAt,
             $now
         ): void {
+            /** @var list<array{subscription: Subscription, paid: float}> $paidCycles */
+            $paidCycles = [];
+
             $invoice->setBalanceDue(number_format($newBalance, 2, '.', ''));
 
             if ($isFullyPaid) {
@@ -631,7 +655,6 @@ final class PlatformSubscriptionService
 
                 if ($subscription instanceof Subscription) {
                     $days = (int) ($subscription->getPlan()?->getDurationDays() ?? 30);
-                    // Si la date de début initiale est déjà passée lors du solde, on fait démarrer la licence au jour du solde (ou date choisie)
                     $effectiveStart = $customStartAt
                         ?? ($subscription->getStartAt() < $now ? $now : $subscription->getStartAt());
                     $effectiveEnd = $effectiveStart->modify(sprintf('+%d days', $days));
@@ -657,26 +680,17 @@ final class PlatformSubscriptionService
                     ->setPaidAt($now)
                     ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
                     ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
-                    ->setConfirmedBy($platformActor)
+                    ->setConfirmedBy($actor)
                     ->setConfirmedAt($now)
-                    ->setCreatedBy($platformActor);
+                    ->setCreatedBy($actor);
                 $this->em->persist($payment);
 
-                if (null !== $subscription->getAgency() && null !== $invoice->getCurrency()) {
-                    $this->commissionService->generateCommissionsForAgencySubscription(
-                        $subscription->getAgency(),
-                        $subscription,
-                        $appliedToCurrent,
-                        $invoice->getCurrency()
-                    );
-                }
+                $paidCycles[] = [
+                    'subscription' => $subscription,
+                    'paid'         => $appliedToCurrent,
+                ];
             }
 
-
-
-
-            // Boucle multi-mois : si le solde versé dépasse le reste dû (ex: 400$ versés alors qu'il restait 100$),
-            // l'excédent (300$) paie automatiquement les mois suivants !
             if ($advanceSurplus > 0 && $subscription instanceof Subscription && null !== $subscription->getPlan()) {
                 $plan = $subscription->getPlan();
                 $agency = $subscription->getAgency();
@@ -706,7 +720,7 @@ final class PlatformSubscriptionService
                         ->setDiscountTotal('0.00')
                         ->setTotal(number_format($planPrice, 2, '.', ''))
                         ->setBalanceDue(number_format($cycleBalance, 2, '.', ''))
-                        ->setCreatedBy($platformActor);
+                        ->setCreatedBy($actor);
                     $this->em->persist($cycleInvoice);
 
                     $cycleSub = (new Subscription())
@@ -715,7 +729,7 @@ final class PlatformSubscriptionService
                         ->setStartAt($cursorStart)
                         ->setEndAt($cursorEnd)
                         ->setStatus($cyclePaid ? SubscriptionStatus::Active : SubscriptionStatus::Suspended)
-                        ->setCreatedBy($platformActor);
+                        ->setCreatedBy($actor);
                     $this->em->persist($cycleSub);
 
                     $cyclePayment = (new \App\Entity\SubscriptionPayment())
@@ -727,23 +741,30 @@ final class PlatformSubscriptionService
                         ->setPaidAt($now)
                         ->setStatus(\App\Enum\SubscriptionPaymentStatus::Success)
                         ->setReference($this->referenceGenerator->next(\App\Entity\SubscriptionPayment::class, 'reference', 'SUBP'))
-                        ->setConfirmedBy($platformActor)
+                        ->setConfirmedBy($actor)
                         ->setConfirmedAt($now)
-                        ->setCreatedBy($platformActor);
+                        ->setCreatedBy($actor);
                     $this->em->persist($cyclePayment);
 
-
-                    if (null !== $agency && null !== $plan->getCurrency()) {
-                        $this->commissionService->generateCommissionsForAgencySubscription(
-                            $agency,
-                            $cycleSub,
-                            $cycleApplied,
-                            $plan->getCurrency()
-                        );
-                    }
+                    $paidCycles[] = [
+                        'subscription' => $cycleSub,
+                        'paid'         => $cycleApplied,
+                    ];
 
                     $remainingSurplus = round($remainingSurplus - $cycleApplied, 2);
                     $cursorStart = $cursorEnd;
+                }
+            }
+
+            if ([] !== $paidCycles && $subscription instanceof Subscription && null !== $subscription->getAgency() && null !== $invoice->getCurrency()) {
+                $this->em->flush();
+                foreach ($paidCycles as $cycle) {
+                    $this->commissionService->generateCommissionsForAgencySubscription(
+                        $subscription->getAgency(),
+                        $cycle['subscription'],
+                        $cycle['paid'],
+                        $invoice->getCurrency()
+                    );
                 }
             }
         });

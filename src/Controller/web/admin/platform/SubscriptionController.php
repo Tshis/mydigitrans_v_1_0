@@ -78,6 +78,7 @@ final class SubscriptionController extends AbstractAdminController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
+                $actor = $this->actor();
                 $sub = $this->subscriptionService->createOrRenewFromDto($actor, $dto);
                 $this->addFlash('success', 'La souscription et sa facture acquittée ont été enregistrées avec succès.');
 
@@ -160,6 +161,7 @@ final class SubscriptionController extends AbstractAdminController
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
+                $actor = $this->actor();
                 $sub = $this->subscriptionService->createOrRenewFromDto($actor, $dto);
                 $this->addFlash('success', sprintf(
                     'La licence de %s a été renouvelée avec succès jusqu\'au %s.',
