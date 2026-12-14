@@ -1,289 +1,381 @@
 {# templates/admin/platform/commission/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+	{{ importmap('app') }}
+{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
 	<script src="/js/admin/platform_tabs.js" defer></script>
-	<script src="/js/admin/modalQuestion.js" defer></script>
+	<script src="/js/admin/platform_confirm_modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
-	<div
-		class="admin-platform-commission-scope container">
+	<div class="admin-platform-commission-scope container">
 
-		{# --- EN-TÊTE DYNAMIQUE --- #}
 		<header class="header-refined my-30">
 			<div class="header-main-info">
 				<div class="title">
 					<div class="sub-header-flex">
 						<span class="text-gray text-size-13">Administration SaaS</span>
 						<span class="arrow-divider">•</span>
-						<span class="text-primary text-size-13 text-highlight">Réseau MLM & Rémunérations</span>
+						<span class="text-primary text-size-13 text-highlight">Réseau MLM &amp; Rémunérations</span>
 					</div>
-					<h1 class="mt-5">Commissions & Algorithmes d'Usine</h1>
+					<h1 class="mt-5">Commissions &amp; Algorithmes d'Usine</h1>
 				</div>
 			</div>
-			<div class="header-actions">
-				<a href="{{ path('admin_platform_commission_pay') }}" class="btn-refined btn-success-gradient">
-					<i class="fa-solid fa-money-bill-transfer"></i>
-					Enregistrer un Règlement
-				</a>
-				<a href="{{ path('admin_platform_commission_rule_add') }}" class="btn-refined btn-primary-gradient">
-					<i class="fa-solid fa-plus"></i>
-					Nouvelle Règle Paliers
-				</a>
-			</div>
+			{% if is_granted('commission.write') %}
+				<div class="header-actions">
+					<a href="{{ path('admin_platform_commission_pay') }}" class="btn-refined btn-success-gradient">
+						<i class="fa-solid fa-money-bill-transfer"></i>
+						Enregistrer un Règlement
+					</a>
+					<a href="{{ path('admin_platform_commission_rule_add') }}" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-plus"></i>
+						Nouvelle Règle Paliers
+					</a>
+				</div>
+			{% endif %}
 		</header>
 
-
-		{# --- COMPOSANT MACRO DE MONITORING FINANCIER CENTRAL --- #}
-		<div
-			class="stats-grid mb-25">
-
-			{# CARTE 1 : ENCAISSÉ GLOBAL DU COFFRE CENTRAL (IN) #}
+		{# --- 3 CARTES KPI --- #}
+		<div class="stats-grid mb-25">
 			<div class="card control-card kpi-card kpi-success">
 				<div class="kpi-icon-wrapper text-success-mode">
 					<i class="fa-solid fa-vault"></i>
 				</div>
 				<div class="kpi-data">
-					<label class="admin-bus-layout-add-label">
-						Total générées ({{"now"|date('F') }})
-					</label>
-					<span class="kpi-value text-success-color">{{ commission.total|number_format(2, ',', ' ') }}
-						$</span>
+					<label class="admin-bus-layout-add-label">Total générées ({{ "now"|date('F') }})</label>
+					<span class="kpi-value text-success-color">{{ commission.total|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
 
-			{# CARTE 2 : CUMUL DES DÉPENSES EXTINCTRICES (OUT) #}
-			<div class="card control-card kpi-card kpi-card kpi-danger">
+			<div class="card control-card kpi-card kpi-danger">
 				<div class="kpi-icon-wrapper text-danger-mode">
 					<i class="fa-solid fa-money-bill-wave"></i>
 				</div>
 				<div class="kpi-data">
-					<label class="admin-bus-layout-add-label">Total payés ({{ "now"|date('F') }}
-						)</label>
-					<span class="kpi-value text-danger-color">{{ commission.paid|number_format(2, ',', ' ')
-					}}
-						$</span>
+					<label class="admin-bus-layout-add-label">Total payées ({{ "now"|date('F') }})</label>
+					<span class="kpi-value text-danger-color">{{ commission.paid|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
 
-			{# CARTE 3 : ENGAGEMENTS DE DETTES COMMISSIONS (PENDING) #}
 			<div class="card control-card kpi-card kpi-primary">
 				<div class="kpi-icon-wrapper text-warning-mode">
 					<i class="fa-solid fa-hand-holding-dollar"></i>
 				</div>
 				<div class="kpi-data">
-					<label class="admin-bus-layout-add-label">Total à payer ({{"now"|date('F') }})</label>
-					<span class="kpi-value text-warning-color">{{ commission.toPay|number_format(2, ',', ' ') }}
-						$</span>
+					<label class="admin-bus-layout-add-label">Solde global à payer</label>
+					<span class="kpi-value text-warning-color">{{ commission.toPay|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
-
 		</div>
 
-		{# --- SYSTÈME D'ONGLETS REPRIS ET ENRICHI (3 TABS) --- #}
+		{# --- 3 ONGLETS --- #}
 		<div class="platform-tabs-navigation mb-25">
-			<button type="button" class="tab-nav-btn active" data-target="panel-commissions">
+			<button type="button" class="tab-nav-btn {{ active_tab not in ['rules', 'payments'] ? 'active' : '' }}" data-target="panel-commissions">
 				<i class="fa-solid fa-hand-holding-dollar"></i>
-				Registre Général des Commissions
+				Registre Général ({{ commissions_list|length }})
 			</button>
-			<button type="button" class="tab-nav-btn" data-target="panel-rules">
+			<button type="button" class="tab-nav-btn {{ active_tab == 'rules' ? 'active' : '' }}" data-target="panel-rules">
 				<i class="fa-solid fa-gears"></i>
-				Règles d'Attribution par Paliers
+				Règles par Paliers ({{ rules_list|length }})
 			</button>
-			<button type="button" class="tab-nav-btn" data-target="panel-payments">
+			<button type="button" class="tab-nav-btn {{ active_tab == 'payments' ? 'active' : '' }}" data-target="panel-payments">
 				<i class="fa-solid fa-receipt"></i>
-				Historique des Règlements Effectués
+				Historique Règlements ({{ payments_history|length }})
 			</button>
 		</div>
 
 		{# ============================================================ #}
-		{# --- ONGLET 1 : REGISTRE GÉNÉRAL (Conservé à l'identique) --- #}
+		{# ONGLET 1 : REGISTRE GÉNÉRAL DES COMMISSIONS (TOP 25)         #}
 		{# ============================================================ #}
+		<div class="tab-panel-content {{ active_tab not in ['rules', 'payments'] ? 'active' : '' }}" id="panel-commissions">
 
-			<div
-			class="tab-panel-content active" id="panel-commissions"> {# --- BANDEAU D'ACTIONS COMPTABLES MACRO AVEC FILTRE TEMPOREL --- #}
-			<div class="table-macro-actions-bar mb-15">
-				<div class="actions-hint-text">
-					<i class="fa-solid fa-clock-rotate-left text-primary-mode"></i>
-					<span>Période de carence de 7 jours appliquée. Seules les commissions stables et validées sont éligibles
-																																																						                    à
-																																																						                    l'approbation globale.</span>
-				</div>
-				{# FORMULAIRE D'ACTION FINANCIÈRE AVEC FILTRE SÉCURITÉ DE 7 JOURS [MCD 47] #}
-				<form action="{{ path('admin_platform_commission_approve_global_network') }}" method="POST" class="inline-action-form">
-					<button type="submit" class="btn-refined btn-success-gradient mass-global-approve-btn">
-						<i class="fa-solid fa-shield-halved"></i>
-						Approuver les Commissions Éligibles (+7 jours)
-					</button>
-				</form>
+			<div class="card control-card mb-20">
+				{{ form_start(comm_filter_form) }}
+					<input type="hidden" name="tab" value="commissions">
+					<div class="field-group mb-15">
+						<div class="field">
+							{{ form_label(comm_filter_form.user, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+							{{ form_widget(comm_filter_form.user) }}
+						</div>
+						<div class="field">
+							<label class="admin-bus-layout-add-label">Source Métier</label>
+							<select name="source_type" class="admin-bus-layout-add-select">
+								<option value="">-- Toutes les sources --</option>
+								<option value="ticket" {{ comm_filters.source_type == 'ticket' ? 'selected' : '' }}>Billet Passager (Ticket)</option>
+								<option value="shipment" {{ comm_filters.source_type == 'shipment' ? 'selected' : '' }}>Fret / Colis (Shipment)</option>
+								<option value="subscription" {{ comm_filters.source_type == 'subscription' ? 'selected' : '' }}>Abonnement SaaS</option>
+							</select>
+						</div>
+						<div class="field">
+							<label class="admin-bus-layout-add-label">Statut</label>
+							<select name="status" class="admin-bus-layout-add-select">
+								<option value="">-- Tous les statuts --</option>
+								<option value="pending" {{ comm_filters.status == 'pending' ? 'selected' : '' }}>En carence (Pending)</option>
+								<option value="approved" {{ comm_filters.status == 'approved' ? 'selected' : '' }}>Approuvée (Approved)</option>
+								<option value="paid" {{ comm_filters.status == 'paid' ? 'selected' : '' }}>Payée (Paid)</option>
+								<option value="cancelled" {{ comm_filters.status == 'cancelled' ? 'selected' : '' }}>Annulée</option>
+							</select>
+						</div>
+					</div>
+					<div class="field-button-right">
+						{% if comm_filters.has_active %}
+							<a href="{{ path('admin_platform_commission_index', {'tab': 'commissions'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+						{% endif %}
+						<button type="submit" class="btn-refined btn-primary-gradient">
+							<i class="fa-solid fa-filter"></i> Filtrer
+						</button>
+					</div>
+				{{ form_end(comm_filter_form) }}
 			</div>
 
-			{# --- TABLEAU COMPTABLE --- #}
-			<div class="table-responsive-wrapper">
+			{% if is_granted('commission.write') %}
+				<div class="table-macro-actions-bar mb-15">
+					<div class="actions-hint-text">
+						<i class="fa-solid fa-clock-rotate-left text-primary-mode"></i>
+						<span>Période de carence de 7 jours appliquée avant déblocage pour paiement.</span>
+					</div>
+					<form action="{{ path('admin_platform_commission_approve_global_network') }}" method="POST" class="inline-action-form" data-confirm-modal="true" data-confirm-message="Valider toutes les commissions en attente ayant dépassé les 7 jours de carence ?">
+						<input type="hidden" name="_token" value="{{ csrf_token('approve_global_commissions') }}">
+						<button type="submit" class="btn-refined btn-success-gradient mass-global-approve-btn">
+							<i class="fa-solid fa-shield-halved"></i>
+							Approuver les Commissions Éligibles (+7 jours)
+						</button>
+					</form>
+				</div>
+			{% endif %}
+
+			<div class="table-responsive-wrapper card">
 				<table class="table table-scrollable table-striped js-datatable">
 					<thead>
 						<tr>
+							<th>Référence</th>
 							<th>Bénéficiaire (User)</th>
 							<th>Source Métier</th>
-							<th class="text-center">Palier / Level</th>
-							<th class="text-center">Taux (%)</th>
-							<th class="text-right">Montant Conjoint</th>
-							<th>Date de Calcul</th>
+							<th class="text-center">Palier</th>
+							<th class="text-center">Taux</th>
+							<th class="text-right">Montant</th>
+							<th>Date Calcul</th>
 							<th class="text-center">Statut</th>
-							<th class="text-right">Éligibilité Retrait</th>
+							<th class="text-right">Éligibilité / Action</th>
 						</tr>
 					</thead>
 					<tbody>
 						{% for comm in commissions_list %}
 							<tr>
+								<td class="monospace font-bold text-primary-mode">{{ comm.reference }}</td>
 								<td>
 									<strong>{{ comm.user_name }}</strong>
+									<div class="text-gray text-size-11 monospace">{{ comm.user_code }}</div>
 								</td>
 								<td>
 									<span class="invoice-nature-label">
-										{% if comm.sourceType == 'Ticket' %}
-											<i class="fa-solid fa-ticket text-primary-mode"></i>
-											Billet Vendu
-										{% elseif comm.sourceType == 'Shipment' %}
-											<i class="fa-solid fa-box text-success-mode"></i>
-											Fret / Colis
+										{% if comm.sourceType == 'ticket' %}
+											<i class="fa-solid fa-ticket text-primary-mode"></i> Billet #{{ comm.sourceId }}
+										{% elseif comm.sourceType == 'shipment' %}
+											<i class="fa-solid fa-box text-success-mode"></i> Fret #{{ comm.sourceId }}
 										{% else %}
-											<i class="fa-solid fa-link"></i>
-											Enregistrement
+											<i class="fa-solid fa-link"></i> Abonnement #{{ comm.sourceId }}
 										{% endif %}
 									</span>
 								</td>
 								<td class="text-center font-bold monospace">Niv.{{ comm.level }}</td>
 								<td class="text-center font-bold monospace">{{ comm.percentage }}%</td>
 								<td class="text-right font-bold monospace text-total-amount">
-									{{ comm.amount|number_format(2, ',', ' ') }}
-									{{ comm.currency }}
+									{{ comm.amount|number_format(2, ',', ' ') }} {{ comm.currency }}
 								</td>
 								<td class="monospace text-size-12">{{ comm.createdAt|date('d/m/Y H:i') }}</td>
 								<td class="text-center">
-									<span class="pill-report-audit {% if comm.status == 'approved' %}primary{% elseif comm.status == 'pending' %}danger{% elseif comm.status == 'paid' %}closed{% endif %}">
+									<span class="pill-report-audit {% if comm.status == 'approved' %}primary{% elseif comm.status == 'pending' %}danger{% elseif comm.status == 'paid' %}closed{% else %}suspended{% endif %}">
 										{{ comm.status }}
 									</span>
-
 								</td>
 								<td class="text-right">
-									<div
-										class="action-group-refined">
-										{# Indicateur visuel d'éligibilité basé sur la date courante (simulée à fin septembre
-																																																																																										                                2026)
-																																																																																										                                #}
-										{% if comm.status == 'pending' %}
-											{# Si la commission date de plus de 7 jours (Ex: calculée le 20/09/2026 pour aujourd'hui
-																																																																																																			                                30/09/2026) #}
-											{% if comm.createdAt < date('-7 days') %}
-												<span class="pill-report-audit primary"></span>Éligible</span>
+									{% if comm.status == 'pending' %}
+										{% if comm.is_eligible %}
+											<span class="pill-report-audit primary">Éligible (+7j)</span>
 										{% else %}
 											<span class="pill-report-audit danger">En Carence</span>
 										{% endif %}
+									{% elseif comm.status == 'approved' %}
+										<span class="pill-report-audit closed">Prêt à payer</span>
 									{% else %}
-										<span class="pill-report-audit success font-size-9">Validé</span>
+										<span class="pill-report-audit closed">Soldé</span>
 									{% endif %}
 								</td>
 							</tr>
-						</div>
+						{% else %}
+							<tr>
+								<td colspan="9" class="text-center text-gray py-20">Aucune commission enregistrée pour ces critères.</td>
+							</tr>
+						{% endfor %}
 					</tbody>
-				</td>
-			</tr>
-		{% endfor %}
-	</tbody>
-</table></div></div>{# ============================================================== #}{# --- ONGLET 2 : RÈGLES D'USINE (Conservé à l'identique) --- #}{# ============================================================== #}<div class="tab-panel-content" id="panel-rules"> <div class="table-responsive-wrapper">
-<table class="table table-scrollable table-striped js-datatable">
-	<thead>
-		<tr>
-			<th>Désignation de la Règle</th>
-			<th>Source SourceType</th>
-			<th class="text-center">Niveau Pivot</th>
-			<th class="text-center">Limite Palier Max</th>
-			<th class="text-center">Pourcentage Accordé</th>
-			<th class="text-center">État Règle</th>
-			<th class="text-right">Actions</th>
-		</tr>
-	</thead>
-	<tbody>
-		{% for rule in rules_list %}
-			<tr>
-				<td>
-					<strong>{{ rule.name }}</strong>
-				</td>
-				<td class="font-bold text-primary-mode">{{ rule.sourceType }}</td>
-				<td class="text-center monospace font-bold">{{ rule.level }}</td>
-				<td class="text-center monospace font-bold">{{ rule.maxLevel }}</td>
-				<td class="text-center monospace font-bold text-total-amount">{{ rule.percentage }}%</td>
-				<td class="text-center">
-					<span class="pill-report-audit {{ rule.isActive ? 'closed' : 'open' }}">
-						{{ rule.isActive ? 'Active' : 'Désactivée' }}
-					</span>
-				</td>
-				<td class="text-right">
-					<div class="action-group-refined">
-						<a href="{{ path('admin_platform_commission_rule_edit', {'id': rule.id}) }}" class="action-link edit" title="Ajuster le pourcentage">
-							<i class="fa-solid fa-pen-to-square"></i>
-						</a>
+				</table>
+			</div>
+		</div>
+		{# ============================================================== #}
+		{# ONGLET 2 : RÈGLES D'ATTRIBUTION PAR PALIERS (MLM)              #}
+		{# ============================================================== #}
+		<div class="tab-panel-content {{ active_tab == 'rules' ? 'active' : '' }}" id="panel-rules">
+			<div class="table-responsive-wrapper card">
+				<table class="table table-scrollable table-striped js-datatable">
+					<thead>
+						<tr>
+							<th>Désignation de la Règle</th>
+							<th>Source Métier</th>
+							<th class="text-center">Palier (Level)</th>
+							<th class="text-center">Plafond Max</th>
+							<th class="text-center">Pourcentage (%)</th>
+							<th class="text-center">État Règle</th>
+							<th class="text-right">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for rule in rules_list %}
+							<tr>
+								<td>
+									<strong>{{ rule.name }}</strong>
+									{% if rule.description %}
+										<div class="text-gray text-size-11">{{ rule.description }}</div>
+									{% endif %}
+								</td>
+								<td class="font-bold text-primary-mode">{{ rule.sourceType|capitalize }}</td>
+								<td class="text-center monospace font-bold">Niv.{{ rule.level }}</td>
+								<td class="text-center monospace font-bold">{{ rule.maxLevel }}</td>
+								<td class="text-center monospace font-bold text-total-amount">{{ rule.percentage }}%</td>
+								<td class="text-center">
+									<span class="pill-report-audit {{ rule.isActive ? 'closed' : 'open' }}">
+										{{ rule.isActive ? 'Active' : 'Désactivée' }}
+									</span>
+								</td>
+								<td class="text-right">
+									{% if is_granted('commission.write') %}
+										<div class="action-group-refined">
+											<a href="{{ path('admin_platform_commission_rule_edit', {'id': rule.id}) }}" class="action-link edit" title="Ajuster la règle">
+												<i class="fa-solid fa-pen-to-square"></i>
+											</a>
+											<form method="post" action="{{ path('admin_platform_commission_rule_toggle', {'id': rule.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ rule.isActive ? 'Désactiver la règle [' ~ rule.name ~ '] ?' : 'Activer la règle [' ~ rule.name ~ '] ? (Désactivera toute autre règle active sur ce même palier).' }}">
+												<input type="hidden" name="_token" value="{{ csrf_token('toggle_comm_rule_' ~ rule.id) }}">
+												<button type="submit" class="action-link {{ rule.isActive ? 'text-danger' : 'text-success' }}" title="{{ rule.isActive ? 'Désactiver' : 'Activer' }}">
+													<i class="fa-solid {{ rule.isActive ? 'fa-ban' : 'fa-circle-check' }}"></i>
+												</button>
+											</form>
+										</div>
+									{% endif %}
+								</td>
+							</tr>
+						{% else %}
+							<tr>
+								<td colspan="7" class="text-center text-gray py-20">Aucune règle de commission configurée.</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
 
-						<a id="ctaBtn" data-target="{{ path('admin_platform_commission_rule_toggle', {'id': rule.id}) }}" class="action-link btnCTA {{ rule.isActive ? 'text-danger' : 'text-success' }}" title="{{ rule.isActive ? 'Suspendre la règle' : 'Rétablir la règle' }}">
-							<i class="fa-solid {{ rule.isActive ? 'fa-ban' : 'fa-circle-check' }}"></i>
-						</a>
+		{# ================================================================= #}
+		{# ONGLET 3 : HISTORIQUE DES RÈGLEMENTS EFFECTUÉS (TOP 25)           #}
+		{# ================================================================= #}
+		<div class="tab-panel-content {{ active_tab == 'payments' ? 'active' : '' }}" id="panel-payments">
+
+			<div class="card control-card mb-20">
+				{{ form_start(pay_filter_form) }}
+					<input type="hidden" name="tab" value="payments">
+					<div class="field-group mb-15">
+						<div class="field">
+							{{ form_label(pay_filter_form.pay_user, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+							{{ form_widget(pay_filter_form.pay_user) }}
+						</div>
+						<div class="field">
+							<label class="admin-bus-layout-add-label">Versement (Du)</label>
+							<input type="date" name="pay_from" value="{{ pay_filters.pay_from }}" class="admin-bus-layout-add-input">
+						</div>
+						<div class="field">
+							<label class="admin-bus-layout-add-label">Versement (Au)</label>
+							<input type="date" name="pay_to" value="{{ pay_filters.pay_to }}" class="admin-bus-layout-add-input">
+						</div>
 					</div>
-				</td>
-			</tr>
-		{% endfor %}
-	</tbody>
-</table></div></div>{# ================================================================= #}{# NOUVEAU - SCÈNE 3 : HISTORIQUE DES PAIEMENTS EFFECTUÉS [MCD 48] #}{# ================================================================= #}<div class="tab-panel-content" id="panel-payments"> <div class="table-responsive-wrapper">
-<table class="table table-scrollable table-striped js-datatable">
-	<thead>
-		<tr>
-			<th>Bénéficiaire (User)</th>
-			<th>Référence Débit</th>
-			<th>Canal de Règlement</th>
-			<th class="text-right">Volume Décaissé</th>
-			<th>Date du Versement</th>
-			<th class="text-center">Statut Transaction</th>
-			<th class="text-right">Pièce Justificative</th>
-		</tr>
-	</thead>
-	<tbody>
-		{% for payment in payments_history %}
-			<tr>
-				<td>
-					<strong>{{ payment.user_name }}</strong>
-				</td>
-				<td class="monospace font-bold">{{ payment.reference }}</td>
-				<td>
-					<span class="text-gray font-bold">{{ payment.method }}</span>
-				</td>
-				<td class="text-right font-bold monospace text-total-amount-success">
-					{{ payment.amount|number_format(2, ',', ' ') }}
-					{{ payment.currency }}
-				</td>
-				<td class="monospace text-size-12">{{ payment.paidAt|date('d/m/Y H:i') }}</td>
-				<td class="text-center">
-					<span class="pill-report-audit {% if payment.status == 'success' %}closed{% elseif payment.status == 'pending' %}draft{% else %}open{% endif %}">
-						{{ payment.status }}
-					</span>
-				</td>
-				<td class="text-right">
-					<div
-						class="action-group-refined">
-						{# Lien pivot chirurgical vers la facture détaillée d'audit de décaissement #}
-						<a href="{{ path('admin_platform_commission_payment_show', {'id': payment.id}) }}" class="action-link view-file" title="Ouvrir le reçu d'audit détaillé (Items associés)">
-							<i class="fa-solid fa-receipt"></i>
-						</a>
+					<div class="field-button-right">
+						{% if pay_filters.has_active %}
+							<a href="{{ path('admin_platform_commission_index', {'tab': 'payments'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+						{% endif %}
+						<button type="submit" class="btn-refined btn-primary-gradient">
+							<i class="fa-solid fa-filter"></i> Filtrer
+						</button>
 					</div>
-				</td>
-			</tr>
-		{% else %}
-			<tr>
-				<td colspan="7" class="text-center text-gray italic padding-20">Aucun virement ou décaissement
-																																													                            référencé dans les livres de comptes.</td>
-			</tr>
-		{% endfor %}
-	</tbody>
-</table></div></div></div>{% include "admin/partials/_modal.html.twig" %}{% endblock %}
+				{{ form_end(pay_filter_form) }}
+			</div>
+
+			<div class="table-responsive-wrapper card">
+				<table class="table table-scrollable table-striped js-datatable">
+					<thead>
+						<tr>
+							<th>Bénéficiaire (User)</th>
+							<th>Référence Débit</th>
+							<th>Canal de Règlement</th>
+							<th class="text-right">Volume Décaissé</th>
+							<th>Date du Versement</th>
+							<th class="text-center">Statut Transaction</th>
+							<th class="text-right">Pièce Justificative</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for payment in payments_history %}
+							<tr>
+								<td>
+									<strong>{{ payment.user_name }}</strong>
+									<div class="text-gray text-size-11 monospace">{{ payment.user_code }}</div>
+								</td>
+								<td class="monospace font-bold">{{ payment.reference }}</td>
+								<td><span class="text-gray font-bold">{{ payment.method }}</span></td>
+								<td class="text-right font-bold monospace text-total-amount-success">
+									{{ payment.amount|number_format(2, ',', ' ') }} {{ payment.currency }}
+								</td>
+								<td class="monospace text-size-12">{{ payment.paidAt ? payment.paidAt|date('d/m/Y H:i') : '—' }}</td>
+								<td class="text-center">
+									<span class="pill-report-audit {% if payment.status == 'success' %}closed{% elseif payment.status == 'pending' %}draft{% else %}open{% endif %}">
+										{{ payment.status }}
+									</span>
+								</td>
+								<td class="text-right">
+									<div class="action-group-refined">
+										<a href="{{ path('admin_platform_commission_payment_show', {'id': payment.id}) }}" class="action-link view-file" title="Ouvrir la quittance détaillée">
+											<i class="fa-solid fa-receipt"></i>
+										</a>
+									</div>
+								</td>
+							</tr>
+						{% else %}
+							<tr>
+								<td colspan="7" class="text-center text-gray py-20">Aucun virement ou décaissement enregistré.</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+
+	</div>
+
+	<div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-primary mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+			</h3>
+			<p id="platformConfirmSummary" class="text-size-13 mb-20">
+				Confirmez-vous cette opération ?
+			</p>
+			<div class="field-button-right">
+				<button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+				<button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+					<i class="fa-solid fa-check"></i> Confirmer
+				</button>
+			</div>
+		</div>
+	</div>
+{% endblock %}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\PlatformDiscount;
+use App\Form\RelevanceFilter;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -30,7 +31,10 @@ final class PlatformDiscountAutocompleteField extends AbstractType
                 number_format((float) $d->getValue(), 0, ',', ' '),
                 'percent' === $d->getType()->value ? '%' : ($d->getCurrency()?->getCode() ?? 'USD')
             ),
-            'searchable_fields'     => ['name'],
+            'preload'      => 'focus',
+            'attr'         => ['data-smart-autocomplete' => '1'],
+            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            // supprimer 'searchable_fields'
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('d')->orderBy('d.id', 'DESC'),
             'no_results_found_text' => 'Aucune campagne trouvée',
             'no_more_results_text'  => 'Fin des résultats',

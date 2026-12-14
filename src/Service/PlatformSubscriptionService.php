@@ -19,8 +19,8 @@ final class PlatformSubscriptionService
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly SubscriptionPlanCatalog $planCatalog,
         private readonly ReferenceGenerator $referenceGenerator,
+        private readonly PlatformCommissionService $commissionService,
     ) {}
 
     /**
@@ -512,7 +512,16 @@ final class PlatformSubscriptionService
                         ->setConfirmedAt($now)
                         ->setCreatedBy($platformActor);
                     $this->em->persist($payment);
+
+                    $this->commissionService->generateCommissionsForAgencySubscription(
+                        $agency,
+                        $subscription,
+                        $cyclePaid,
+                        $plan->getCurrency()
+                    );
                 }
+
+
 
                 $remainingBudget = round($remainingBudget - $cyclePaid, 2);
                 $currentStart = $currentEnd;
@@ -652,7 +661,18 @@ final class PlatformSubscriptionService
                     ->setConfirmedAt($now)
                     ->setCreatedBy($platformActor);
                 $this->em->persist($payment);
+
+                if (null !== $subscription->getAgency() && null !== $invoice->getCurrency()) {
+                    $this->commissionService->generateCommissionsForAgencySubscription(
+                        $subscription->getAgency(),
+                        $subscription,
+                        $appliedToCurrent,
+                        $invoice->getCurrency()
+                    );
+                }
             }
+
+
 
 
             // Boucle multi-mois : si le solde versé dépasse le reste dû (ex: 400$ versés alors qu'il restait 100$),
@@ -711,6 +731,16 @@ final class PlatformSubscriptionService
                         ->setConfirmedAt($now)
                         ->setCreatedBy($platformActor);
                     $this->em->persist($cyclePayment);
+
+
+                    if (null !== $agency && null !== $plan->getCurrency()) {
+                        $this->commissionService->generateCommissionsForAgencySubscription(
+                            $agency,
+                            $cycleSub,
+                            $cycleApplied,
+                            $plan->getCurrency()
+                        );
+                    }
 
                     $remainingSurplus = round($remainingSurplus - $cycleApplied, 2);
                     $cursorStart = $cursorEnd;

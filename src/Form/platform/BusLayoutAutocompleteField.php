@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\BusLayout;
+use App\Form\RelevanceFilter;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -25,7 +26,10 @@ final class BusLayoutAutocompleteField extends AbstractType
                 'placeholder' => 'Rechercher un gabarit (nom ou code)...',
             ],
             'choice_label'          => static fn(BusLayout $l): string => sprintf('%s (%s)', $l->getName(), $l->getCode()),
-            'searchable_fields'     => ['name', 'code'],
+            'preload'      => 'focus',
+            'attr'         => ['data-smart-autocomplete' => '1'],
+            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            // supprimer 'searchable_fields'
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('l')
                 ->andWhere('l.agency IS NULL')
                 ->orderBy('l.name', 'ASC'),

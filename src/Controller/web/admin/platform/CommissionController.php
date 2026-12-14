@@ -1,284 +1,396 @@
 <?php
-// src/Controller/Admin/Platform/PlatformCommissionController.php
+
+declare(strict_types=1);
 
 namespace App\Controller\web\admin\platform;
 
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use App\Controller\web\admin\AbstractAdminController;
+use App\Dto\admin\platform\CommissionPayoutFormData;
+use App\Dto\admin\platform\CommissionRuleFormData;
+use App\Entity\CommissionPayment;
+use App\Entity\CommissionRule;
+use App\Entity\User;
+use App\Enum\CommissionStatus;
+use App\Enum\Scope;
+use App\Form\platform\CommissionPayoutFormType;
+use App\Form\platform\CommissionRuleFormType;
+use App\Form\platform\CommissionUserAutocompleteField;
+use App\Service\PlatformCommissionService;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
-class CommissionController extends AbstractController
+final class CommissionController extends AbstractAdminController
 {
-    /**
-     * INDICES PAR PARALLELES ET CONFIGURATIONS DES REVENUS RESEAUX INTERNATIONAUX 
-     */
-    #[Route('/admin/platform/commissions', name: 'admin_platform_commission_index', methods: ['GET'])]
-    public function index(): Response
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly PlatformCommissionService $commissionService,
+    ) {}
+
+    protected function scope(): Scope
     {
-        //0 Commission
-        $commission = [
-            'total' => 1670,
-            'paid' => 1570,
-            'toPay' => 100,
+        return Scope::Platform;
+    }
+
+    #[Route('/admin/platform/commissions', name: 'admin_platform_commission_index', methods: ['GET'])]
+    public function index(Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('commission.view');
+        $this->actor();
+
+        $activeTab = (string) $request->query->get('tab', 'commissions');
+
+        $commFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('user', CommissionUserAutocompleteField::class, [
+                'label'    => 'Bénéficiaire (Apporteur / Parrain)',
+                'required' => false,
+            ])
+            ->getForm();
+        $commFilterForm->handleRequest($request);
+
+        $payFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('pay_user', CommissionUserAutocompleteField::class, [
+                'label'    => 'Bénéficiaire Payé',
+                'required' => false,
+            ])
+            ->getForm();
+        $payFilterForm->handleRequest($request);
+
+        $filters = [
+            'user'        => $commFilterForm->get('user')->getData(),
+            'source_type' => (string) $request->query->get('source_type', ''),
+            'status'      => (string) $request->query->get('status', ''),
+            'pay_user'    => $payFilterForm->get('pay_user')->getData(),
+            'pay_from'    => (string) $request->query->get('pay_from', ''),
+            'pay_to'      => (string) $request->query->get('pay_to', ''),
         ];
 
-        // 1. Hydratation de ton entité "47. commission" couplée à ton user bénéficiaire
-        $commissionsList = [
-            [
-                'id' => 8801,
-                'user_name' => 'Dieudonné Ilunga',
-                'sourceType' => 'Ticket',
-                'sourceId' => 451,
-                'level' => 1,
-                'percentage' => 5.0,
-                'amount' => 12.50,
-                'currency' => 'USD',
-                'createdAt' => new \DateTime('now'),
-                'status' => 'pending'
-            ],
-            [
-                'id' => 8802,
-                'user_name' => 'Blaise Mvumbi',
-                'sourceType' => 'Shipment',
-                'sourceId' => 902,
-                'level' => 2,
-                'percentage' => 2.5,
-                'amount' => 4.20,
-                'currency' => 'USD',
-                'createdAt' => new \DateTime('-3 hours'),
-                'status' => 'approved'
-            ],
-            [
-                'id' => 8803,
-                'user_name' => 'Gabriel Nsimba',
-                'sourceType' => 'subscription',
-                'sourceId' => 12,
-                'level' => 3,
-                'percentage' => 1.0,
-                'amount' => 2.50,
-                'currency' => 'USD',
-                'createdAt' => new \DateTime('-1 day'),
-                'status' => 'paid'
-            ]
-        ];
+        $overview = $this->commissionService->getOverview($filters);
 
-        // 2. Hydratation de ton entité "46. commissionRule" (Taux d'usines system)
-        $rulesList = [
-            ['id' => 1, 'name' => 'Commissions Guichets Directs', 'sourceType' => 'Ticket', 'level' => 1, 'maxLevel' => 1, 'percentage' => 5.0, 'isActive' => true],
-            ['id' => 2, 'name' => 'Parrainage MLM Rang Inférieur', 'sourceType' => 'Ticket', 'level' => 2, 'maxLevel' => 5, 'percentage' => 2.5, 'isActive' => true],
-            ['id' => 3, 'name' => 'Commissions Colisage National', 'sourceType' => 'Shipment', 'level' => 1, 'maxLevel' => 1, 'percentage' => 4.0, 'isActive' => false],
-        ];
-
-        // 3. NOUVEAU - Hydratation de ton entité "48. commissionPayment" du MCD [MCD 48]
-        $paymentsHistory = [
-            [
-                'id' => 401,
-                'user_name' => 'Dieudonné Ilunga',
-                'reference' => 'MP-REF-88492',
-                'method' => 'Mobile Money (M-Pesa)',
-                'amount' => 142.50,
-                'currency' => 'USD',
-                'paidAt' => new \DateTime('-2 days'),
-                'status' => 'success'
-            ],
-            [
-                'id' => 402,
-                'user_name' => 'Blaise Mvumbi',
-                'reference' => 'CSH-VOL-1102',
-                'method' => 'Espèces / Caisse Centrale',
-                'amount' => 38.00,
-                'currency' => 'USD',
-                'paidAt' => new \DateTime('-1 week'),
-                'status' => 'success'
-            ]
-        ];
+        if ($overview['pay_filters']['has_active']) {
+            $activeTab = 'payments';
+        } elseif ($overview['comm_filters']['has_active']) {
+            $activeTab = 'commissions';
+        }
 
         return $this->render('admin/platform/commission/index.html.twig', [
-            'page' => 'commission',
-            'commissions_list' => $commissionsList,
-            'commission' => $commission,
-            'rules_list' => $rulesList,
-            'payments_history' => $paymentsHistory
-        ]);
-    }//index
+            'page'             => 'commission',
+            'active_tab'       => $activeTab,
+            'comm_filter_form' => $commFilterForm->createView(),
+            'pay_filter_form'  => $payFilterForm->createView(),
+        ] + $overview);
+    }
 
-    /**
-     * ADD RULE : CREATION D'UNE NOUVELLE REGLE DE COMMISSION
-     */
-    #[Route('/admin/platform/commission/nouvelle-regle', name: 'admin_platform_commission_rule_add')]
-    public function addRule(): Response
+    #[Route('/admin/platform/commissions/rules/add', name: 'admin_platform_commission_rule_add', methods: ['GET', 'POST'])]
+    public function addRule(Request $request): Response
     {
-        return $this->render('admin/platform/commission/rule_form.html.twig', [
-            'page' => 'commission',
-            'is_edit' => false,
-        ]);
-    }//addRule
+        $this->denyAccessUnlessGranted('commission.write');
+        $actor = $this->actor();
 
+        $dto = new CommissionRuleFormData();
+        $form = $this->createForm(CommissionRuleFormType::class, $dto);
+        $form->handleRequest($request);
 
-    /**
-     * 46. EDIT RULE : AJUSTEMENT DES ALGORITHMES SAAS PAR NIVEAU
-     */
-    #[Route('/admin/platform/commissions/rules/{id}/edit', name: 'admin_platform_commission_rule_edit', methods: ['GET', 'POST'])]
-    public function editRule(int $id, Request $request): Response
-    {
-        $rule = ['id' => $id, 'name' => 'Commissions Guichets Directs', 'sourceType' => 'Ticket', 'level' => 1, 'maxLevel' => 1, 'percentage' => 5.0, 'isActive' => true];
+        if ($form->isSubmitted() && $form->isValid()) {
+            $rule = (new CommissionRule())
+                ->setName(trim((string) $dto->name))
+                ->setSourceType($dto->sourceType)
+                ->setLevel($dto->level)
+                ->setMaxLevel(max($dto->level, $dto->maxLevel))
+                ->setPercentage(number_format($dto->percentage, 2, '.', ''))
+                ->setDescription($dto->description)
+                ->setIsActive($dto->isActive)
+                ->setCreatedBy($actor);
 
-        if ($request->isMethod('POST')) {
-            $this->addFlash('success', 'La règle d\'attribution d\'usine a été recalculée.');
-            return $this->redirectToRoute('admin_platform_commission_index');
+            $this->em->persist($rule);
+            $this->em->flush();
+
+            $this->addFlash('success', sprintf('La règle de commission [%s] a été créée.', $rule->getName()));
+            return $this->redirectToRoute('admin_platform_commission_index', ['tab' => 'rules']);
         }
 
         return $this->render('admin/platform/commission/rule_form.html.twig', [
-            'page' => 'commission',
-            'is_edit' => true,
-            'rule' => $rule
+            'page'    => 'commission',
+            'is_edit' => false,
+            'form'    => $form->createView(),
         ]);
-    }//edit_rule
+    }
 
-
-    /**
-     * TOGGLE RULE : CHANGEMENT DE STATUT D'UNE REGLE DE COMMISSION
-     */
-    #[Route('/admin/platform/commissions/rule/{id}/change-status', name: 'admin_platform_commission_rule_toggle', methods: ['GET', 'POST'])]
-    public function toggleRuleStatus(int $id): Response
+    #[Route('/admin/platform/commissions/rules/{id}/edit', name: 'admin_platform_commission_rule_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
+    public function editRule(int $id, Request $request): Response
     {
-        // LOGIQUE ORM DE COMMUTATION :
-        // $rule = $em->find(CommissionRule::class, $id);
-        // $rule->setIsActive(!$rule->isIsActive());
-        // $em->flush();
+        $this->denyAccessUnlessGranted('commission.write');
+        $this->actor();
 
-        $this->addFlash('success', 'Le statut opérationnel de la règle a été basculé avec succès.');
-        return $this->redirectToRoute('admin_platform_commission_index');
-    }//toggleRuleStatus
+        $rule = $this->em->getRepository(CommissionRule::class)->find($id);
+        if (!$rule instanceof CommissionRule) {
+            throw $this->createNotFoundException('Règle de commission introuvable.');
+        }
 
-    /**
-     * 48. PROCESSE PAIEMENT : ENREGISTRER UNE SORTIE DE COMPTE POUR UN AGENT
-     */
+        $dto = new CommissionRuleFormData();
+        $dto->name = $rule->getName();
+        $dto->sourceType = $rule->getSourceType();
+        $dto->level = (int) $rule->getLevel();
+        $dto->maxLevel = (int) $rule->getMaxLevel();
+        $dto->percentage = (float) $rule->getPercentage();
+        $dto->description = $rule->getDescription();
+        $dto->isActive = $rule->isActive();
+
+        $form = $this->createForm(CommissionRuleFormType::class, $dto);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $rule
+                ->setName(trim((string) $dto->name))
+                ->setSourceType($dto->sourceType)
+                ->setLevel($dto->level)
+                ->setMaxLevel(max($dto->level, $dto->maxLevel))
+                ->setPercentage(number_format($dto->percentage, 2, '.', ''))
+                ->setDescription($dto->description)
+                ->setIsActive($dto->isActive);
+
+            $this->em->flush();
+            $this->addFlash('success', sprintf('La règle [%s] a été mise à jour.', $rule->getName()));
+
+            return $this->redirectToRoute('admin_platform_commission_index', ['tab' => 'rules']);
+        }
+
+        return $this->render('admin/platform/commission/rule_form.html.twig', [
+            'page'    => 'commission',
+            'is_edit' => true,
+            'rule'    => $rule,
+            'form'    => $form->createView(),
+        ]);
+    }
+
+    #[Route('/admin/platform/commissions/rules/{id}/toggle', name: 'admin_platform_commission_rule_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function toggleRuleStatus(int $id, Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('commission.write');
+        $this->actor();
+
+        if (!$this->isCsrfTokenValid('toggle_comm_rule_' . $id, (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $rule = $this->em->getRepository(CommissionRule::class)->find($id);
+        if (!$rule instanceof CommissionRule) {
+            throw $this->createNotFoundException('Règle de commission introuvable.');
+        }
+
+        $newState = !$rule->isActive();
+        $rule->setIsActive($newState);
+
+        // Si on active cette règle, désactiver toute autre règle active sur la même paire (sourceType + level)
+        if ($newState) {
+            $conflicts = $this->em->getRepository(CommissionRule::class)->findBy([
+                'sourceType' => $rule->getSourceType(),
+                'level'      => $rule->getLevel(),
+                'isActive'   => true,
+            ]);
+            foreach ($conflicts as $conflict) {
+                if ($conflict->getId() !== $rule->getId()) {
+                    $conflict->setIsActive(false);
+                }
+            }
+        }
+
+        $this->em->flush();
+
+        $this->addFlash('success', sprintf(
+            'La règle [%s] a été %s.',
+            $rule->getName(),
+            $newState ? 'activée' : 'désactivée'
+        ));
+
+        return $this->redirectToRoute('admin_platform_commission_index', ['tab' => 'rules']);
+    }
+
+
     #[Route('/admin/platform/commissions/pay', name: 'admin_platform_commission_pay', methods: ['GET', 'POST'])]
     public function payCommissions(Request $request): Response
     {
-        if ($request->isMethod('POST')) {
-            // EN LOGIQUE DOCTRINE : 
-            // 1. Créer la ligne commissionPayment (status: success)
-            // 2. Récupérer toutes les lignes de 'commission' pending de cet user
-            // 3. Boucler pour insérer chaque ligne dans commissionPaymentItem et basculer la commission à 'paid'
-            $this->addFlash('success', 'L\'ordre de versement a été exécuté et les écritures correspondantes ont été archivées.');
-            return $this->redirectToRoute('admin_platform_commission_index');
+        $this->denyAccessUnlessGranted('commission.write');
+
+        $dto = new CommissionPayoutFormData();
+        $dto = new CommissionPayoutFormData();
+        $dto->currency = $this->em->getRepository(\App\Entity\Currency::class)->findOneBy(['code' => 'USD']);
+
+        $form = $this->createForm(CommissionPayoutFormType::class, $dto);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            $beneficiaryId = (int) ($dto->user?->getId() ?? 0);
+            $currencyId = (int) ($dto->currency?->getId() ?? 0);
+
+            // Vérification rapide AVANT toute transaction : le bénéficiaire a-t-il des commissions Approved ?
+            $approvedCount = (int) $this->em->createQueryBuilder()
+                ->select('COUNT(c.id)')
+                ->from(\App\Entity\Commission::class, 'c')
+                ->andWhere('IDENTITY(c.user) = :uid')
+                ->andWhere('IDENTITY(c.currency) = :cid')
+                ->andWhere('c.status = :approved')
+                ->setParameter('uid', $beneficiaryId)
+                ->setParameter('cid', $currencyId)
+                ->setParameter('approved', CommissionStatus::Approved)
+                ->getQuery()
+                ->getSingleScalarResult();
+
+            if (0 === $approvedCount) {
+                $this->addFlash('warning', 'Aucune commission approuvée n\'est prête à être payée pour ce bénéficiaire dans cette devise.');
+                return $this->redirectToRoute('admin_platform_commission_pay');
+            }
+
+            try {
+                $actor = $this->actor();
+                $payment = $this->commissionService->executeUserPayout(
+                    $dto->user,
+                    $dto->currency,
+                    $dto->method,
+                    $actor
+                );
+
+                $this->addFlash('success', sprintf(
+                    'Ordre de versement [%s] exécuté (%s %s) pour %s.',
+                    $payment->getReference(),
+                    number_format((float) $payment->getAmount(), 2, ',', ' '),
+                    $payment->getCurrency()?->getCode(),
+                    $payment->getUser()?->getFullName()
+                ));
+
+                return $this->redirectToRoute('admin_platform_commission_payment_show', ['id' => $payment->getId()]);
+            } catch (\Throwable $e) {
+                $this->addFlash('error', $e->getMessage());
+                return $this->redirectToRoute('admin_platform_commission_pay');
+            }
         }
 
-        $users = [
-            ['id' => 45, 'name' => 'Dieudonné Ilunga', 'pending_balance' => 142.50],
-            ['id' => 52, 'name' => 'Blaise Mvumbi', 'pending_balance' => 38.00]
-        ];
+        $this->actor();
+
+        // Aperçu des 15 plus gros soldes approuvés prêts au décaissement
+        /** @var list<array{userId: int, firstname: string, lastname: string, code: string, currencyCode: string, approvedTotal: string}> $payableBalances */
+        $payableBalances = $this->em->createQueryBuilder()
+            ->select(
+                'u.id AS userId',
+                'u.firstname AS firstname',
+                'u.lastname AS lastname',
+                'u.code AS code',
+                'cur.code AS currencyCode',
+                'COALESCE(SUM(c.amount), 0) AS approvedTotal'
+            )
+            ->from(\App\Entity\Commission::class, 'c')
+            ->join('c.user', 'u')
+            ->join('c.currency', 'cur')
+            ->andWhere('c.status = :approved')
+            ->groupBy('u.id', 'u.firstname', 'u.lastname', 'u.code', 'cur.code')
+            ->orderBy('approvedTotal', 'DESC')
+            ->setMaxResults(15)
+            ->setParameter('approved', CommissionStatus::Approved)
+            ->getQuery()
+            ->getResult();
 
         return $this->render('admin/platform/commission/payment_form.html.twig', [
-            'page' => 'commission',
-            'users' => $users
+            'page'             => 'commission',
+            'form'             => $form->createView(),
+            'payable_balances' => $payableBalances,
         ]);
-    }//payment_commission
+    }
 
-    /**
-     * 49. AUDIT REÇU : INSPECTER UN PAIEMENT ET SA DECOMPOSITION DE LIGNES (commissionPaymentItem)
-     */
-    #[Route('/admin/platform/commissions/payments/{id}/show', name: 'admin_platform_commission_payment_show', methods: ['GET'])]
+
+    #[Route('/admin/platform/commissions/payments/{id}/show', name: 'admin_platform_commission_payment_show', requirements: ['id' => '\d+'], methods: ['GET'])]
     public function showPaymentReceipt(int $id): Response
     {
-        $payment = ['id' => $id, 'user_name' => 'Dieudonné Ilunga', 'method' => 'Mobile Money', 'reference' => 'MP-REF-88492', 'amount' => 142.50, 'currency' => 'USD', 'status' => 'success'];
+        $this->denyAccessUnlessGranted('commission.view');
+        $this->actor();
 
-        // Hydratation de ton entité associative "49. commissionPaymentItem" [MCD 49]
-        $items = [
-            ['commission_id' => 8801, 'sourceType' => 'Ticket', 'sourceId' => 451, 'level' => 1, 'amount' => 12.50],
-            ['commission_id' => 8942, 'sourceType' => 'Ticket', 'sourceId' => 452, 'level' => 1, 'amount' => 110.00],
-            ['commission_id' => 9012, 'sourceType' => 'Shipment', 'sourceId' => 102, 'level' => 1, 'amount' => 20.00],
-        ];
+        $payment = $this->em->getRepository(CommissionPayment::class)->find($id);
+        if (!$payment instanceof CommissionPayment) {
+            throw $this->createNotFoundException('Quittance de paiement introuvable.');
+        }
+
+        $items = [];
+        foreach ($payment->getItems() as $item) {
+            $comm = $item->getCommission();
+            $items[] = [
+                'commission_id' => (int) ($comm?->getId() ?? 0),
+                'reference'     => (string) ($comm?->getReference() ?? '—'),
+                'sourceType'    => $comm?->getSourceType()->value ?? '—',
+                'sourceId'      => (int) ($comm?->getSourceId() ?? 0),
+                'level'         => (int) ($comm?->getLevel() ?? 1),
+                'amount'        => (float) $item->getAmount(),
+            ];
+        }
 
         return $this->render('admin/platform/commission/payment_show.html.twig', [
-            'page' => 'commission',
-            'payment' => $payment,
-            'items' => $items
+            'page'    => 'commission',
+            'payment' => [
+                'id'        => (int) $payment->getId(),
+                'user_name' => $payment->getUser()?->getFullName() ?? '—',
+                'user_code' => (string) ($payment->getUser()?->getCode() ?? ''),
+                'method'    => (string) $payment->getMethod(),
+                'reference' => (string) $payment->getReference(),
+                'amount'    => (float) $payment->getAmount(),
+                'currency'  => (string) ($payment->getCurrency()?->getCode() ?? 'USD'),
+                'paidAt'    => $payment->getPaidAt() ?? $payment->getCreatedAt(),
+                'status'    => $payment->getStatus()->value,
+            ],
+            'items'   => $items,
         ]);
-    } //payment_show
+    }
 
-
-
-    /**
-     * APPROUVE COMM : CHANGEMENT DE STATUT D'UNE REGLE DE COMMISSION
-     */
-    #[Route('/admin/platform/commission/{refernce}/approuve', name: 'admin_platform_commission_approbation', methods: ['GET', 'POST'])]
-    public function approbation(string $reference): Response
+    #[Route('/admin/platform/commissions/user/{userId}/approve-all', name: 'admin_platform_commission_approve_all', requirements: ['userId' => '\d+'], methods: ['POST'])]
+    public function approveAllPendingForUser(int $userId, Request $request): Response
     {
-        // LOGIQUE ORM DE COMMUTATION :
-        // $rule = $em->find(CommissionRule::class, $id);
-        // $rule->setIsActive(!$rule->isIsActive());
-        // $em->flush();
+        $this->denyAccessUnlessGranted('commission.write');
+        $actor = $this->actor();
 
-        $this->addFlash('success', 'Le statut opérationnel de la règle a été basculé avec succès.');
+        if (!$this->isCsrfTokenValid('approve_user_comm_' . $userId, (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $user = $this->em->getRepository(User::class)->find($userId);
+        if (!$user instanceof User) {
+            throw $this->createNotFoundException('Utilisateur introuvable.');
+        }
+
+        $count = (int) $this->em->createQueryBuilder()
+            ->update(\App\Entity\Commission::class, 'c')
+            ->set('c.status', ':approved')
+            ->set('c.approvedAt', ':now')
+            ->set('c.approvedBy', ':actor')
+            ->where('c.user = :user')
+            ->andWhere('c.status = :pending')
+            ->setParameter('approved', CommissionStatus::Approved)
+            ->setParameter('now', new \DateTimeImmutable())
+            ->setParameter('actor', $actor)
+            ->setParameter('user', $user)
+            ->setParameter('pending', CommissionStatus::Pending)
+            ->getQuery()
+            ->execute();
+
+        $this->addFlash('success', sprintf('%d commission(s) de %s ont été approuvées.', $count, $user->getFullName()));
         return $this->redirectToRoute('admin_platform_commission_index');
-    } //approbation
+    }
 
-
-    /**
-     * 47. APPROBATION DE MASSE : COMMUTATION CHIRURGICALE EN BLOC DES LIGNES PENDING [MCD 47]
-     */
-    #[Route('/admin/platform/commissions/user/{userId}/approve-all', name: 'admin_platform_commission_approve_all', methods: ['POST'])]
-    public function approveAllPendingForUser(int $userId): Response
-    {
-        // EN CONTEXTE DOCTRINE ORM REEL :
-        // On effectue une seule requête UPDATE optimisée sur le serveur SGBD
-        // $qb = $em->createQueryBuilder();
-        // $qb->update(Commission::class, 'c')
-        //    ->set('c.status', ':approvedStatus')
-        //    ->set('c.approvedAt', ':now')
-        //    ->set('c.approvedBy', ':adminUser')
-        //    ->where('c.user = :userId')
-        //    ->andWhere('c.status = :pendingStatus')
-        //    ->setParameter('approvedStatus', 'approved')
-        //    ->setParameter('now', new \DateTimeImmutable())
-        //    ->setParameter('adminUser', $this->getUser())
-        //    ->setParameter('userId', $userId)
-        //    ->setParameter('pendingStatus', 'pending');
-        // $qb->getQuery()->execute();
-
-        $this->addFlash('success', 'Toutes les lignes de gains de cet apporteur ont été approuvées et sont prêtes pour le décaissement.');
-        return $this->redirectToRoute('admin_platform_commission_index');
-    } //approveAllPendingForUser
-
-
-    /**
-     * 47. FULL APPROBATION SÉCURISÉE : VALIDATION EXCLUSIVE DES LIGNES COMPORTANT +7 JOURS DE RETENTION [MCD 47]
-     */
     #[Route('/admin/platform/commissions/approve-global-network', name: 'admin_platform_commission_approve_global_network', methods: ['POST'])]
     public function approveGlobalNetworkPending(Request $request): Response
     {
-        // Calcul mathématique exact de la date barrière (Aujourd'hui moins 7 jours complets)
-        $limitDate = new \DateTimeImmutable('-7 days');
+        $this->denyAccessUnlessGranted('commission.write');
+        $actor = $this->actor();
 
-        // EN CONTEXTE REEL DOCTRINE ORM :
-        // Le système filtre strictement sur la date de création 'createdAt'
-        // $qb = $em->createQueryBuilder();
-        // $qb->update(Commission::class, 'c')
-        //    ->set('c.status', ':approvedStatus')
-        //    ->set('c.approvedAt', ':now')
-        //    ->set('c.approvedBy', ':admin')
-        //    ->where('c.status = :pendingStatus')
-        //    ->andWhere('c.createdAt <= :limitDate') // FILTRE DE SÉCURITÉ CRUCIAL DES 7 JOURS !
-        //    ->setParameter('approvedStatus', 'approved')
-        //    ->setParameter('now', new \DateTimeImmutable())
-        //    ->setParameter('admin', $this->getUser())
-        //    ->setParameter('pendingStatus', 'pending')
-        //    ->setParameter('limitDate', $limitDate);
-        // $qb->getQuery()->execute();
+        if (!$this->isCsrfTokenValid('approve_global_commissions', (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $updated = $this->commissionService->approveEligibleNetworkCommissions($actor);
 
         $this->addFlash('success', sprintf(
-            'L\'approbation automatique a été exécutée. Seules les commissions calculées avant le %s ont été validées et débloquées pour le paiement.',
-            $limitDate->format('d/m/Y H:i')
+            'Approbation globale exécutée : %d commission(s) ayant dépassé les 7 jours de carence ont été validées.',
+            $updated
         ));
 
         return $this->redirectToRoute('admin_platform_commission_index');
-    } //approveGlobalNetworkPending
-
-
-
-
+    }
 }

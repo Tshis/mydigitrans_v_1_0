@@ -6,7 +6,7 @@
 
 		<header class="header-refined my-25">
 			<div class="header-main-info">
-				<a href="{{ path('admin_platform_commission_index') }}" class="agency-back-action">
+				<a href="{{ path('admin_platform_commission_index', {'tab': 'rules'}) }}" class="agency-back-action">
 					<i class="fa-solid fa-arrow-left"></i>
 				</a>
 				<div class="title">
@@ -15,25 +15,32 @@
 						<span class="arrow-divider">•</span>
 						<span class="text-primary text-size-13 text-highlight">Algorithme d'Usine</span>
 					</div>
-					<h1 class="mt-5">{{ is_edit ? 'Ajuster la Règle Paliers' : 'Créer une Règle de Commission' }}</h1>
+					<h1 class="mt-5">{{ is_edit ? 'Ajuster la Règle : ' ~ rule.name : 'Créer une Règle de Commission' }}</h1>
 				</div>
 			</div>
 		</header>
 
-		<form action="#" method="POST" class="settings-form-layout">
+		{{ form_start(form, {'attr': {'class': 'settings-form-layout', 'data-turbo': 'false'}}) }}
 			<div class="settings-container-grid">
 
 				<aside class="sidebar-action-panel">
 					<div class="card sticky-aside-card">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-toggle-on text-primary"></i>
-							Visibilité</h2>
-						<div class="currency-checkbox-group">
+							Visibilité
+						</h2>
+						<div class="currency-checkbox-group mb-15">
 							<label class="checkbox-container">
-								<input type="checkbox" name="isActive" value="1" {{ (not is_edit) or rule.isActive ? 'checked' : '' }}>
+								{{ form_widget(form.isActive) }}
 								<span class="checkmark"></span>
-								Règle Active en Production
+								{{ form.isActive.vars.label }}
 							</label>
+						</div>
+						<div class="notice-box-info">
+							<p>
+								<strong><i class="fa-solid fa-shield-halved"></i> Règle anti-doublon :</strong>
+								Une seule règle active est autorisée par paire <strong>Source Métier + Palier (Level)</strong>.
+							</p>
 						</div>
 					</div>
 				</aside>
@@ -42,40 +49,50 @@
 					<div class="card control-card mb-20">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-sliders text-primary"></i>
-							Paramètres de la Règle</h2>
+							Paramètres de la Règle
+						</h2>
+
+						{{ form_errors(form) }}
 
 						<div class="field-group mb-20">
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Intitulé de la règle *</label>
-								<input type="text" name="name" class="admin-bus-layout-add-input" placeholder="Ex: Apporteurs d'affaires directs" value="{{ is_edit ? rule.name : '' }}" required>
+								{{ form_label(form.name) }}
+								{{ form_widget(form.name) }}
+								{{ form_errors(form.name) }}
 							</div>
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Source Métier Déclencheuse *</label>
-								<select name="sourceType" class="admin-bus-layout-add-select" required>
-									<option value="Ticket" {{ is_edit and rule.sourceType == 'Ticket' ? 'selected' : '' }}>Ticket (Billet Passager)</option>
-									<option value="Shipment" {{ is_edit and rule.sourceType == 'Shipment' ? 'selected' : '' }}>Shipment (Fret / Colis)</option>
-									<option value="subscription" {{ is_edit and rule.sourceType == 'subscription' ? 'selected' : '' }}>Subscription (Abonnement SaaS)</option>
-								</select>
+								{{ form_label(form.sourceType) }}
+								{{ form_widget(form.sourceType) }}
+								{{ form_errors(form.sourceType) }}
 							</div>
 						</div>
 
 						<div class="field-group mb-20">
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Niveau Actuel Ciblé (level) *</label>
-								<input type="number" name="level" class="admin-bus-layout-add-input" min="1" max="10" value="{{ is_edit ? rule.level : '1' }}" required>
+								{{ form_label(form.level) }}
+								{{ form_widget(form.level) }}
+								{{ form_errors(form.level) }}
 							</div>
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Limite Palier Maximum (maxLevel) *</label>
-								<input type="number" name="maxLevel" class="admin-bus-layout-add-input" min="1" max="10" value="{{ is_edit ? rule.maxLevel : '1' }}" required>
+								{{ form_label(form.maxLevel) }}
+								{{ form_widget(form.maxLevel) }}
+								{{ form_errors(form.maxLevel) }}
 							</div>
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Pourcentage Distribué (%) *</label>
-								<input type="number" step="0.1" name="percentage" class="admin-bus-layout-add-input" placeholder="0.0" value="{{ is_edit ? rule.percentage : '0.0' }}" required>
+								{{ form_label(form.percentage) }}
+								{{ form_widget(form.percentage) }}
+								{{ form_errors(form.percentage) }}
 							</div>
 						</div>
 
-						<div class="admin-bus-layout-add-action-zone">
-							<a href="{{ path('admin_platform_commission_index') }}" class="btn-refined btn-gray-gradient">Annuler</a>
+						<div class="field mb-20">
+							{{ form_label(form.description) }}
+							{{ form_widget(form.description) }}
+							{{ form_errors(form.description) }}
+						</div>
+
+						<div class="field-button-right">
+							<a href="{{ path('admin_platform_commission_index', {'tab': 'rules'}) }}" class="btn-refined btn-gray-gradient mr-10">Annuler</a>
 							<button type="submit" class="btn-refined btn-success-gradient">
 								<i class="fa-solid {{ is_edit ? 'fa-floppy-disk' : 'fa-cloud-arrow-up' }}"></i>
 								{{ is_edit ? 'Sauvegarder les Taux' : 'Déployer la Règle Système' }}
@@ -85,6 +102,6 @@
 				</div>
 
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}

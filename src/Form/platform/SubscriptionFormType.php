@@ -100,6 +100,8 @@ final class SubscriptionFormType extends AbstractType
         $resolver->setDefaults([
             'data_class' => SubscriptionFormData::class,
             'is_renewal' => false,
+            'csrf_field_name' => '_token',
+            'csrf_token_id' => 'platform_subscription_form',
         ]);
         $resolver->setAllowedTypes('is_renewal', 'bool');
     }

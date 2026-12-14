@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\Feature;
+use App\Form\RelevanceFilter;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -25,7 +26,10 @@ final class FeatureAutocompleteField extends AbstractType
                 'placeholder' => 'Rechercher un module (nom ou code)...',
             ],
             'choice_label'          => static fn(Feature $f): string => sprintf('%s (%s)', $f->getName(), $f->getCode()),
-            'searchable_fields'     => ['name', 'code'],
+            'preload'      => 'focus',
+            'attr'         => ['data-smart-autocomplete' => '1'],
+            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            // supprimer 'searchable_fields'
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('f')->orderBy('f.name', 'ASC'),
             'no_results_found_text' => 'Aucune fonctionnalité trouvée',
             'no_more_results_text'  => 'Fin des résultats',

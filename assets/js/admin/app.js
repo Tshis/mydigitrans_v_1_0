@@ -61,8 +61,3 @@ main?.addEventListener('scroll', () => {
 });
 
 
-document.addEventListener('autocomplete:connect', (event) => {
-    if (!event.target.matches('[data-city-autocomplete]')) return;
-    const ts = event.detail.tomSelect;
-    ts.on('type', () => ts.clearOptions());
-});

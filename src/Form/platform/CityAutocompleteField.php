@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\City;
+use App\Enum\ActiveStatus;
 use Doctrine\ORM\EntityRepository;
 use Doctrine\ORM\QueryBuilder;
-use App\Enum\ActiveStatus;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Intl\Countries;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -38,7 +38,7 @@ final class CityAutocompleteField extends AbstractType
 
                 return sprintf('%s%s — %s [%s]', $c->getName(), $region, $country, $c->getCode());
             },
-            // 'searchable_fields' => ['name', 'code'],
+            //'filter_query' => RelevanceFilter::create(['name', 'code']),
             'filter_query' => static function (QueryBuilder $qb, string $query, EntityRepository $repo): void {
                 $alias = $qb->getRootAliases()[0];
                 $query = mb_strtolower(trim($query));
