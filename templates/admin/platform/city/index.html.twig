@@ -26,7 +26,7 @@
                     <h1 class="mt-5">Villes &amp; Escales Réseau</h1>
                 </div>
             </div>
-            {% if is_granted('location.write') %}
+            {% if is_granted('city.write') %}
                 <div class="header-actions">
                     <a href="{{ path('admin_platform_city_add') }}" class="btn-refined btn-primary-gradient">
                         <i class="fa-solid fa-plus"></i>
@@ -143,7 +143,7 @@
                                 </span>
                             </td>
                             <td class="text-right">
-                                {% if is_granted('location.write') %}
+                                {% if is_granted('city.write') %}
                                     <div class="action-group-refined">
                                         <a href="{{ path('admin_platform_city_edit', {'id': city.id}) }}" class="action-link edit" title="Modifier la ville">
                                             <i class="fa-solid fa-pen-to-square"></i>

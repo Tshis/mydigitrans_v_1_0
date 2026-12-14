@@ -72,13 +72,16 @@ final class CityController extends AbstractAdminController
             ->select('c')
             ->from(City::class, 'c')
             ->orderBy('c.name', 'ASC')
-            ->setMaxResults(50);
+            ->setMaxResults(20);
 
         if (null !== $selectedCity) {
             $qb->andWhere('c = :selCity')->setParameter('selCity', $selectedCity);
         } else {
             if ('' !== $selectedCountry) {
                 $qb->andWhere('c.countryCode = :cc')->setParameter('cc', strtoupper($selectedCountry));
+            } elseif (!$hasFilters) {
+                // Par défaut sans filtre, afficher en priorité les villes de RDC (CD)
+                $qb->andWhere('c.countryCode = :defaultCc')->setParameter('defaultCc', 'CD');
             }
             if ('active' === $statusFilter) {
                 $qb->andWhere('c.status = :st')->setParameter('st', ActiveStatus::Active);
@@ -86,6 +89,7 @@ final class CityController extends AbstractAdminController
                 $qb->andWhere('c.status = :st')->setParameter('st', ActiveStatus::Inactive);
             }
         }
+
 
         /** @var list<City> $cities */
         $cities = $qb->getQuery()->getResult();
