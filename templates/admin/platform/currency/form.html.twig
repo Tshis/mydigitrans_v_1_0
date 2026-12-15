@@ -4,7 +4,7 @@
 {% block body %}
 	<div class="admin-platform-scope container">
 
-		{# --- EN-TÊTE CONFIGURABLE --- #}
+		{# --- EN-TÊTE --- #}
 		<header class="header-refined my-25">
 			<div class="header-main-info">
 				<a href="{{ path('admin_platform_currency_index') }}" class="agency-back-action">
@@ -21,39 +21,39 @@
 			</div>
 		</header>
 
-		{# --- FORMULAIRE UNIQUE --- #}
-		<form action="{{ is_edit ? path('admin_platform_currency_edit', {'code' : currency.code}) : path('admin_platform_currency_add') }}" method="POST" class="settings-form-layout">
-			<div class="settings-container-grid" style="grid-template-columns: 1fr;">
+		{# --- FORMULAIRE SYMFONY --- #}
+		{{ form_start(form, {'attr': {'class': 'settings-form-layout', 'data-turbo': 'false'}}) }}
+			<div class="main-form-panel">
+				<div class="card control-card mb-20">
+					<h2 class="card-title-fix">
+						<i class="fa-solid fa-coins text-primary"></i>
+						Spécifications de la Devise
+					</h2>
 
-				{# COLONNE UNIQUE : SÉMANTIQUE DE LA MONNAIE #}
-				<div class="main-form-panel">
-					<div class="card control-card mb-20">
-						<h2 class="card-title-fix">
-							<i class="fa-solid fa-coins text-primary"></i>
-							Spécifications de la Devise</h2>
+					{{ form_errors(form) }}
 
-						<div class="field-group mb-20" style="display: grid; grid-template-columns: 1fr 2fr; gap: 20px;">
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Code ISO International *</label>
-								<input type="text" name="code" class="admin-bus-layout-add-input font-monospace-code" placeholder="Ex: USD, CDF, XAF" style="text-transform: uppercase;" minlength="3" maxlength="10" value="{{ is_edit ? currency.code : '' }}" {{ is_edit ? 'readonly' : '' }} required>
-							</div>
-							<div class="field">
-								<label class="admin-bus-layout-add-label">Nom Complet de la Monnaie *</label>
-								<input type="text" name="name" class="admin-bus-layout-add-input" placeholder="Ex: Dollar Américain, Franc Congolais" value="{{ is_edit ? currency.name : '' }}" required>
-							</div>
+					<div class="field-group mb-20">
+						<div class="field">
+							{{ form_label(form.code) }}
+							{{ form_widget(form.code) }}
+							{{ form_errors(form.code) }}
 						</div>
-
-						<div class="admin-bus-layout-add-action-zone">
-							<a href="{{ path('admin_platform_currency_index') }}" class="btn-refined btn-gray-gradient">Annuler</a>
-							<button type="submit" class="btn-refined btn-success-gradient">
-								<i class="fa-solid {{ is_edit ? 'fa-floppy-disk' : 'fa-cloud-arrow-up' }}"></i>
-								{{ is_edit ? 'Enregistrer les Modifications' : 'Greffer la Devise au Système' }}
-							</button>
+						<div class="field">
+							{{ form_label(form.name) }}
+							{{ form_widget(form.name) }}
+							{{ form_errors(form.name) }}
 						</div>
 					</div>
-				</div>
 
+					<div class="field-button-right">
+						<a href="{{ path('admin_platform_currency_index') }}" class="btn-refined btn-gray-gradient mr-10">Annuler</a>
+						<button type="submit" class="btn-refined btn-success-gradient">
+							<i class="fa-solid {{ is_edit ? 'fa-floppy-disk' : 'fa-cloud-arrow-up' }}"></i>
+							{{ is_edit ? 'Enregistrer les Modifications' : 'Greffer la Devise au Système' }}
+						</button>
+					</div>
+				</div>
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}
