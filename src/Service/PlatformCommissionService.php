@@ -276,6 +276,28 @@ final class PlatformCommissionService
                 $this->em->persist($item);
             }
             $this->em->flush();
+
+            $openSession = $this->em->getRepository(\App\Entity\PlatformCashSession::class)->findOneBy(
+                ['status' => \App\Enum\CashSessionStatus::Opened],
+                ['openedAt' => 'DESC']
+            );
+
+            if ($openSession instanceof \App\Entity\PlatformCashSession) {
+                $op = (new \App\Entity\PlatformFinancialOperation())
+                    ->setPlatformCashSession($openSession)
+                    ->setOperationType(\App\Enum\PlatformOperationType::Commission)
+                    ->setType(\App\Enum\FlowType::Out)
+                    ->setReferenceType(\App\Enum\PlatformReferenceType::CommissionPayment)
+                    ->setReferenceId((int) ($payment->getId() ?? 0))
+                    ->setAmount(number_format(round($totalAmount, 2), 2, '.', ''))
+                    ->setCurrency($currency)
+                    ->setCreatedBy($managedActor)
+                    ->setDescription(sprintf('Règlement commission %s — %s', $payment->getReference(), $managedBeneficiary->getFullName()));
+                $this->em->persist($op);
+            }
+
+            $this->em->flush();
+
             return $payment;
         });
     }

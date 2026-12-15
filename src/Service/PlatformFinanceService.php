@@ -28,6 +28,7 @@ final class PlatformFinanceService
         private readonly PlatformSubscriptionService $subscriptionService,
     ) {}
 
+
     /**
      * @param array<string, mixed> $filters
      * @return array<string, mixed>
@@ -83,9 +84,12 @@ final class PlatformFinanceService
             ->getQuery()
             ->getSingleScalarResult() ?? 0);
 
-        // 2. Onglet 1 : Registre des Sessions de Caisse (Top 25 filtrable par statut)
-        $sessionStatusFilter = trim((string) ($filters['session_status'] ?? ''));
-        $hasSessionFilters = '' !== $sessionStatusFilter;
+        // 2. Onglet 2 : Registre des Sessions de Caisse (Actives par défaut, Top 25 filtrable)
+        $sessionStatusFilter = trim((string) ($filters['session_status'] ?? 'opened'));
+        $sessionAgentUser = $filters['session_agent_user'] ?? null;
+        $sessionFromFilter = trim((string) ($filters['session_from'] ?? ''));
+        $sessionToFilter = trim((string) ($filters['session_to'] ?? ''));
+        $hasSessionFilters = 'opened' !== $sessionStatusFilter || '' !==  $sessionAgentUser || '' !== $sessionFromFilter || '' !== $sessionToFilter;
 
         $sessQb = $this->em->createQueryBuilder()
             ->select('s', 'r', 'b', 'u')
@@ -97,8 +101,18 @@ final class PlatformFinanceService
             ->addOrderBy('s.id', 'DESC')
             ->setMaxResults(25);
 
-        if ('' !== $sessionStatusFilter && null !== ($enumSessStatus = CashSessionStatus::tryFrom($sessionStatusFilter))) {
+        if ('all' !== $sessionStatusFilter && '' !== $sessionStatusFilter && null !== ($enumSessStatus = CashSessionStatus::tryFrom($sessionStatusFilter))) {
             $sessQb->andWhere('s.status = :sStatus')->setParameter('sStatus', $enumSessStatus);
+        }
+
+        if ($sessionAgentUser instanceof User) {
+            $sessQb->andWhere('s.openedBy = :sAgent')->setParameter('sAgent', $sessionAgentUser);
+        }
+        if ('' !== $sessionFromFilter) {
+            $sessQb->andWhere('s.openedAt >= :sFrom')->setParameter('sFrom', new \DateTimeImmutable($sessionFromFilter . ' 00:00:00'));
+        }
+        if ('' !== $sessionToFilter) {
+            $sessQb->andWhere('s.openedAt <= :sTo')->setParameter('sTo', new \DateTimeImmutable($sessionToFilter . ' 23:59:59'));
         }
 
         /** @var list<PlatformCashSession> $sessions */
@@ -106,15 +120,17 @@ final class PlatformFinanceService
         $sessionsList = [];
 
         foreach ($sessions as $s) {
+            $regCode = (string) ($s->getPlatformCashRegister()?->getCode() ?? '—');
             $sessionsList[] = [
                 'id'                       => (int) $s->getId(),
-                'register_code'            => (string) ($s->getPlatformCashRegister()?->getCode() ?? '—'),
+                'register_code'            => $regCode,
                 'register_name'            => (string) ($s->getPlatformCashRegister()?->getName() ?? ''),
                 'branch_name'              => (string) ($s->getPlatformBranch()?->getName() ?? '—'),
                 'openedBy'                 => $s->getOpenedBy()?->getFullName() ?? '—',
                 'openedAt'                 => $s->getOpenedAt(),
                 'closedAt'                 => $s->getClosedAt(),
                 'status'                   => $s->getStatus()->value,
+                'is_admin_session'         => 'REG-CENTRAL-USD' === $regCode,
                 'openingBalanceDeclared'   => (float) $s->getOpeningBalanceDeclared(),
                 'closingBalanceExpected'   => (float) ($s->getClosingBalanceExpected() ?? $s->getOpeningBalanceExpected()),
                 'closingBalanceDeclared'   => (float) ($s->getClosingBalanceDeclared() ?? $s->getOpeningBalanceDeclared()),
@@ -123,7 +139,7 @@ final class PlatformFinanceService
             ];
         }
 
-        // 3. Onglet 2 : Journal des Mouvements Financiers (Top 25 filtrable par flux, nature et dates)
+        // 3. Onglet 1 : Journal des Mouvements Financiers (Top 25 filtrable)
         $opTypeFilter = trim((string) ($filters['op_flow'] ?? ''));
         $opNatureFilter = trim((string) ($filters['op_nature'] ?? ''));
         $opFromFilter = trim((string) ($filters['op_from'] ?? ''));
@@ -182,6 +198,9 @@ final class PlatformFinanceService
             'session_filters' => [
                 'has_active' => $hasSessionFilters,
                 'status'     => $sessionStatusFilter,
+                'agent'      =>  $sessionAgentUser,
+                'from'       => $sessionFromFilter,
+                'to'         => $sessionToFilter,
             ],
             'op_filters'      => [
                 'has_active' => $hasOpFilters,
@@ -192,6 +211,8 @@ final class PlatformFinanceService
             ],
         ];
     }
+
+
     /**
      * Récupère une session de caisse ouverte en USD (ou initialise automatiquement
      * la succursale centrale + caisse + session ouverte si aucune n'existe encore).
@@ -422,5 +443,69 @@ final class PlatformFinanceService
             ->setDescription(trim($description));
 
         $this->em->persist($op);
+    }
+
+
+    /**
+     * Clôture automatiquement la session ouverte de l'admin avec calcul exact du solde théorique,
+     * puis ouvre une nouvelle session avec report de solde.
+     */
+    public function closeAndRotateSession(PlatformCashSession $session, User $actor): PlatformCashSession
+    {
+        if (CashSessionStatus::Closed === $session->getStatus()) {
+            throw new \DomainException('Cette session de caisse est déjà clôturée.');
+        }
+
+        $managedActor = null !== $actor->getId()
+            ? ($this->em->find(User::class, (int) $actor->getId()) ?? $actor)
+            : $actor;
+
+        $inSum = (float) ($this->em->createQueryBuilder()
+            ->select('COALESCE(SUM(op.amount), 0)')
+            ->from(PlatformFinancialOperation::class, 'op')
+            ->andWhere('op.platformCashSession = :sess')
+            ->andWhere('op.type = :in')
+            ->setParameter('sess', $session)
+            ->setParameter('in', FlowType::In)
+            ->getQuery()
+            ->getSingleScalarResult() ?? 0);
+
+        $outSum = (float) ($this->em->createQueryBuilder()
+            ->select('COALESCE(SUM(op.amount), 0)')
+            ->from(PlatformFinancialOperation::class, 'op')
+            ->andWhere('op.platformCashSession = :sess')
+            ->andWhere('op.type = :out')
+            ->setParameter('sess', $session)
+            ->setParameter('out', FlowType::Out)
+            ->getQuery()
+            ->getSingleScalarResult() ?? 0);
+
+        $opening = (float) $session->getOpeningBalanceDeclared();
+        $closingExpected = round($opening + $inSum - $outSum, 2);
+        $now = new \DateTimeImmutable();
+
+        $session
+            ->setStatus(CashSessionStatus::Closed)
+            ->setClosedBy($managedActor)
+            ->setClosedAt($now)
+            ->setClosingBalanceExpected(number_format($closingExpected, 2, '.', ''))
+            ->setClosingBalanceDeclared(number_format($closingExpected, 2, '.', ''))
+            ->setClosingBalanceDifference('0.00')
+            ->setManagerConclusion('Clôture administrative automatique avec report de solde.');
+
+        $nextSession = (new PlatformCashSession())
+            ->setPlatformCashRegister($session->getPlatformCashRegister())
+            ->setPlatformBranch($session->getPlatformBranch())
+            ->setOpenedBy($managedActor)
+            ->setStatus(CashSessionStatus::Opened)
+            ->setOpeningBalanceExpected(number_format($closingExpected, 2, '.', ''))
+            ->setOpeningBalanceDeclared(number_format($closingExpected, 2, '.', ''))
+            ->setOpenBalanceDifference('0.00')
+            ->setOpeningNote('Report automatique de clôture.');
+
+        $this->em->persist($nextSession);
+        $this->em->flush();
+
+        return $nextSession;
     }
 }

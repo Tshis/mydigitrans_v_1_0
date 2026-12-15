@@ -37,20 +37,37 @@ final class FinanceController extends AbstractAdminController
         $this->denyAccessUnlessGranted('cash.view');
         $this->actor();
 
+        $sessionFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('session_agent', \App\Form\platform\PlatformUserAutocompleteField::class, [
+                'label'    => 'Agent / Opérateur Plateforme',
+                'required' => false,
+            ])
+            ->getForm();
+        $sessionFilterForm->handleRequest($request);
+
+        /** @var \App\Entity\User|null $selectedAgent */
+        $selectedAgent = $sessionFilterForm->get('session_agent')->getData();
+
         $activeTab = trim((string) $request->query->get('tab', 'operations'));
         $filters = [
-            'session_status' => (string) $request->query->get('session_status', ''),
-            'op_flow'        => (string) $request->query->get('op_flow', ''),
-            'op_nature'      => (string) $request->query->get('op_nature', ''),
-            'op_from'        => (string) $request->query->get('op_from', ''),
-            'op_to'          => (string) $request->query->get('op_to', ''),
+            'session_status'     => (string) $request->query->get('session_status', 'opened'),
+            'session_agent_user' => $selectedAgent,
+            'session_from'       => (string) $request->query->get('session_from', ''),
+            'session_to'         => (string) $request->query->get('session_to', ''),
+            'op_flow'            => (string) $request->query->get('op_flow', ''),
+            'op_nature'          => (string) $request->query->get('op_nature', ''),
+            'op_from'            => (string) $request->query->get('op_from', ''),
+            'op_to'              => (string) $request->query->get('op_to', ''),
         ];
 
         return $this->render('admin/platform/finance/index.html.twig', [
-            'page'       => 'finance',
-            'active_tab' => $activeTab,
+            'page'                => 'finance',
+            'active_tab'          => $activeTab,
+            'session_filter_form' => $sessionFilterForm->createView(),
         ] + $this->financeService->getOverview($filters));
     }
+
+
 
     #[Route('/admin/platform/finance/deposit', name: 'admin_platform_finance_deposit', methods: ['GET', 'POST'])]
     public function deposit(Request $request): Response
@@ -138,5 +155,30 @@ final class FinanceController extends AbstractAdminController
             'page' => 'finance',
             'form' => $form->createView(),
         ]);
+    }
+
+    #[Route('/admin/platform/finance/sessions/{id}/close', name: 'admin_platform_finance_session_close', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function closeSession(int $id, Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('cash.write');
+        $actor = $this->actor();
+
+        if (!$this->isCsrfTokenValid('close_cash_session_' . $id, (string) $request->request->get('_token'))) {
+            throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $session = $this->em->getRepository(\App\Entity\PlatformCashSession::class)->find($id);
+        if (!$session instanceof \App\Entity\PlatformCashSession) {
+            throw $this->createNotFoundException('Session de caisse introuvable.');
+        }
+
+        try {
+            $this->financeService->closeAndRotateSession($session, $actor);
+            $this->addFlash('success', 'Session clôturée avec succès et reportée sur une nouvelle session active.');
+        } catch (\Throwable $e) {
+            $this->addFlash('error', $e->getMessage());
+        }
+
+        return $this->redirectToRoute('admin_platform_finance_index', ['tab' => 'sessions']);
     }
 }

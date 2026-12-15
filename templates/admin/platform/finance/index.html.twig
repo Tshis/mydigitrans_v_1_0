@@ -1,16 +1,18 @@
-{# templates/admin/platform/cash/index.html.twig #}
+{# templates/admin/platform/finance/index.html.twig #}
 {% extends "admin/base.html.twig" %}
+
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
 
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
 	<script src="/js/admin/platform_tabs.js" defer></script>
+	<script src="/js/admin/platform_confirm_modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
 	<div class="admin-platform-cash-scope container">
 
-		{# --- EN-TÊTE --- #}
 		<header class="header-refined my-30">
 			<div class="header-main-info">
 				<div class="title">
@@ -32,11 +34,14 @@
 						<i class="fa-solid fa-money-bill-wave"></i>
 						Enregistrer une Dépense
 					</a>
+					<a href="{{ path('admin_platform_cashier_open_session') }}" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-cash-register"></i>
+						Ouvrir une Session Caisse
+					</a>
 				</div>
 			{% endif %}
 		</header>
 
-		{# --- 3 CARTES KPI : COFFRE DISPONIBLE / RECETTES MOIS / DÉPENSES MOIS --- #}
 		<div class="stats-grid mb-25">
 			<div class="card control-card kpi-card kpi-success">
 				<div class="kpi-icon-wrapper text-success-mode">
@@ -69,7 +74,6 @@
 			</div>
 		</div>
 
-		{# --- ONGLETS --- #}
 		<div class="platform-tabs-navigation mb-25">
 			<button type="button" class="tab-nav-btn {{ active_tab != 'sessions' ? 'active' : '' }}" data-target="panel-operations">
 				<i class="fa-solid fa-list-check"></i>
@@ -81,11 +85,7 @@
 			</button>
 		</div>
 
-		{# ================================================================= #}
-		{# ONGLET 1 : JOURNAL DES MOUVEMENTS FINANCIERS (TOP 25 FILTRABLE)   #}
-		{# ================================================================= #}
 		<div class="tab-panel-content {{ active_tab != 'sessions' ? 'active' : '' }}" id="panel-operations">
-
 			<form method="get" action="{{ path('admin_platform_finance_index') }}" class="card control-card mb-20">
 				<input type="hidden" name="tab" value="operations">
 				<div class="field-group mb-15">
@@ -170,33 +170,45 @@
 				</table>
 			</div>
 		</div>
-
 		{# ================================================================= #}
-		{# ONGLET 2 : REGISTRE DES SESSIONS DE CAISSE (TOP 25 FILTRABLE)     #}
+		{# ONGLET 2 : REGISTRE DES SESSIONS DE CAISSE (ACTIVES PAR DÉFAUT)   #}
 		{# ================================================================= #}
 		<div class="tab-panel-content {{ active_tab == 'sessions' ? 'active' : '' }}" id="panel-sessions">
 
-			<form method="get" action="{{ path('admin_platform_finance_index') }}" class="card control-card mb-20">
-				<input type="hidden" name="tab" value="sessions">
-				<div class="field-group mb-15">
-					<div class="field">
-						<label class="admin-bus-layout-add-label">Statut de la Session</label>
-						<select name="session_status" class="admin-bus-layout-add-select">
-							<option value="">-- Toutes les sessions --</option>
-							<option value="opened" {{ session_filters.status == 'opened' ? 'selected' : '' }}>Ouvertes uniquement (Opened)</option>
-							<option value="closed" {{ session_filters.status == 'closed' ? 'selected' : '' }}>Clôturées uniquement (Closed)</option>
-						</select>
-					</div>
+			{{ form_start(session_filter_form, {'attr': {'class': 'card control-card mb-20'}}) }}
+			<input type="hidden" name="tab" value="sessions">
+			<div class="field-group mb-15">
+				<div class="field">
+					{{ form_label(session_filter_form.session_agent, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+					{{ form_widget(session_filter_form.session_agent) }}
 				</div>
-				<div class="field-button-right">
-					{% if session_filters.has_active %}
-						<a href="{{ path('admin_platform_finance_index', {'tab': 'sessions'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
-					{% endif %}
-					<button type="submit" class="btn-refined btn-primary-gradient">
-						<i class="fa-solid fa-filter"></i> Filtrer
-					</button>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Statut Session</label>
+					<select name="session_status" class="admin-bus-layout-add-select">
+						<option value="opened" {{ (session_filters.status ?? 'opened') == 'opened' ? 'selected' : '' }}>Actives uniquement (Par défaut)</option>
+						<option value="closed" {{ session_filters.status == 'closed' ? 'selected' : '' }}>Clôturées uniquement</option>
+						<option value="all" {{ session_filters.status == 'all' ? 'selected' : '' }}>Toutes les sessions</option>
+					</select>
 				</div>
-			</form>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Ouverte du</label>
+					<input type="date" name="session_from" value="{{ session_filters.from ?? '' }}" class="admin-bus-layout-add-input">
+				</div>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Au</label>
+					<input type="date" name="session_to" value="{{ session_filters.to ?? '' }}" class="admin-bus-layout-add-input">
+				</div>
+			</div>
+			<div class="field-button-right">
+				{% if session_filters.has_active %}
+					<a href="{{ path('admin_platform_finance_index', {'tab': 'sessions'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+				{% endif %}
+				<button type="submit" class="btn-refined btn-primary-gradient">
+					<i class="fa-solid fa-filter"></i> Filtrer
+				</button>
+			</div>
+			{{ form_end(session_filter_form) }}
+
 
 			<div class="table-responsive-wrapper card">
 				<table class="table table-scrollable table-striped js-datatable">
@@ -209,6 +221,7 @@
 							<th class="text-right">Balance Déclarée</th>
 							<th class="text-right">Écart</th>
 							<th class="text-center">Statut</th>
+							<th class="text-right">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -222,13 +235,62 @@
 								<td class="monospace text-size-11 text-gray">
 									O : {{ session.openedAt|date('d/m/y H:i') }}<br>
 									C : {{ session.closedAt ? session.closedAt|date('d/m/y H:i') : 'En cours...' }}
+								</td>
+								<td class="text-right text-weight-900 monospace">
 									{{ session.closingBalanceExpected|number_format(2, ',', ' ') }} {{ session.currency }}
+								</td>
+								<td class="text-right text-weight-900 monospace">
 									{{ session.closingBalanceDeclared|number_format(2, ',', ' ') }} {{ session.currency }}
+								</td>
+								<td class="text-right text-weight-900 monospace {% if session.closingBalanceDifference < 0 %}text-danger{% elseif session.closingBalanceDifference > 0 %}text-success{% else %}text-amount-success{% endif %}">
 									{{ session.closingBalanceDifference|number_format(2, ',', ' ') }} {{ session.currency }}
+								</td>
+								<td class="text-center">
+									<span class="pill-report-audit {{ session.status == 'opened' ? 'closed' : 'suspended' }}">
+										{{ session.status == 'opened' ? 'Ouverte' : 'Clôturée' }}
+									</span>
+								</td>
+								<td class="text-right">
+									{% if session.is_admin_session %}
+										<span class="pill-report-audit primary">Coffre Central</span>
+									{% elseif session.status == 'opened' and is_granted('cash.write') %}
+										<form method="post" action="{{ path('admin_platform_finance_session_close', {'id': session.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="Clôturer la session de caisse [{{ session.register_code }}] ouverte par {{ session.openedBy }} ?">
+											<input type="hidden" name="_token" value="{{ csrf_token('close_cash_session_' ~ session.id) }}">
+											<button type="submit" class="action-link text-danger" title="Clôturer cette session">
+												<i class="fa-solid fa-lock"></i>
+											</button>
+										</form>
+									{% else %}
+										<span class="text-gray text-size-11">Clôturée</span>
+									{% endif %}
+								</td>
+							</tr>
 						{% else %}
-							Aucune session de caisse enregistrée.
+							<tr>
+								<td colspan="8" class="text-center text-gray py-20">Aucune session de caisse trouvée pour ces critères.</td>
+							</tr>
 						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
 
+	</div>
 
-
+	<div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-primary mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+			</h3>
+			<p id="platformConfirmSummary" class="text-size-13 mb-20">
+				Confirmez-vous cette opération ?
+			</p>
+			<div class="field-button-right">
+				<button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+				<button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+					<i class="fa-solid fa-check"></i> Confirmer
+				</button>
+			</div>
+		</div>
+	</div>
 {% endblock %}
