@@ -8,8 +8,7 @@
 {% endblock %}
 
 {% block body %}
-	<div
-		class="admin-platform-cash-scope container">
+	<div class="admin-platform-cash-scope container">
 
 		{# --- EN-TÊTE --- #}
 		<header class="header-refined my-30">
@@ -20,148 +19,119 @@
 						<span class="arrow-divider">•</span>
 						<span class="text-primary text-size-13 text-highlight">Flux Financiers Plateforme</span>
 					</div>
-					<h1 class="mt-5">Grand Livre des Caisses & Écritures</h1>
+					<h1 class="mt-5">Grand Livre des Caisses &amp; Écritures</h1>
 				</div>
 			</div>
-			<div class="header-actions">
-				<a href="{{path('admin_platform_finance_deposit')}}" class="btn-refined btn-success-gradient">
-					<i class="fa-solid fa-hand-holding-dollar"></i>
-					Enregistrer un paiement
-				</a>
-				<a href="{{path('admin_platform_finance_expense')}}" class="btn-refined btn-danger-gradient">
-					<i class="fa-solid fa-money-bill-wave"></i>
-					Enregistrer une Dépense
-				</a>
-
-				{# =================================== #}
-				{# A DEVELOPPER PLUTARD #}
-
-				<a href="{{path('admin_platform_cashier_open_session')}}" class="btn-refined btn-primary-gradient">
-					<i class="fa-solid fa-cash-register"></i>
-					Ouvrir une Session Caisse
-				</a>
-
-			</div>
+			{% if is_granted('cash.write') %}
+				<div class="header-actions">
+					<a href="{{ path('admin_platform_finance_deposit') }}" class="btn-refined btn-success-gradient">
+						<i class="fa-solid fa-hand-holding-dollar"></i>
+						Enregistrer un Encaissement
+					</a>
+					<a href="{{ path('admin_platform_finance_expense') }}" class="btn-refined btn-danger-gradient">
+						<i class="fa-solid fa-money-bill-wave"></i>
+						Enregistrer une Dépense
+					</a>
+				</div>
+			{% endif %}
 		</header>
 
-		{# templates/admin/platform/cash/_kpi_cards.html.twig #}
-
-		{# --- COMPOSANT MACRO DE MONITORING FINANCIER CENTRAL --- #}
-		<div
-			class="stats-grid mb-25">
-
-			{# CARTE 1 : ENCAISSÉ GLOBAL DU COFFRE CENTRAL (IN) #}
+		{# --- 3 CARTES KPI : COFFRE DISPONIBLE / RECETTES MOIS / DÉPENSES MOIS --- #}
+		<div class="stats-grid mb-25">
 			<div class="card control-card kpi-card kpi-success">
 				<div class="kpi-icon-wrapper text-success-mode">
 					<i class="fa-solid fa-vault"></i>
 				</div>
 				<div class="kpi-data">
-					<label class="admin-bus-layout-add-label">
-						Coffre Central (Disponible)
-					</label>
-					<span class="kpi-value text-success-color">{{ cash_summary.vault_total|number_format(2, ',', ' ') }}
-						$</span>
+					<label class="admin-bus-layout-add-label">Coffre Central (Disponible)</label>
+					<span class="kpi-value text-success-color">{{ cash_summary.vault_total|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
 
-			{# CARTE 2 : CUMUL DES DÉPENSES EXTINCTRICES (OUT) #}
-			<div class="card control-card kpi-card kpi-card kpi-danger">
+			<div class="card control-card kpi-card">
+				<div class="kpi-icon-wrapper text-primary-mode">
+					<i class="fa-solid fa-arrow-trend-up"></i>
+				</div>
+				<div class="kpi-data">
+					<label class="admin-bus-layout-add-label">Recettes du Mois ({{ "now"|date('F') }})</label>
+					<span class="kpi-value">{{ cash_summary.monthly_in|number_format(2, ',', ' ') }} $</span>
+				</div>
+			</div>
+
+			<div class="card control-card kpi-card kpi-danger">
 				<div class="kpi-icon-wrapper text-danger-mode">
 					<i class="fa-solid fa-money-bill-wave"></i>
 				</div>
 				<div class="kpi-data">
-					<label class="admin-bus-layout-add-label">Total Dépenses Centrales ({{ "now"|date('F') }}
-						)</label>
-					<span class="kpi-value text-danger-color">{{ cash_summary.expense_total|number_format(2, ',', ' ')
-					}}
-						$</span>
+					<label class="admin-bus-layout-add-label">Dépenses du Mois ({{ "now"|date('F') }})</label>
+					<span class="kpi-value text-danger-color">{{ cash_summary.expense_total|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
 		</div>
 
-
-		{# --- SYSTÈME D'ONGLETS SÉMANTIQUES (TABS) --- #}
+		{# --- ONGLETS --- #}
 		<div class="platform-tabs-navigation mb-25">
-			<button type="button" class="tab-nav-btn active" data-target="panel-sessions">
-				<i class="fa-solid fa-clock-rotate-left"></i>
-				Registre des Sessions de Caisse
-			</button>
-			<button type="button" class="tab-nav-btn" data-target="panel-operations">
+			<button type="button" class="tab-nav-btn {{ active_tab != 'sessions' ? 'active' : '' }}" data-target="panel-operations">
 				<i class="fa-solid fa-list-check"></i>
-				Journal des Mouvements (Financial Operations)
+				Journal des Mouvements ({{ operations_list|length }})
+			</button>
+			<button type="button" class="tab-nav-btn {{ active_tab == 'sessions' ? 'active' : '' }}" data-target="panel-sessions">
+				<i class="fa-solid fa-clock-rotate-left"></i>
+				Registre des Sessions de Caisse ({{ sessions_list|length }})
 			</button>
 		</div>
 
 		{# ================================================================= #}
-		{# ONGLET 1 : REGISTRE DES SESSIONS DE CAISSE (OUVERTURE / CLÔTURE) #}
+		{# ONGLET 1 : JOURNAL DES MOUVEMENTS FINANCIERS (TOP 25 FILTRABLE)   #}
 		{# ================================================================= #}
-			<div class="tab-panel-content active" id="panel-sessions"> <div class="table-responsive-wrapper">
-				<table class="table table-scrollable table-striped js-datatable">
-					<thead>
-						<tr>
-							<th>Caisse Code</th>
-							<th>Opérateur (OpenedBy)</th>
-							<th>Ouverture / Clôture</th>
-							<th class="text-right">Balance Attendue</th>
-							<th class="text-right">Balance Déclarée</th>
-							<th class="text-right">Écart / Différence</th>
-							<th class="text-center">Statut Session</th>
-							<th class="text-right">Audit</th>
-						</tr>
-					</thead>
-					<tbody>
-						{% for session in sessions_list %}
-							<tr>
-								<td>
-									<strong>{{ session.register_code }}</strong><br><small class="text-gray">{{
-								session.branch_name }}</small>
-								</td>
-								<td>
-									<strong>{{ session.openedBy }}</strong>
-								</td>
-								<td class="monospace text-size-11 text-gray">
-									O :
-									{{ session.openedAt|date('d/m/y H:i') }}<br>
-									C :
-									{{ session.closedAt ? session.closedAt|date('d/m/y H:i') : 'En cours...' }}
-								</td>
-								<td class="text-right text-weight-900 monospace">{{ session.closingBalanceExpected|number_format(2,
-							',', ' ') }}
-									{{ session.currency }}</td>
-								<td class="text-right text-weight-900 monospace">{{ session.closingBalanceDeclared|number_format(2,
-							',', ' ') }}
-									{{ session.currency }}</td>
-								<td class="text-right text-weight-900 monospace {% if session.closingBalanceDifference < 0 %}text-danger{% elseif session.closingBalanceDifference > 0 %}text-success{% else %}text-amount-success{% endif %}">
-									{{ session.closingBalanceDifference|number_format(2, ',', ' ') }}
-									{{ session.currency }}
-								</td>
-								<td class="text-center">
-									<span class="pill-report-audit {% if session.status == 'opened' %}success{% else %}danger{% endif %}">
-										{{ session.status }}
-									</span>
-								</td>
-								<td class="text-right">
-									<div class="action-group-refined">
-										<a href="#" class="action-link view-file" title="Consulter les observations et conclusions de clôture">
-											<i class="fa-solid fa-eye"></i>
-										</a>
-									</div>
-								</td>
-							</tr>
-						{% endfor %}
-					</tbody>
-				</table>
-			</div>
-		</div>
+		<div class="tab-panel-content {{ active_tab != 'sessions' ? 'active' : '' }}" id="panel-operations">
 
-		{# ================================================================= #}
-		{# ONGLET 2 : GRAND LIVRE DES OPERATIONS FINANCIERES CRITIQUES #}
-		{# ================================================================= #}
-			<div class="tab-panel-content" id="panel-operations"> <div class="table-responsive-wrapper">
+			<form method="get" action="{{ path('admin_platform_finance_index') }}" class="card control-card mb-20">
+				<input type="hidden" name="tab" value="operations">
+				<div class="field-group mb-15">
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Direction du Flux</label>
+						<select name="op_flow" class="admin-bus-layout-add-select">
+							<option value="">-- Tous les flux (IN &amp; OUT) --</option>
+							<option value="in" {{ op_filters.flow == 'in' ? 'selected' : '' }}>Entrées uniquement (IN)</option>
+							<option value="out" {{ op_filters.flow == 'out' ? 'selected' : '' }}>Sorties uniquement (OUT)</option>
+						</select>
+					</div>
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Nature Opération</label>
+						<select name="op_nature" class="admin-bus-layout-add-select">
+							<option value="">-- Toutes les natures --</option>
+							<option value="subscription_payment" {{ op_filters.nature == 'subscription_payment' ? 'selected' : '' }}>Abonnement SaaS (Subscription)</option>
+							<option value="commission" {{ op_filters.nature == 'commission' ? 'selected' : '' }}>Commission MLM (Commission)</option>
+							<option value="expense" {{ op_filters.nature == 'expense' ? 'selected' : '' }}>Dépense Centrale (Expense)</option>
+							<option value="refund" {{ op_filters.nature == 'refund' ? 'selected' : '' }}>Remboursement (Refund)</option>
+							<option value="adjustment" {{ op_filters.nature == 'adjustment' ? 'selected' : '' }}>Régularisation (Adjustment)</option>
+						</select>
+					</div>
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Du</label>
+						<input type="date" name="op_from" value="{{ op_filters.from }}" class="admin-bus-layout-add-input">
+					</div>
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Au</label>
+						<input type="date" name="op_to" value="{{ op_filters.to }}" class="admin-bus-layout-add-input">
+					</div>
+				</div>
+				<div class="field-button-right">
+					{% if op_filters.has_active %}
+						<a href="{{ path('admin_platform_finance_index', {'tab': 'operations'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
+					<button type="submit" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-filter"></i> Filtrer
+					</button>
+				</div>
+			</form>
+
+			<div class="table-responsive-wrapper card">
 				<table class="table table-scrollable table-striped js-datatable">
 					<thead>
 						<tr>
-							<th>Flux Type</th>
+							<th class="text-center">Flux</th>
 							<th>Nature Opération</th>
 							<th>Libellé / Description</th>
 							<th>Pièce Référence</th>
@@ -183,19 +153,17 @@
 										{{ op.operationType|upper }}
 									</span>
 								</td>
-								<td>
-									<span class="text-gray text-size-13">{{ op.description }}</span>
-								</td>
-								<td class="monospace text-weight-900">{{ op.referenceType|upper }}
-									#{{ op.referenceId }}</td>
+								<td><span class="text-gray text-size-13">{{ op.description }}</span></td>
+								<td class="monospace text-weight-900">{{ op.referenceType|upper }} #{{ op.referenceId }}</td>
 								<td class="text-right text-weight-900 monospace {{ op.type == 'in' ? 'text-success' : 'text-danger' }}">
-									{{ op.type == 'in' ? '+' : '-' }}{{ op.amount|number_format(2, ',', ' ') }}
-									{{ op.currency }}
+									{{ op.type == 'in' ? '+' : '-' }}{{ op.amount|number_format(2, ',', ' ') }} {{ op.currency }}
 								</td>
 								<td class="monospace text-size-12">{{ op.createdAt|date('d/m/Y H:i') }}</td>
-								<td>
-									<small class="text-weight-900">{{ op.createdBy }}</small>
-								</td>
+								<td><small class="text-weight-900">{{ op.createdBy }}</small></td>
+							</tr>
+						{% else %}
+							<tr>
+								<td colspan="7" class="text-center text-gray py-20">Aucun mouvement financier enregistré pour ces critères.</td>
 							</tr>
 						{% endfor %}
 					</tbody>
@@ -203,5 +171,64 @@
 			</div>
 		</div>
 
-	</div>
+		{# ================================================================= #}
+		{# ONGLET 2 : REGISTRE DES SESSIONS DE CAISSE (TOP 25 FILTRABLE)     #}
+		{# ================================================================= #}
+		<div class="tab-panel-content {{ active_tab == 'sessions' ? 'active' : '' }}" id="panel-sessions">
+
+			<form method="get" action="{{ path('admin_platform_finance_index') }}" class="card control-card mb-20">
+				<input type="hidden" name="tab" value="sessions">
+				<div class="field-group mb-15">
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Statut de la Session</label>
+						<select name="session_status" class="admin-bus-layout-add-select">
+							<option value="">-- Toutes les sessions --</option>
+							<option value="opened" {{ session_filters.status == 'opened' ? 'selected' : '' }}>Ouvertes uniquement (Opened)</option>
+							<option value="closed" {{ session_filters.status == 'closed' ? 'selected' : '' }}>Clôturées uniquement (Closed)</option>
+						</select>
+					</div>
+				</div>
+				<div class="field-button-right">
+					{% if session_filters.has_active %}
+						<a href="{{ path('admin_platform_finance_index', {'tab': 'sessions'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
+					<button type="submit" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-filter"></i> Filtrer
+					</button>
+				</div>
+			</form>
+
+			<div class="table-responsive-wrapper card">
+				<table class="table table-scrollable table-striped js-datatable">
+					<thead>
+						<tr>
+							<th>Caisse / Direction</th>
+							<th>Opérateur</th>
+							<th>Ouverture / Clôture</th>
+							<th class="text-right">Balance Attendue</th>
+							<th class="text-right">Balance Déclarée</th>
+							<th class="text-right">Écart</th>
+							<th class="text-center">Statut</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for session in sessions_list %}
+							<tr>
+								<td>
+									<strong>{{ session.register_code }}</strong><br>
+									<small class="text-gray">{{ session.branch_name }}</small>
+								</td>
+								<td><strong>{{ session.openedBy }}</strong></td>
+								<td class="monospace text-size-11 text-gray">
+									O : {{ session.openedAt|date('d/m/y H:i') }}<br>
+									C : {{ session.closedAt ? session.closedAt|date('d/m/y H:i') : 'En cours...' }}
+									{{ session.closingBalanceExpected|number_format(2, ',', ' ') }} {{ session.currency }}
+									{{ session.closingBalanceDeclared|number_format(2, ',', ' ') }} {{ session.currency }}
+									{{ session.closingBalanceDifference|number_format(2, ',', ' ') }} {{ session.currency }}
+						{% else %}
+							Aucune session de caisse enregistrée.
+						{% endfor %}
+
+
+
 {% endblock %}
