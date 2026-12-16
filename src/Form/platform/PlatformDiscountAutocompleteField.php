@@ -33,7 +33,7 @@ final class PlatformDiscountAutocompleteField extends AbstractType
             ),
             'preload'      => 'focus',
             'attr'         => ['data-smart-autocomplete' => '1'],
-            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            'filter_query' => RelevanceFilter::create(['name']),
             // supprimer 'searchable_fields'
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('d')->orderBy('d.id', 'DESC'),
             'no_results_found_text' => 'Aucune campagne trouvée',

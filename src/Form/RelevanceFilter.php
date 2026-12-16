@@ -1,5 +1,5 @@
 <?php
-// src/Form/platform/RelevanceFilter.php
+// src/Form/RelevanceFilter.php
 
 declare(strict_types=1);
 

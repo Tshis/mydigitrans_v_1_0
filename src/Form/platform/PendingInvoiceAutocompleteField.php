@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\Invoice;
+use App\Form\RelevanceFilter;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -18,14 +19,15 @@ final class PendingInvoiceAutocompleteField extends AbstractType
     {
         $resolver->setDefaults([
             'class'                 => Invoice::class,
-            'placeholder'           => 'Rechercher une facture impayée (N° facture ou agence)...',
+            'placeholder'           => 'Rechercher une facture impayée (N° facture)...',
             'max_results'           => 20,
-            'searchable_fields'     => ['invoiceNumber'],
+            'preload'               => 'focus',
+            'attr'                  => ['data-smart-autocomplete' => '1'],
+            'filter_query'          => RelevanceFilter::create(['invoiceNumber']),
             'security'              => 'IS_AUTHENTICATED_FULLY',
             'tom_select_options'    => [
                 'plugins'     => ['dropdown_input'],
                 'placeholder' => 'Tapez le numéro de facture (INV-...)...',
-                'preload'     => false,
             ],
             'choice_label'          => static fn(Invoice $inv): string => sprintf(
                 '%s — %s (Reste dû : %s %s)',

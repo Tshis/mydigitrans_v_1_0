@@ -22,12 +22,13 @@ final class ActiveCityAutocompleteField extends AbstractType
             'class'                 => City::class,
             'placeholder'           => 'Choisir une ville (ex: Kinshasa, Matadi)...',
             'max_results'           => 20,
-            'searchable_fields'     => ['name', 'normalizedName', 'region'],
+            'preload'               => 'focus',
+            'attr'                  => ['data-smart-autocomplete' => '1'],
+            'filter_query'          => RelevanceFilter::create(['name', 'normalizedName', 'region']),
             'security'              => 'PUBLIC_ACCESS',
             'tom_select_options'    => [
                 'plugins'     => ['dropdown_input'],
                 'placeholder' => 'Tapez le nom de la ville...',
-                'preload'     => false,
             ],
             'choice_label'          => static function (City $c): string {
                 $country = Countries::exists($c->getCountryCode())

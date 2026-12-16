@@ -34,7 +34,7 @@ final class SubscriptionPlanAutocompleteField extends AbstractType
             ),
             'preload'      => 'focus',
             'attr'         => ['data-smart-autocomplete' => '1'],
-            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            'filter_query' => RelevanceFilter::create(['name']),
             // supprimer 'searchable_fields'
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('p')->orderBy('p.price', 'ASC'),
             'no_results_found_text' => 'Aucun forfait trouvé',

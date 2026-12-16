@@ -24,13 +24,12 @@ final class CommissionUserAutocompleteField extends AbstractType
             'max_results'           => 15,
             'preload'      => 'focus',
             'attr'         => ['data-smart-autocomplete' => '1'],
-            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            'filter_query' => RelevanceFilter::create(['firstname', 'lastname', 'code', 'phone']),
             // supprimer 'searchable_fields'
             'security'              => 'IS_AUTHENTICATED_FULLY',
             'tom_select_options'    => [
                 'plugins'     => ['dropdown_input'],
                 'placeholder' => 'Tapez le nom ou code de l\'apporteur...',
-                'preload'     => false,
             ],
             'choice_label'          => static fn(User $u): string => sprintf(
                 '%s [%s] — %s',

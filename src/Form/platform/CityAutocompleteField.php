@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Entity\City;
-use App\Enum\ActiveStatus;
-use Doctrine\ORM\EntityRepository;
-use Doctrine\ORM\QueryBuilder;
+use App\Form\RelevanceFilter;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Intl\Countries;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -22,10 +20,10 @@ final class CityAutocompleteField extends AbstractType
         $resolver->setDefaults([
             'class'              => City::class,
             'placeholder'        => 'Rechercher une ville (ex: Matadi, Kinshasa)...',
-            'max_results'        => 15,
             'security'           => 'IS_AUTHENTICATED_FULLY',
             'preload'     => 'focus',
-            'attr'        => ['data-city-autocomplete' => '1'],
+            'attr'        => ['data-smart-autocomplete' => '1'],
+            'max_results' => 30,
             'tom_select_options' => [
                 'plugins'     => ['dropdown_input'],
                 'placeholder' => 'Tapez le nom de la ville...',
@@ -38,8 +36,8 @@ final class CityAutocompleteField extends AbstractType
 
                 return sprintf('%s%s — %s [%s]', $c->getName(), $region, $country, $c->getCode());
             },
-            //'filter_query' => RelevanceFilter::create(['name', 'code']),
-            'filter_query' => static function (QueryBuilder $qb, string $query, EntityRepository $repo): void {
+            'filter_query' => RelevanceFilter::create(['name', 'code']),
+            /* 'filter_query' => static function (QueryBuilder $qb, string $query, EntityRepository $repo): void {
                 $alias = $qb->getRootAliases()[0];
                 $query = mb_strtolower(trim($query));
 
@@ -65,7 +63,7 @@ final class CityAutocompleteField extends AbstractType
                     ))
                     ->orderBy('relevance', 'ASC')
                     ->addOrderBy($alias . '.name', 'ASC');
-            },
+            }, */
         ]);
     }
 

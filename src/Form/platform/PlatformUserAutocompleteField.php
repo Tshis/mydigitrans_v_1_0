@@ -6,6 +6,7 @@ namespace App\Form\platform;
 
 use App\Entity\User;
 use App\Enum\UserType;
+use App\Form\RelevanceFilter;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -21,12 +22,13 @@ final class PlatformUserAutocompleteField extends AbstractType
             'class'                 => User::class,
             'placeholder'           => 'Rechercher un agent Plateforme (nom, code)...',
             'max_results'           => 20,
-            'searchable_fields'     => ['firstname', 'lastname', 'code', 'phone'],
+            'preload'               => 'focus',
+            'attr'                  => ['data-smart-autocomplete' => '1'],
+            'filter_query'          => RelevanceFilter::create(['firstname', 'lastname', 'code', 'phone']),
             'security'              => 'IS_AUTHENTICATED_FULLY',
             'tom_select_options'    => [
                 'plugins'     => ['dropdown_input'],
                 'placeholder' => 'Tapez le nom ou code de l\'agent...',
-                'preload'     => false,
             ],
             'choice_label'          => static fn(User $u): string => sprintf(
                 '%s [%s]',
