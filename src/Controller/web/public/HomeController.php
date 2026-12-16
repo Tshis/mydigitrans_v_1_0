@@ -25,6 +25,7 @@ final class HomeController extends AbstractController
 
         return $this->render('public/home/index.html.twig', [
             'page' => 'accueil',
+            'searchForm' => $form->createView(),
         ]);
     }
 

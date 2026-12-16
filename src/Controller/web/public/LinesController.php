@@ -29,10 +29,14 @@ final class LinesController extends AbstractController
     #[Route('/public/lines', name: 'public_lines_index')]
     public function index(): Response
     {
+        $form = $this->createForm(LineSearchType::class);
+
         return $this->render('public/lines/index.html.twig', [
-            'page' => 'lines',
+            'page'       => 'lines',
+            'searchForm' => $form->createView(),
         ]);
-    } //index
+    }//index
+
 
 
     /**

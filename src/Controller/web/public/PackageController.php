@@ -20,7 +20,7 @@ final class PackageController extends AbstractController
         $form = $this->createForm(PackageSearchType::class);
 
         return $this->render('public/package/index.html.twig', [
-            'page'       => 'colis',
+            'page'       => 'package',
             'searchForm' => $form->createView(),
         ]);
     }
@@ -40,7 +40,7 @@ final class PackageController extends AbstractController
 
         if (!$form->isValid()) {
             return $this->render('public/package/index.html.twig', [
-                'page'       => 'colis',
+                'page'       => 'package',
                 'searchForm' => $form->createView(),
             ], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY));
         }
@@ -49,7 +49,7 @@ final class PackageController extends AbstractController
         $criteria = $form->getData();
 
         return $this->render('public/package/resultats.html.twig', [
-            'page'            => 'colis',
+            'page'            => 'package',
             'search_query'    => $criteria,
             'available_trips' => $searcher->search($criteria),
         ]);
