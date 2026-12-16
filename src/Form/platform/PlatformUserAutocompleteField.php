@@ -35,7 +35,12 @@ final class PlatformUserAutocompleteField extends AbstractType
             ),
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('u')
                 ->andWhere('u.userType = :platformType')
+                ->andWhere('u.isActive = :active')
+                ->andWhere('LOWER(u.email) NOT LIKE :bot AND LOWER(u.email) NOT LIKE :sys')
                 ->setParameter('platformType', UserType::Platform)
+                ->setParameter('active', true)
+                ->setParameter('bot', '%bot%')
+                ->setParameter('sys', 'system@%')
                 ->orderBy('u.firstname', 'ASC'),
             'no_results_found_text' => 'Aucun agent trouvé',
             'no_more_results_text'  => 'Continuez à taper pour affiner...',
