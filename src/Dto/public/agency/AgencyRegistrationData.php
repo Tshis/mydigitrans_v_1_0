@@ -34,9 +34,9 @@ final class AgencyRegistrationData
     public ?string $agencyEmail = null;
 
     // ------------------------------------------------------------ siège
-    #[Assert\NotBlank(message: 'Indiquez la ville principale.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom de la ville est trop long.')]
-    public ?string $mainCity = null;
+    #[Assert\NotNull(message: 'Sélectionnez la ville principale du siège.')]
+    public ?\App\Entity\City $city = null;
+
 
     #[Assert\NotBlank(message: 'Choisissez le pays.')]
     #[Assert\Country(message: 'Le pays sélectionné est invalide.')]

@@ -11,13 +11,12 @@ final class LineSearchData
 {
     public const MAX_PASSENGERS = 10;
 
-    #[Assert\NotBlank(message: 'Indiquez la ville de départ.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom de la ville est trop long.')]
-    public ?string $departure = null;
+    #[Assert\NotNull(message: 'Sélectionnez la ville de départ.')]
+    public ?\App\Entity\City $departure = null;
 
-    #[Assert\NotBlank(message: 'Indiquez la destination.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom de la ville est trop long.')]
-    public ?string $arrival = null;
+    #[Assert\NotNull(message: 'Sélectionnez la destination.')]
+    public ?\App\Entity\City $arrival = null;
+
 
     ##[Assert\NotNull(message: 'Choisissez une date de voyage.')]
     #[Assert\GreaterThanOrEqual('today', message: 'La date ne peut pas être dans le passé.')]
@@ -38,7 +37,7 @@ final class LineSearchData
             return;
         }
 
-        if (mb_strtolower(trim($this->departure)) === mb_strtolower(trim($this->arrival))) {
+        if ($this->departure->getId() === $this->arrival->getId()) {
             $context->buildViolation('La destination doit être différente de la ville de départ.')
                 ->atPath('arrival')
                 ->addViolation();

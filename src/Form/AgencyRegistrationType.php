@@ -7,7 +7,6 @@ namespace App\Form;
 use App\Dto\public\agency\AgencyRegistrationData;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
-use Symfony\Component\Form\Extension\Core\Type\CountryType;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\Extension\Core\Type\HiddenType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
@@ -52,24 +51,10 @@ class AgencyRegistrationType extends AbstractType
                 'label_attr' => self::LABEL,
                 'attr' => ['class' => self::INPUT . ' monospace', 'placeholder' => 'agency@exemple.com', 'maxlength' => 180],
             ])
-            ->add('mainCity', TextType::class, [
-                'label' => 'Ville principale *',
+            ->add('city', ActiveCityAutocompleteField::class, [
+                'label'      => 'Ville du siège social *',
                 'label_attr' => self::LABEL,
-                'attr' => ['class' => self::INPUT, 'placeholder' => 'Ex: Kinshasa', 'maxlength' => 100],
             ])
-            ->add('country', CountryType::class, [
-                'label'                       => 'Pays *',
-                'label_attr'                  => self::LABEL,
-                'preferred_choices'           => ['CD', 'CG', 'AO', 'ZM', 'UG', 'RW', 'BI', 'TZ'],
-                'duplicate_preferred_choices' => false,
-                'placeholder'                 => '-- Choisir un pays --',
-                'autocomplete'                => true,
-                'tom_select_options'          => [
-                    'plugins'     => ['dropdown_input'],
-                    'placeholder' => 'Rechercher un pays...',
-                ],
-            ])
-
             ->add('address', TextType::class, [
                 'label' => 'Adresse *',
                 'label_attr' => self::LABEL,

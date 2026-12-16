@@ -14,7 +14,6 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
-use Symfony\Component\Form\Extension\Core\Type\CountryType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\EmailType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
@@ -85,17 +84,9 @@ final class PlatformAgencyCreateType extends AbstractType
                 'always_empty' => false,
                 'attr'        => self::INPUT,
             ])
-            ->add('country', CountryType::class, [
-                'label'                       => 'Pays d\'Exploitation Principal *',
-                'label_attr'                  => self::LABEL,
-                'preferred_choices'           => ['CD', 'CG', 'GA', 'AO', 'ZM', 'RW', 'BI', 'UG', 'TZ'],
-                'duplicate_preferred_choices' => false,
-                'attr'                        => self::SELECT,
-            ])
-            ->add('city', TextType::class, [
+            ->add('city', \App\Form\ActiveCityAutocompleteField::class, [
                 'label'      => 'Ville du Siège Principal *',
                 'label_attr' => self::LABEL,
-                'attr'       => self::INPUT,
             ])
             ->add('baseCurrency', EntityType::class, [
                 'class'         => Currency::class,

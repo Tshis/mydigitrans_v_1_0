@@ -89,10 +89,9 @@ final class RouteService
 
             /** @var list<RouteStop> $stops */
             $stops = $route->getRouteStops()->toArray();
-            $departureCity = [] !== $stops ? (string) $stops[0]->getCity() : '-';
-            $arrivalCity   = [] !== $stops ? (string) $stops[\count($stops) - 1]->getCity() : '-';
+            $departureCity = [] !== $stops ? (string) ($stops[0]->getCity()?->getName() ?? '-') : '-';
+            $arrivalCity   = [] !== $stops ? (string) ($stops[\count($stops) - 1]->getCity()?->getName() ?? '-') : '-';
 
-            // Récupération éventuelle du tarif principal (Départ -> Terminus) si configuré dans Fare
             $baseFareLabel = null;
             if (\count($stops) >= 2 && class_exists(Fare::class)) {
                 $firstStop = $stops[0];
@@ -149,6 +148,7 @@ final class RouteService
         ];
     }
 
+
     public function findAgencyRouteBySlug(Agency $agency, string $slug): ?Route
     {
         return $this->em->getRepository(Route::class)->findOneBy([
@@ -165,18 +165,14 @@ final class RouteService
     public function createRoute(User $actor, RouteData $data): Route
     {
         $agency = $actor->getAgency() ?? throw new \LogicException('Agence introuvable.');
+        $depCity = $data->departureCity ?? throw new \DomainException('Sélectionnez la ville de départ.');
+        $termCity = $data->terminusCity ?? throw new \DomainException('Sélectionnez la ville terminus.');
 
         $name = trim((string) $data->name);
-
         $rawCode = strtoupper(trim((string) $data->code));
         $code = '' !== $rawCode
             ? $rawCode
-            : $this->generateUniqueRouteCode($agency, (string) $data->departureCity, (string) $data->terminusCity);
-
-        if (null !== $this->em->getRepository(Route::class)->findOneBy(['agency' => $agency, 'code' => $code])) {
-            throw new \DomainException(sprintf('Le code ligne [%s] existe déjà dans votre agence.', $code));
-        }
-
+            : $this->generateUniqueRouteCode($agency, $depCity->getName(), $termCity->getName());
 
         if (null !== $this->em->getRepository(Route::class)->findOneBy(['agency' => $agency, 'code' => $code])) {
             throw new \DomainException(sprintf('Le code ligne [%s] existe déjà dans votre agence.', $code));
@@ -189,12 +185,12 @@ final class RouteService
             throw new \DomainException('La durée totale du trajet doit être supérieure à 0 minute.');
         }
 
-        // Validation de la cohérence progressive des escales intermédiaires
         $previousDistance = 0.0;
         $previousDuration = 0;
         $normalizedStops = [];
 
         foreach ($data->stops as $index => $stopDto) {
+            $stopCity = $stopDto->city ?? throw new \DomainException(sprintf('Sélectionnez une ville valide pour l\'escale #%d.', $index + 1));
             $stopDist = (float) $stopDto->distance;
             $stopDur  = $this->parseDurationToMinutes((string) $stopDto->duration);
 
@@ -202,7 +198,7 @@ final class RouteService
                 throw new \DomainException(sprintf(
                     'L\'escale #%d (%s) doit avoir une distance comprise entre %s Km et %s Km.',
                     $index + 1,
-                    $stopDto->city,
+                    $stopCity->getName(),
                     $previousDistance,
                     $totalDistance
                 ));
@@ -212,7 +208,7 @@ final class RouteService
                 throw new \DomainException(sprintf(
                     'L\'escale #%d (%s) doit avoir une durée comprise entre %s et %s.',
                     $index + 1,
-                    $stopDto->city,
+                    $stopCity->getName(),
                     $this->formatDuration($previousDuration),
                     $this->formatDuration($totalDurationMinutes)
                 ));
@@ -222,8 +218,7 @@ final class RouteService
             $previousDuration = $stopDur;
 
             $normalizedStops[] = [
-                'city'     => trim((string) $stopDto->city),
-                'country'  => trim((string) $stopDto->country),
+                'city'     => $stopCity,
                 'distance' => $stopDist,
                 'duration' => $stopDur,
             ];
@@ -235,7 +230,6 @@ final class RouteService
         }
 
         $slug = $this->generateUniqueSlug($agency, $name);
-
         $route = new Route();
 
         $this->em->wrapInTransaction(function () use (
@@ -249,6 +243,8 @@ final class RouteService
             $totalDurationMinutes,
             $data,
             $currency,
+            $depCity,
+            $termCity,
             $normalizedStops
         ): void {
             $route->setAgency($agency)
@@ -271,8 +267,7 @@ final class RouteService
             $departureStop = new RouteStop();
             $departureStop->setRoute($route)
                 ->setStopOrder($order++)
-                ->setCity(trim((string) $data->departureCity))
-                ->setCountry(trim((string) $data->departureCountry))
+                ->setCity($depCity)
                 ->setDistanceFromDeparture('0.00')
                 ->setDurationFromDeparture(0)
                 ->setIsActive(true)
@@ -280,13 +275,13 @@ final class RouteService
 
             $this->em->persist($departureStop);
             $route->addRouteStop($departureStop);
+
             // 2. Escales intermédiaires
             foreach ($normalizedStops as $stopItem) {
                 $midStop = new RouteStop();
                 $midStop->setRoute($route)
                     ->setStopOrder($order++)
                     ->setCity($stopItem['city'])
-                    ->setCountry($stopItem['country'])
                     ->setDistanceFromDeparture(sprintf('%.2f', $stopItem['distance']))
                     ->setDurationFromDeparture($stopItem['duration'])
                     ->setIsActive(true)
@@ -294,12 +289,12 @@ final class RouteService
                 $this->em->persist($midStop);
                 $route->addRouteStop($midStop);
             }
+
             // 3. Arrêt terminus (Dernier ordre)
             $terminusStop = new RouteStop();
             $terminusStop->setRoute($route)
                 ->setStopOrder($order)
-                ->setCity(trim((string) $data->terminusCity))
-                ->setCountry(trim((string) $data->terminusCountry))
+                ->setCity($termCity)
                 ->setDistanceFromDeparture(sprintf('%.2f', $totalDistance))
                 ->setDurationFromDeparture($totalDurationMinutes)
                 ->setIsActive(true)
@@ -307,8 +302,11 @@ final class RouteService
             $this->em->persist($terminusStop);
             $route->addRouteStop($terminusStop);
         });
+
         return $route;
     }
+
+
     /**
      * Rassemble toutes les données consolidées pour la fiche technique d'une ligne.
      *
@@ -321,14 +319,14 @@ final class RouteService
             $stopsData[] = [
                 'id'                    => $stop->getId(),
                 'stopOrder'             => $stop->getStopOrder(),
-                'city'                  => $stop->getCity(),
+                'city'                  => $stop->getCity()?->getName() ?? '-',
                 'country'               => $stop->getCountry(),
                 'distanceFromDeparture' => (float) $stop->getDistanceFromDeparture(),
                 'durationFromDeparture' => $this->formatDuration((int) $stop->getDurationFromDeparture()),
                 'isActive'              => $stop->isActive(),
             ];
         }
-        // Extraction des tarifs configurés sur cette ligne (polymorphisme FareTargetType::Route)
+
         $faresData = [];
         if (class_exists(Fare::class)) {
             $rawFares = $this->em->createQueryBuilder()
@@ -349,8 +347,8 @@ final class RouteService
                 if ($fare instanceof Fare) {
                     $faresData[] = [
                         'id'            => $fare->getId(),
-                        'departureCity' => $fare->getDepartureStop()?->getCity() ?? 'Toute la ligne',
-                        'arrivalCity'   => $fare->getArrivalStop()?->getCity() ?? '-',
+                        'departureCity' => $fare->getDepartureStop()?->getCity()?->getName() ?? 'Toute la ligne',
+                        'arrivalCity'   => $fare->getArrivalStop()?->getCity()?->getName() ?? '-',
                         'fareType'      => $fare->getFareType()->value,
                         'amount'        => (float) $fare->getAmount(),
                         'pricePerKg'    => null !== $fare->getPricePerKg() ? (float) $fare->getPricePerKg() : null,
@@ -362,6 +360,7 @@ final class RouteService
                 }
             }
         }
+
         return [
             'route' => [
                 'id'                         => $route->getId(),
@@ -382,6 +381,8 @@ final class RouteService
             ],
         ];
     }
+
+
     /**
      * Active ou suspend l'exploitation d'une ligne entière.
      */

@@ -77,7 +77,7 @@ final class TripOperationService
         $viaCities = [];
         if (null !== $route) {
             $stops = $route->getRouteStops()->filter(static fn(RouteStop $s): bool => $s->isActive())->getValues();
-            $viaCities = array_map(static fn(RouteStop $s): string => (string) $s->getCity(), \array_slice($stops, 1, -1));
+            $viaCities = array_map(static fn(RouteStop $s): string => (string) ($s->getCity()?->getName() ?? ''), \array_slice($stops, 1, -1));
         }
 
         $statusValue = $trip->getStatus()->value;
@@ -91,10 +91,10 @@ final class TripOperationService
                 'route'           => (string) $route?->getName(),
                 'via'             => [] !== $viaCities ? implode(', ', $viaCities) : null,
                 'departureBranch' => null !== $trip->getDepartureBranch()
-                    ? sprintf('%s (%s)', $trip->getDepartureBranch()->getName(), $trip->getDepartureBranch()->getCity())
+                    ? sprintf('%s (%s)', $trip->getDepartureBranch()->getName(), $trip->getDepartureBranch()->getCity()?->getName() ?? '')
                     : 'Toute gare de la ville de départ',
                 'arrivalBranch'   => null !== $trip->getArrivalBranch()
-                    ? sprintf('%s (%s)', $trip->getArrivalBranch()->getName(), $trip->getArrivalBranch()->getCity())
+                    ? sprintf('%s (%s)', $trip->getArrivalBranch()->getName(), $trip->getArrivalBranch()->getCity()?->getName() ?? '')
                     : 'Terminus standard',
                 'departureDate'   => $trip->getDepartureDate(),
                 'departureTime'   => $trip->getDepartureTime()?->format('H\hi') ?? '-',
@@ -153,7 +153,7 @@ final class TripOperationService
                 'seat'          => (string) $seat?->getSeatLabel(),
                 'category'      => SeatType::Vip === $seat?->getType() ? 'VIP' : 'Std',
                 'name'          => (string) $ticket->getTravelerName(),
-                'route_segment' => sprintf('%s → %s', $res?->getDepartureStop()?->getCity() ?? '-', $res?->getArrivalStop()?->getCity() ?? '-'),
+                'route_segment' => sprintf('%s → %s', $res?->getDepartureStop()?->getCity()?->getName() ?? '-', $res?->getArrivalStop()?->getCity()?->getName() ?? '-'),
                 'phone'         => (string) $ticket->getTravelerPhone(),
                 'status'        => 'confirmed',
             ];

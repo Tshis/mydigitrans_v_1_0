@@ -38,8 +38,8 @@ final class BranchService
         $dto = new BranchData();
         $dto->name    = $branch->getName();
         $dto->code    = $branch->getCode();
-        $dto->city    = $branch->getCity();
-        $dto->country = $branch->getCountry();
+        $dto->city = $branch->getCity();
+
 
         $manager = $this->findActiveBranchManager($branch);
         if ($manager instanceof User) {
@@ -109,8 +109,7 @@ final class BranchService
                 'code'        => (string) $branch->getCode(),
                 'slug'        => (string) $branch->getSlug(),
                 'name'        => (string) $branch->getName(),
-                'city'        => (string) $branch->getCity(),
-                'country'     => $countryName,
+                'city' => (string) ($branch->getCity()?->getName() ?? ''),
                 'managerName' => $managerName,
                 'staffCount'  => \count($staff),
                 'status'      => $isOpened ? 'active' : 'inactive',
@@ -150,13 +149,16 @@ final class BranchService
             throw new \DomainException(sprintf('Le code succursale [%s] est déjà utilisé dans votre agence.', $code));
         }
 
+        $city = $data->city ?? throw new \DomainException('Veuillez sélectionner une ville valide.');
+        $rawCode = strtoupper(trim((string) $data->code));
+        $code = '' !== $rawCode ? $rawCode : $this->generateUniqueBranchCode($agency, $city->getName());
+
         $branch = new Branch();
         $branch->setAgency($agency)
             ->setName($name)
             ->setCode($code)
             ->setSlug($this->generateUniqueSlug($agency, $name))
             ->setCity($city)
-            ->setCountry($country)
             ->setStatus(BranchStatus::Opened);
 
         $this->em->persist($branch);
@@ -197,8 +199,7 @@ final class BranchService
         }
 
         $branch->setName($name)
-            ->setCity($city)
-            ->setCountry($country);
+            ->setCity($data->city ?? $branch->getCity());
 
         $currentManager = $this->findActiveBranchManager($branch);
 
@@ -264,8 +265,7 @@ final class BranchService
                 'code'        => $branch->getCode(),
                 'slug'        => $branch->getSlug(),
                 'name'        => $branch->getName(),
-                'city'        => $branch->getCity(),
-                'country'     => $countryName,
+                'city' => (string) ($branch->getCity()?->getName() ?? ''),
                 'status'      => $isOpened ? 'active' : 'inactive',
                 'statusLabel' => $isOpened ? 'Active' : 'Suspendue',
                 'createdAt'   => $branch->getCreatedAt(),

@@ -10,13 +10,12 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 final class PackageSearchData
 {
-    #[Assert\NotBlank(message: 'Indiquez la ville de départ.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom de la ville est trop long.')]
-    public ?string $departure = null;
+    #[Assert\NotNull(message: 'Sélectionnez la ville de départ.')]
+    public ?\App\Entity\City $departure = null;
 
-    #[Assert\NotBlank(message: 'Indiquez la ville d\'arrivée.')]
-    #[Assert\Length(max: 100, maxMessage: 'Le nom de la ville est trop long.')]
-    public ?string $arrival = null;
+    #[Assert\NotNull(message: 'Sélectionnez la destination.')]
+    public ?\App\Entity\City $arrival = null;
+
 
     /**
      * Facultative : sans date, la recherche porte sur les prochains départs.
@@ -39,7 +38,7 @@ final class PackageSearchData
             return;
         }
 
-        if (mb_strtolower(trim($this->departure)) === mb_strtolower(trim($this->arrival))) {
+        if ($this->departure->getId() === $this->arrival->getId()) {
             $context->buildViolation('La ville d\'arrivée doit être différente de la ville de départ.')
                 ->atPath('arrival')
                 ->addViolation();

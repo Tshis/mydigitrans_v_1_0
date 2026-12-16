@@ -20,8 +20,10 @@ class PlatformBranch
     #[ORM\Column(length: 150)]
     private ?string $name = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $city = null;
+    #[ORM\ManyToOne(targetEntity: City::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private ?City $city = null;
+
 
     #[ORM\Column(length: 255)]
     private ?string $address = null;
@@ -58,12 +60,12 @@ class PlatformBranch
         return $this;
     }
 
-    public function getCity(): ?string
+    public function getCity(): ?City
     {
         return $this->city;
     }
 
-    public function setCity(string $city): static
+    public function setCity(City $city): static
     {
         $this->city = $city;
 

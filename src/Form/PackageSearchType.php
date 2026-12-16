@@ -21,13 +21,13 @@ class PackageSearchType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('departure', TextType::class, [
-                'label' => 'Ville de départ',
-                'attr' => ['placeholder' => 'Ex : Kinshasa', 'autocomplete' => 'off', 'maxlength' => 100],
+            ->add('departure', ActiveCityAutocompleteField::class, [
+                'label'       => 'Ville de départ',
+                'placeholder' => 'Ex : Kinshasa',
             ])
-            ->add('arrival', TextType::class, [
-                'label' => 'Ville d\'arrivée',
-                'attr' => ['placeholder' => 'Ex : Matadi', 'autocomplete' => 'off', 'maxlength' => 100],
+            ->add('arrival', ActiveCityAutocompleteField::class, [
+                'label'       => 'Ville d\'arrivée',
+                'placeholder' => 'Ex : Matadi',
             ])
             ->add('date', DateType::class, [
                 'label' => 'Date souhaitée d\'envoi (optionnel)',

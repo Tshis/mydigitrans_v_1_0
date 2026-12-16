@@ -25,11 +25,10 @@ class RouteStop
     #[ORM\Column]
     private ?int $stopOrder = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $city = null;
+    #[ORM\ManyToOne(targetEntity: City::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private ?City $city = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $country = null;
 
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2)]
     private ?string $distanceFromDeparture = null;
@@ -81,12 +80,12 @@ class RouteStop
         return $this;
     }
 
-    public function getCity(): ?string
+    public function getCity(): ?City
     {
         return $this->city;
     }
 
-    public function setCity(string $city): static
+    public function setCity(?City $city): static
     {
         $this->city = $city;
 
@@ -95,15 +94,9 @@ class RouteStop
 
     public function getCountry(): ?string
     {
-        return $this->country;
+        return $this->city?->getCountryCode();
     }
 
-    public function setCountry(string $country): static
-    {
-        $this->country = $country;
-
-        return $this;
-    }
 
     public function getDistanceFromDeparture(): ?string
     {

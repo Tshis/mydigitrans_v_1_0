@@ -8,7 +8,6 @@ use App\Dto\admin\agency\BranchData;
 use App\Entity\User;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
-use Symfony\Component\Form\Extension\Core\Type\CountryType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -42,21 +41,8 @@ final class BranchType extends AbstractType
                     'placeholder' => 'Généré automatiquement si vide (Ex: SUC-KIN-01)',
                 ],
             ])
-            ->add('city', TextType::class, [
+            ->add('city', \App\Form\ActiveCityAutocompleteField::class, [
                 'label' => 'Ville de la succursale *',
-                'attr'  => [
-                    'placeholder' => 'Ex: Kinshasa',
-                ],
-            ])
-            ->add('country', CountryType::class, [
-                'label'              => 'Pays de la succursale *',
-                'preferred_choices'  => self::PREFERRED_COUNTRIES,
-                'placeholder'        => '-- Choisir un pays --',
-                'autocomplete'       => true,
-                'tom_select_options' => [
-                    'plugins'     => ['dropdown_input'],
-                    'placeholder' => 'Rechercher un pays...',
-                ],
             ])
             ->add('managerId', ChoiceType::class, [
                 'label'       => 'Gérant (Directeur de succursale)',

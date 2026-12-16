@@ -49,13 +49,8 @@ final class PlatformAgencyCreateData
     #[Assert\Length(min: 8, minMessage: 'Le mot de passe doit contenir au moins {{ limit }} caractères.')]
     public ?string $ownerPassword = 'Mdt@2026!';
 
-    #[Assert\NotBlank(message: 'Veuillez sélectionner un pays.')]
-    #[Assert\Country(message: 'Code pays invalide.')]
-    public ?string $country = 'CD';
-
-    #[Assert\NotBlank(message: 'La ville du siège est obligatoire.')]
-    #[Assert\Length(max: 100)]
-    public ?string $city = 'Kinshasa';
+    #[Assert\NotNull(message: 'Sélectionnez la ville du siège principal.')]
+    public ?\App\Entity\City $city = null;
 
     #[Assert\NotNull(message: 'Veuillez sélectionner la devise de base.')]
     public ?Currency $baseCurrency = null;

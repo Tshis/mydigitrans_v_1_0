@@ -29,11 +29,10 @@ class Branch
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?Agency $agency = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $city = null;
+    #[ORM\ManyToOne(targetEntity: City::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private ?City $city = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $country = null;
 
     #[ORM\Column(enumType: BranchStatus::class, length: 20)]
     private BranchStatus $status = BranchStatus::Opened;
@@ -104,12 +103,12 @@ class Branch
         return $this;
     }
 
-    public function getCity(): ?string
+    public function getCity(): ?City
     {
         return $this->city;
     }
 
-    public function setCity(string $city): static
+    public function setCity(City $city): static
     {
         $this->city = $city;
 
@@ -118,14 +117,7 @@ class Branch
 
     public function getCountry(): ?string
     {
-        return $this->country;
-    }
-
-    public function setCountry(string $country): static
-    {
-        $this->country = $country;
-
-        return $this;
+        return $this->city?->getCountryCode();
     }
 
     public function getStatus(): BranchStatus

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Entity\City;
+use App\Service\SystemActor;
 use App\Enum\ActiveStatus;
 use App\Service\ReferenceGenerator;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +29,7 @@ final class ImportCitiesCommand extends Command
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly ReferenceGenerator $referenceGenerator,
+        private readonly SystemActor $systemActor
     ) {
         parent::__construct();
     }
@@ -44,6 +46,7 @@ final class ImportCitiesCommand extends Command
         $io = new SymfonyStyle($input, $output);
         $filePath = (string) $input->getArgument('file');
         $rawCountries = trim((string) $input->getOption('countries'));
+        $robot = $this->systemActor->get();
 
         if (!is_file($filePath)) {
             $io->error(sprintf('Fichier introuvable : %s', $filePath));
@@ -122,7 +125,8 @@ final class ImportCitiesCommand extends Command
                 ->setRegion($region)
                 ->setLatitude(is_numeric($lat) ? number_format((float) $lat, 7, '.', '') : null)
                 ->setLongitude(is_numeric($lon) ? number_format((float) $lon, 7, '.', '') : null)
-                ->setStatus(ActiveStatus::Active);
+                ->setStatus(ActiveStatus::Active)
+                ->setCreatedBy($robot);
 
             $this->em->persist($city);
             ++$imported;
@@ -131,6 +135,7 @@ final class ImportCitiesCommand extends Command
             if ($batch >= 100) {
                 $this->em->flush();
                 $this->em->clear();
+                $robot = $this->systemActor->get();
                 $repo = $this->em->getRepository(City::class);
                 $batch = 0;
             }

@@ -302,34 +302,6 @@ final readonly class BookingService
         return $info;
     } //seatInfo
 
-    public function summary1(Reservation $reservation): BookingSummary
-    {
-        $user = $reservation->getUser();
-        $trip = $reservation->getTrip();
-        $bus = $trip?->getBus();
-        $tripSeat = $this->em->getRepository(TripSeat::class)->findOneBy(['reservation' => $reservation]);
-        $seatLabel = $tripSeat ? $tripSeat->getSeat()?->getSeatLabel() : 'Non assigné';
-        $departureAt = $this->departureAt($trip, $reservation->getDepartureStop());
-        return new BookingSummary(
-            id: (int) $reservation->getId(),
-            reference: $reservation->getReference(),
-            status: $reservation->getStatus()->value,
-            tripCode: $trip?->getCode() ?? 'TRIP-UNK',
-            routeLabel: $trip?->getRoute()?->getName() ?? 'Ligne Inconnue',
-            agencyName: $reservation->getAgency()?->getName() ?? 'Agence Indéfinie',
-            departureCity: $reservation->getDepartureStop()?->getCity() ?? '',
-            arrivalCity: $reservation->getArrivalStop()?->getCity() ?? '',
-            busModel: trim(($bus?->getBrand() ?? '') . ' ' . ($bus?->getModel() ?? 'Standard')),
-            departureAt: $departureAt,
-            expiresAt: $reservation->getExpiresAt(),
-            passengerName: $user ? (string) $user->getFirstname() . ' ' . $user->getLastname() : 'Voyageur Anonyme',
-            passengerPhone: $user ? (string) $user->getPhone() : '-',
-            seats: [$seatLabel],
-            fareCategory: $tripSeat && 'vip' === strtolower((string)$tripSeat->getSeat()?->getType()->value) ? 'VIP' : 'Standard',
-            total: number_format((float) $reservation->getTotalAmount(), 2, ',', ' '),
-            currencyCode: $reservation->getCurrency()?->getCode() ?? 'CDF'
-        );
-    } //summary1
 
     public function summary(Reservation $reservation): BookingSummary
     {
@@ -337,32 +309,42 @@ final readonly class BookingService
         $trip = $reservation->getTrip();
         $bus = $trip?->getBus();
 
-        // ◄ EXTRACTION DE LA LISTE COMPLÈTE DES SIÈGES LIÉS
         $tripSeats = $this->em->getRepository(TripSeat::class)->findBy(['reservation' => $reservation]);
-        $seatsLabels = array_map(static fn($ts) => $ts->getSeat()?->getSeatLabel(), $tripSeats);
+        $seatsLabels = [];
+        $hasVip = false;
+
+        foreach ($tripSeats as $ts) {
+            $seat = $ts->getSeat();
+            if (null !== $seat) {
+                $seatsLabels[] = (string) $seat->getSeatLabel();
+                if (SeatType::Vip === $seat->getType()) {
+                    $hasVip = true;
+                }
+            }
+        }
 
         $departureAt = $this->departureAt($trip, $reservation->getDepartureStop());
 
         return new BookingSummary(
             id: (int) $reservation->getId(),
-            reference: $reservation->getReference(),
+            reference: (string) $reservation->getReference(),
             status: $reservation->getStatus()->value,
             tripCode: $trip?->getCode() ?? 'TRIP-UNK',
             routeLabel: $trip?->getRoute()?->getName() ?? 'Ligne Inconnue',
             agencyName: $reservation->getAgency()?->getName() ?? 'Agence Indéfinie',
-            departureCity: $reservation->getDepartureStop()?->getCity() ?? '',
-            arrivalCity: $reservation->getArrivalStop()?->getCity() ?? '',
+            departureCity: $reservation->getDepartureStop()?->getCity()?->getName() ?? '',
+            arrivalCity: $reservation->getArrivalStop()?->getCity()?->getName() ?? '',
             busModel: trim(($bus?->getBrand() ?? '') . ' ' . ($bus?->getModel() ?? 'Standard')),
             departureAt: $departureAt,
             expiresAt: $reservation->getExpiresAt(),
-            passengerName: $user ? (string) $user->getFirstname() . ' ' . $user->getLastname() : 'Voyageur Anonyme',
-            passengerPhone: $user ? (string) $user->getPhone() : '-',
-            seats: $seatsLabels, // ◄ Envoie le tableau complet (ex: ["5", "6"]) à Twig
-            fareCategory: 'Standard',
+            passengerName: $user ? trim((string) $user->getFirstname() . ' ' . $user->getLastname()) : 'Voyageur Anonyme',
+            passengerPhone: $user ? (string) ($user->getPhone() ?? '-') : '-',
+            seats: $seatsLabels,
+            fareCategory: $hasVip ? 'VIP' : 'Standard',
             total: number_format((float) $reservation->getTotalAmount(), 2, ',', ' '),
             currencyCode: $reservation->getCurrency()?->getCode() ?? 'CDF'
         );
-    }//summary
+    }
 
 
     /**

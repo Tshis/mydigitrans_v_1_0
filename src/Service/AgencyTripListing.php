@@ -205,14 +205,15 @@ final class AgencyTripListing
             ->andWhere('r.agency = :agency')
             ->setParameter('agency', $agency);
 
-        if (null !== $branch) {
+        if (null !== $branch && null !== $branch->getCity()) {
             $qb->andWhere(sprintf(
-                'EXISTS (SELECT rs.id FROM %s rs WHERE rs.route = r AND rs.isActive = :yes AND LOWER(rs.city) = :city)',
+                'EXISTS (SELECT rs.id FROM %s rs WHERE rs.route = r AND rs.isActive = :yes AND rs.city = :city)',
                 RouteStop::class,
             ))
                 ->setParameter('yes', true)
-                ->setParameter('city', mb_strtolower(trim((string) $branch->getCity())));
+                ->setParameter('city', $branch->getCity());
         }
+
 
         return $qb;
     }
@@ -227,7 +228,7 @@ final class AgencyTripListing
         }
 
         $stops = $route->getRouteStops()->filter(static fn(RouteStop $s): bool => $s->isActive())->getValues();
-        $cities = array_map(static fn(RouteStop $s): string => (string) $s->getCity(), \array_slice($stops, 1, -1));
+        $cities = array_map(static fn(RouteStop $s): string => (string) ($s->getCity()?->getName() ?? ''), \array_slice($stops, 1, -1));
 
         return [] === $cities ? null : implode(', ', $cities);
     }

@@ -23,21 +23,12 @@ final class RouteData
     public ?string $code = null;
 
 
-    #[Assert\NotBlank(message: 'Indiquez la ville de départ.')]
-    #[Assert\Length(min: 2, max: 100)]
-    public ?string $departureCity = 'Kinshasa';
+    #[Assert\NotNull(message: 'Sélectionnez la ville de départ.')]
+    public ?\App\Entity\City $departureCity = null;
 
-    #[Assert\NotBlank(message: 'Choisissez le pays de départ.')]
-    #[Assert\Country(message: 'Le pays de départ sélectionné est invalide.')]
-    public ?string $departureCountry = 'CD';
+    #[Assert\NotNull(message: 'Sélectionnez la ville terminus.')]
+    public ?\App\Entity\City $terminusCity = null;
 
-    #[Assert\NotBlank(message: 'Indiquez la ville terminus.')]
-    #[Assert\Length(min: 2, max: 100)]
-    public ?string $terminusCity = null;
-
-    #[Assert\NotBlank(message: 'Choisissez le pays terminus.')]
-    #[Assert\Country(message: 'Le pays terminus sélectionné est invalide.')]
-    public ?string $terminusCountry = 'CD';
 
     #[Assert\NotNull(message: 'Indiquez la distance totale en Km.')]
     #[Assert\Positive(message: 'La distance totale doit être supérieure à 0 Km.')]

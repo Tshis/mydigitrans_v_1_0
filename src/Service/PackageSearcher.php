@@ -34,6 +34,7 @@ final class PackageSearcher
 
     public function __construct(private readonly EntityManagerInterface $em) {}
 
+
     /**
      * @return list<PackageSearchResult> triés par heure de départ
      */
@@ -45,10 +46,7 @@ final class PackageSearcher
             return [];
         }
 
-        $segments = $this->findSegments(
-            $this->normalize($criteria->departure),
-            $this->normalize($criteria->arrival),
-        );
+        $segments = $this->findSegments($criteria->departure, $criteria->arrival);
         if ([] === $segments) {
             return [];
         }
@@ -109,14 +107,14 @@ final class PackageSearcher
             $agencyBranches = $branches[(int) $agency->getId()] ?? [];
 
             $tripDepBranch = $trip->getDepartureBranch();
-            $departureBranch = (null !== $tripDepBranch && $this->normalize((string) $tripDepBranch->getCity()) === $this->normalize($segment['departureCity']))
+            $departureBranch = (null !== $tripDepBranch && $tripDepBranch->getCity()?->getId() === $criteria->departure->getId())
                 ? $tripDepBranch
-                : ($agencyBranches[$this->normalize($segment['departureCity'])] ?? (new Branch())->setName('Gare ' . $segment['departureCity'])->setCity($segment['departureCity']));
+                : ($agencyBranches[(int) $criteria->departure->getId()] ?? (new Branch())->setName('Gare ' . $segment['departureCity'])->setCity($criteria->departure));
 
             $tripArrBranch = $trip->getArrivalBranch();
-            $arrivalBranch = (null !== $tripArrBranch && $this->normalize((string) $tripArrBranch->getCity()) === $this->normalize($segment['arrivalCity']))
+            $arrivalBranch = (null !== $tripArrBranch && $tripArrBranch->getCity()?->getId() === $criteria->arrival->getId())
                 ? $tripArrBranch
-                : ($agencyBranches[$this->normalize($segment['arrivalCity'])] ?? (new Branch())->setName('Gare ' . $segment['arrivalCity'])->setCity($segment['arrivalCity']));
+                : ($agencyBranches[(int) $criteria->arrival->getId()] ?? (new Branch())->setName('Gare ' . $segment['arrivalCity'])->setCity($criteria->arrival));
 
             $fallbackCurrency = $baseCurrencies[(int) $agency->getId()] ?? 'CDF';
             [$minFare, $maxFare, $currencyCode] = $this->estimateFare(
@@ -146,29 +144,32 @@ final class PackageSearcher
 
         return array_slice($results, 0, self::MAX_RESULTS);
     }
+
     /**
      * Routes qui desservent les deux villes dans le bon sens.
      *
-     * @return array<int, array{departureCity: string, arrivalCity: string, departureOffset: int, arrivalOffset: int}>
+     * @return array<int, array{departureStopId: int, departureCity: string, arrivalStopId: int, arrivalCity: string, departureOffset: int, arrivalOffset: int}>
      */
-    private function findSegments(string $departure, string $arrival): array
+    private function findSegments(\App\Entity\City $departure, \App\Entity\City $arrival): array
     {
         $rows = $this->em->createQueryBuilder()
             ->select(
                 'IDENTITY(ds.route) AS routeId',
                 'ds.id AS departureStopId',
-                'ds.city AS departureCity',
+                'dc.name AS departureCity',
                 'ds.durationFromDeparture AS departureOffset',
                 'ars.id AS arrivalStopId',
-                'ars.city AS arrivalCity',
+                'ac.name AS arrivalCity',
                 'ars.durationFromDeparture AS arrivalOffset',
             )
             ->from(RouteStop::class, 'ds')
+            ->join('ds.city', 'dc')
             ->join(RouteStop::class, 'ars', 'WITH', 'IDENTITY(ars.route) = IDENTITY(ds.route)')
+            ->join('ars.city', 'ac')
             ->andWhere('ds.isActive = :active')
             ->andWhere('ars.isActive = :active')
-            ->andWhere('LOWER(ds.city) = :departure')
-            ->andWhere('LOWER(ars.city) = :arrival')
+            ->andWhere('ds.city = :departure')
+            ->andWhere('ars.city = :arrival')
             ->andWhere('ds.stopOrder < ars.stopOrder')
             ->setParameter('active', true)
             ->setParameter('departure', $departure)
@@ -194,6 +195,7 @@ final class PackageSearcher
 
         return $segments;
     }
+
 
     /**
      * @param list<int> $routeIds
@@ -255,10 +257,10 @@ final class PackageSearcher
     }
 
     /**
-     * Succursales ouvertes des agences concernées.
+     * Succursales ouvertes des agences concernées, indexées par agencyId puis cityId.
      *
      * @param list<Trip> $trips
-     * @return array<int, array<string, Branch>>
+     * @return array<int, array<int, Branch>>
      */
     private function findBranches(array $trips): array
     {
@@ -276,8 +278,9 @@ final class PackageSearcher
 
         /** @var list<Branch> $branches */
         $branches = $this->em->createQueryBuilder()
-            ->select('b')
+            ->select('b', 'c')
             ->from(Branch::class, 'b')
+            ->join('b.city', 'c')
             ->andWhere('IDENTITY(b.agency) IN (:agencyIds)')
             ->andWhere('b.status = :opened')
             ->setParameter('agencyIds', array_values($agencyIds))
@@ -289,11 +292,15 @@ final class PackageSearcher
         $byAgency = [];
         foreach ($branches as $branch) {
             $agencyId = (int) $branch->getAgency()?->getId();
-            $byAgency[$agencyId][$this->normalize((string) $branch->getCity())] ??= $branch;
+            $cityId = (int) ($branch->getCity()?->getId() ?? 0);
+            if ($cityId > 0) {
+                $byAgency[$agencyId][$cityId] ??= $branch;
+            }
         }
 
         return $byAgency;
     }
+
 
     /**
      * Devise de base configurée pour chaque agence via CurrencyAgency.
@@ -394,11 +401,5 @@ final class PackageSearcher
         $max = null === $range->maxKg() ? null : number_format($range->maxKg() * $perKg, 2, '.', '');
 
         return [$min, $max, $currency];
-    }
-
-
-    private function normalize(string $city): string
-    {
-        return mb_strtolower(trim((string) preg_replace('/\s+/', ' ', $city)));
     }
 }

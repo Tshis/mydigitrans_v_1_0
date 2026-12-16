@@ -69,7 +69,7 @@ final class AgencyController extends AbstractController
                 $this->addFlash('success', sprintf(
                     'L\'agence « %s » est créée avec son siège de %s. Choisissez maintenant votre plan d\'abonnement.',
                     $result->agency->getName(),
-                    $result->headquarters->getCity()
+                    $result->headquarters->getCity()?->getName()
                 ));
 
                 return $this->redirectToRoute('public_agency_choose_plan');

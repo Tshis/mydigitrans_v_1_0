@@ -54,10 +54,8 @@ final class LineSearcher
 
         $passengers = max(1, $criteria->passengers ?? 1);
 
-        $segments = $this->findSegments(
-            $this->normalize($criteria->departure),
-            $this->normalize($criteria->arrival),
-        );
+        $segments = $this->findSegments($criteria->departure, $criteria->arrival);
+
         if ([] === $segments) {
             return [];
         }
@@ -138,24 +136,26 @@ final class LineSearcher
      *
      * @return array<int, array{departureStopId: int, arrivalStopId: int, departureCity: string, arrivalCity: string, departureOffset: int, arrivalOffset: int}>
      */
-    private function findSegments(string $departure, string $arrival): array
+    private function findSegments(\App\Entity\City $departure, \App\Entity\City $arrival): array
     {
         $rows = $this->em->createQueryBuilder()
             ->select(
                 'IDENTITY(ds.route) AS routeId',
                 'ds.id AS departureStopId',
-                'ds.city AS departureCity',
+                'dc.name AS departureCity',
                 'ds.durationFromDeparture AS departureOffset',
                 'ars.id AS arrivalStopId',
-                'ars.city AS arrivalCity',
+                'ac.name AS arrivalCity',
                 'ars.durationFromDeparture AS arrivalOffset',
             )
             ->from(RouteStop::class, 'ds')
+            ->join('ds.city', 'dc')
             ->join(RouteStop::class, 'ars', 'WITH', 'IDENTITY(ars.route) = IDENTITY(ds.route)')
+            ->join('ars.city', 'ac')
             ->andWhere('ds.isActive = :active')
             ->andWhere('ars.isActive = :active')
-            ->andWhere('LOWER(ds.city) = :departure')
-            ->andWhere('LOWER(ars.city) = :arrival')
+            ->andWhere('ds.city = :departure')
+            ->andWhere('ars.city = :arrival')
             ->andWhere('ds.stopOrder < ars.stopOrder')
             ->setParameter('active', true)
             ->setParameter('departure', $departure)
@@ -169,22 +169,18 @@ final class LineSearcher
 
         foreach ($rows as $row) {
             $routeId = (int) $row['routeId'];
-
-            // ◄ CORRECTION : On force l'enregistrement précis de la ligne de résultat courante
             $segments[$routeId] = [
                 'departureStopId' => (int) $row['departureStopId'],
                 'arrivalStopId'   => (int) $row['arrivalStopId'],
                 'departureCity'   => (string) $row['departureCity'],
                 'arrivalCity'     => (string) $row['arrivalCity'],
-                'departureOffset' => (int) $row['departureOffset'], // Va enfin valoir 120 pour Likasi
-                'arrivalOffset'   => (int) $row['arrivalOffset'],   // Va enfin valoir 300 pour Kolwezi
+                'departureOffset' => (int) $row['departureOffset'],
+                'arrivalOffset'   => (int) $row['arrivalOffset'],
             ];
         }
 
         return $segments;
     }
-
-
 
     /**
      * @param list<int> $routeIds

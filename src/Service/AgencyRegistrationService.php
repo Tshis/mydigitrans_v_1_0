@@ -56,8 +56,11 @@ final class AgencyRegistrationService
             $ownerEmail = mb_strtolower(trim((string) $data->ownerEmail));
             $registrationNumber = $this->nullIfBlank($data->registrationNumber);
             $taxNumber = $this->nullIfBlank($data->taxNumber);
-            $city = trim((string) $data->mainCity);
-            $country = trim((string) $data->country);
+            $city = $data->city;
+            if (!$city instanceof \App\Entity\City) {
+                $errors['city'] = 'Veuillez sélectionner une ville valide dans le catalogue.';
+            }
+
 
             $errors = [];
 
@@ -99,10 +102,10 @@ final class AgencyRegistrationService
                 ->setPhone($this->normalizePhone((string) $data->agencyPhone))
                 ->setEmail($agencyEmail)
                 ->setAddress(trim((string) $data->address))
-                ->setCountry($country)
                 ->setCity($city)
                 ->setSlug($this->uniqueSlug((string) $data->agencyName))
-                ->setCode($this->uniqueAgencyCode($city))
+                ->setCity($city)
+                ->setCode($this->uniqueAgencyCode($city->getName()))
                 ->setIsActive(true)
                 ->setIsVerified(false)
                 ->setParent($sponsor);
@@ -113,7 +116,6 @@ final class AgencyRegistrationService
                 ->setName('Siège - ' . ucfirst($agency->getName()))
                 ->setAgency($agency)
                 ->setCity($city)
-                ->setCountry($country)
                 ->setStatus(BranchStatus::Opened)
                 ->setCode(self::HEADQUARTERS_CODE)
                 ->setSlug($this->slug(mb_strtolower(self::HEADQUARTERS_CODE) . '-' . $agency->getSlug(), 'siege'));

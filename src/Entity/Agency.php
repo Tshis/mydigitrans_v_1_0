@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+
 use App\Repository\AgencyRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -40,11 +41,9 @@ class Agency
     #[ORM\Column]
     private bool $isActive = true;
 
-    #[ORM\Column(length: 100)]
-    private ?string $country = null;
-
-    #[ORM\Column(length: 100)]
-    private ?string $city = null;
+    #[ORM\ManyToOne(targetEntity: City::class)]
+    #[ORM\JoinColumn(nullable: false, onDelete: 'RESTRICT')]
+    private ?City $city = null;
 
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
@@ -210,22 +209,15 @@ class Agency
 
     public function getCountry(): ?string
     {
-        return $this->country;
+        return $this->city?->getCountryCode();
     }
 
-    public function setCountry(string $country): static
-    {
-        $this->country = $country;
-
-        return $this;
-    }
-
-    public function getCity(): ?string
+    public function getCity(): ?City
     {
         return $this->city;
     }
 
-    public function setCity(string $city): static
+    public function setCity(City $city): static
     {
         $this->city = $city;
 

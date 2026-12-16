@@ -8,7 +8,6 @@ use App\Dto\public\line\LineSearchData;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
-use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -20,21 +19,13 @@ class LineSearchType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('departure', TextType::class, [
-                'label' => false,
-                'attr' => [
-                    'placeholder' => 'Ville de départ',
-                    'autocomplete' => 'off',
-                    'maxlength' => 100,
-                ],
+            ->add('departure', ActiveCityAutocompleteField::class, [
+                'label'       => false,
+                'placeholder' => 'Ville de départ',
             ])
-            ->add('arrival', TextType::class, [
-                'label' => false,
-                'attr' => [
-                    'placeholder' => 'Destination',
-                    'autocomplete' => 'off',
-                    'maxlength' => 100,
-                ],
+            ->add('arrival', ActiveCityAutocompleteField::class, [
+                'label'       => false,
+                'placeholder' => 'Destination',
             ])
             ->add('date', DateType::class, [
                 'label' => false,

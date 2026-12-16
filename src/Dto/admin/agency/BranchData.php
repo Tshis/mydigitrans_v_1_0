@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Dto\admin\agency;
 
+use App\Entity\City;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
@@ -22,9 +23,8 @@ final class BranchData
     )]
     public ?string $code = null;
 
-    #[Assert\NotBlank(message: 'Indiquez la ville de la succursale.')]
-    #[Assert\Length(min: 2, max: 100, minMessage: 'Nom de ville trop court.', maxMessage: 'Nom de ville trop long.')]
-    public ?string $city = null;
+    #[Assert\NotNull(message: 'Sélectionnez la ville de la succursale.')]
+    public ?City $city = null;
 
     #[Assert\NotBlank(message: 'Choisissez le pays de la succursale.')]
     #[Assert\Country(message: 'Le pays sélectionné est invalide.')]

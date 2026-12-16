@@ -131,7 +131,7 @@ final class CityController extends AbstractAdminController
     public function add(Request $request): Response
     {
         $this->denyAccessUnlessGranted('city.write');
-        $this->actor();
+        $actor = $this->actor();
 
         $dto = new CityFormData();
         $form = $this->createForm(CityFormType::class, $dto);
@@ -156,7 +156,8 @@ final class CityController extends AbstractAdminController
                 ->setRegion($dto->region)
                 ->setLatitude(null !== $dto->latitude ? number_format($dto->latitude, 7, '.', '') : null)
                 ->setLongitude(null !== $dto->longitude ? number_format($dto->longitude, 7, '.', '') : null)
-                ->setStatus($dto->isActive ? ActiveStatus::Active : ActiveStatus::Inactive);
+                ->setStatus($dto->isActive ? ActiveStatus::Active : ActiveStatus::Inactive)
+                ->setCreatedBy($actor);
 
             $this->em->persist($city);
             $this->em->flush();

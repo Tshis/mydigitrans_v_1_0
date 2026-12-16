@@ -8,7 +8,6 @@ use App\Dto\admin\agency\RouteData;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
-use Symfony\Component\Form\Extension\Core\Type\CountryType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -39,39 +38,11 @@ final class RouteType extends AbstractType
                     'placeholder' => 'Généré automatiquement si vide (Ex : KIN-MUA)',
                 ],
             ])
-            ->add('departureCity', TextType::class, [
+            ->add('departureCity', \App\Form\ActiveCityAutocompleteField::class, [
                 'label' => 'Ville d\'Origine *',
-                'attr'  => [
-                    'placeholder' => 'Ex : Kinshasa',
-                ],
             ])
-            ->add('departureCountry', CountryType::class, [
-                'label'              => 'Pays *',
-                'preferred_choices'  => self::PREFERRED_COUNTRIES,
-                'placeholder'        => '-- Choisir un pays --',
-                'autocomplete'       => true,
-                'tom_select_options' => [
-                    'plugins'     => ['dropdown_input'],
-                    'placeholder' => 'Rechercher un pays...',
-                ],
-            ])
-
-
-            ->add('terminusCity', TextType::class, [
+            ->add('terminusCity', \App\Form\ActiveCityAutocompleteField::class, [
                 'label' => 'Ville Terminus *',
-                'attr'  => [
-                    'placeholder' => 'Ex : Muanda',
-                ],
-            ])
-            ->add('terminusCountry', CountryType::class, [
-                'label'             => 'Pays *',
-                'preferred_choices' => self::PREFERRED_COUNTRIES,
-                'placeholder'       => '-- Choisir un pays --',
-                'autocomplete'      => true,
-                'tom_select_options' => [
-                    'plugins'     => ['dropdown_input'],
-                    'placeholder' => 'Rechercher un pays...',
-                ],
             ])
             ->add('distance', NumberType::class, [
                 'label' => 'Distance Totale (Km) *',

@@ -282,8 +282,9 @@ final class TripPlanningService
 
         usort($stops, static fn($a, $b): int => $a->getStopOrder() <=> $b->getStopOrder());
 
-        $firstCity = trim((string) reset($stops)->getCity());
-        $lastCity  = trim((string) end($stops)->getCity());
+        $firstCity = trim((string) (reset($stops)->getCity()?->getName() ?? ''));
+        $lastCity  = trim((string) (end($stops)->getCity()?->getName() ?? ''));
+
 
         return ['' !== $firstCity ? $firstCity : null, '' !== $lastCity ? $lastCity : null];
     }

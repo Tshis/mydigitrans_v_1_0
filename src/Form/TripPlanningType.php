@@ -59,7 +59,7 @@ class TripPlanningType extends AbstractType
             ->andWhere('br.status = :opened')
             ->setParameter('agency', $agency)
             ->setParameter('opened', BranchStatus::Opened->value)
-            ->orderBy('br.city', 'ASC')
+            ->join('br.city', 'bc')->orderBy('bc.name', 'ASC')
             ->addOrderBy('br.name', 'ASC');
 
         $builder
@@ -123,7 +123,7 @@ class TripPlanningType extends AbstractType
                 'label_attr'    => self::LABEL,
                 'required'      => false,
                 'placeholder'   => '-- Toute gare de la ville de départ --',
-                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()),
+                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
                 'query_builder' => $openedBranches,
                 'attr'          => ['class' => 'admin-bus-layout-add-select'],
             ])
@@ -133,7 +133,7 @@ class TripPlanningType extends AbstractType
                 'label_attr'    => self::LABEL,
                 'required'      => false,
                 'placeholder'   => '-- Terminus standard de la ville d\'arrivée --',
-                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()),
+                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
                 'query_builder' => $openedBranches,
                 'attr'          => ['class' => 'admin-bus-layout-add-select'],
             ])

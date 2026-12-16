@@ -122,14 +122,19 @@ final class PlatformAgencyService
     public function createAgencyByPlatform(User $platformActor, array $payload): Agency
     {
         $now = new \DateTimeImmutable();
+        $city = $payload['city'] instanceof \App\Entity\City
+            ? $payload['city']
+            : $this->em->getRepository(\App\Entity\City::class)->find((int) ($payload['city'] ?? 0));
+        if (!$city instanceof \App\Entity\City) {
+            throw new \DomainException('Veuillez sélectionner une ville valide pour le siège de l\'agence.');
+        }
 
         $dto = new AgencyRegistrationData();
         $dto->agencyName = (string) ($payload['name'] ?? '');
         $dto->agencyEmail = (string) ($payload['email'] ?? '');
         $dto->agencyPhone = (string) ($payload['phone'] ?? '');
         $dto->address = (string) ($payload['address'] ?? '');
-        $dto->country = (string) ($payload['country'] ?? 'CD');
-        $dto->mainCity = (string) ($payload['city'] ?? 'Kinshasa');
+        $dto->city = $city;
         $dto->registrationNumber = (string) ($payload['registration_number'] ?? '');
         $dto->taxNumber = (string) ($payload['tax_number'] ?? '');
         $dto->ownerFirstname = (string) ($payload['owner_firstname'] ?? 'Administrateur');
@@ -198,7 +203,7 @@ final class PlatformAgencyService
                 'id'         => (int) $b->getId(),
                 'code'       => (string) $b->getCode(),
                 'name'       => (string) $b->getName(),
-                'city'       => (string) $b->getCity(),
+                'city' => (string) ($b->getCity()?->getName() ?? ''),
                 'created_at' => $b->getCreatedAt(),
                 'status'     => $b->getStatus()->value,
             ];
@@ -384,7 +389,6 @@ final class PlatformAgencyService
             'owner_email'         => $dto->ownerEmail,
             'owner_phone'         => $dto->phone,
             'owner_password'      => $dto->ownerPassword,
-            'country'             => $dto->country,
             'city'                => $dto->city,
             'base_currency'       => $dto->baseCurrency?->getCode(),
             'plan_id'             => $dto->plan?->getId(),
