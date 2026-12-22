@@ -25,40 +25,95 @@ final class PlatformInvoiceService
      *     global_invoices_list: list<array<string, mixed>>,
      *     fee_rules_list: list<array<string, mixed>>
      * }
+     * @param array<string, mixed> $filters
+     * @return array<string, mixed>
      */
-    public function getOverview(): array
+    public function getOverview(array $filters = []): array
     {
-        /** @var list<Invoice> $invoices */
-        $invoices = $this->em->createQueryBuilder()
+        // 1. KPIs globaux calculés par agrégation SQL (sans charger toute la table)
+        $fromFilter = trim((string) ($filters['from'] ?? ''));
+        $toFilter = trim((string) ($filters['to'] ?? ''));
+
+        $now = new \DateTimeImmutable();
+        $paidFrom = '' !== $fromFilter
+            ? new \DateTimeImmutable($fromFilter . ' 00:00:00')
+            : $now->modify('first day of this month')->setTime(0, 0, 0);
+        $paidTo = '' !== $toFilter
+            ? new \DateTimeImmutable($toFilter . ' 23:59:59')
+            : $now->modify('first day of next month')->setTime(0, 0, 0);
+
+        $paidQb = $this->em->createQueryBuilder()
+            ->select('COALESCE(SUM(i.total - i.balanceDue), 0)')
+            ->from(Invoice::class, 'i')
+            ->andWhere('i.status <> :cancelled')
+            ->andWhere('i.issuedAt >= :paidFrom')
+            ->andWhere('i.issuedAt <= :paidTo')
+            ->setParameter('cancelled', InvoiceStatus::Cancelled)
+            ->setParameter('paidFrom', $paidFrom)
+            ->setParameter('paidTo', $paidTo);
+
+        if (($filters['agency'] ?? null) instanceof \App\Entity\Agency) {
+            $paidQb->andWhere('i.agency = :paidAgency')->setParameter('paidAgency', $filters['agency']);
+        }
+
+        $paidTotal = (float) ($paidQb->getQuery()->getSingleScalarResult() ?? 0);
+
+
+        $issuedTotal = (float) ($this->em->createQueryBuilder()
+            ->select('COALESCE(SUM(i.balanceDue), 0)')
+            ->from(Invoice::class, 'i')
+            ->andWhere('i.status IN (:openStatuses)')
+            ->setParameter('openStatuses', [InvoiceStatus::Issued, InvoiceStatus::Draft])
+            ->getQuery()
+            ->getSingleScalarResult() ?? 0);
+
+
+        $overdueTotal = (float) ($this->em->createQueryBuilder()
+            ->select('COALESCE(SUM(i.balanceDue), 0)')
+            ->from(Invoice::class, 'i')
+            ->andWhere('i.status = :overdue')
+            ->setParameter('overdue', InvoiceStatus::Overdue)
+            ->getQuery()
+            ->getSingleScalarResult() ?? 0);
+
+        // 2. Registre des Factures (Top 25 filtrable)
+        $agencyFilter = $filters['agency'] ?? null;
+        $statusFilter = trim((string) ($filters['status'] ?? ''));
+        $typeFilter = trim((string) ($filters['type'] ?? ''));
+        $fromFilter = trim((string) ($filters['from'] ?? ''));
+        $toFilter = trim((string) ($filters['to'] ?? ''));
+        $hasFilters = ($agencyFilter instanceof \App\Entity\Agency) || '' !== $statusFilter || '' !== $typeFilter || '' !== $fromFilter || '' !== $toFilter;
+
+        $qb = $this->em->createQueryBuilder()
             ->select('i', 'a', 'c')
             ->from(Invoice::class, 'i')
             ->join('i.agency', 'a')
             ->join('i.currency', 'c')
             ->orderBy('i.issuedAt', 'DESC')
             ->addOrderBy('i.id', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults(25);
 
-        $paidTotal = 0.0;
-        $issuedTotal = 0.0;
-        $overdueTotal = 0.0;
+        if ($agencyFilter instanceof \App\Entity\Agency) {
+            $qb->andWhere('i.agency = :agency')->setParameter('agency', $agencyFilter);
+        }
+        if ('' !== $statusFilter && null !== ($enumStatus = InvoiceStatus::tryFrom($statusFilter))) {
+            $qb->andWhere('i.status = :status')->setParameter('status', $enumStatus);
+        }
+        if ('' !== $typeFilter && null !== ($enumType = InvoiceType::tryFrom($typeFilter))) {
+            $qb->andWhere('i.type = :type')->setParameter('type', $enumType);
+        }
+        if ('' !== $fromFilter) {
+            $qb->andWhere('i.issuedAt >= :from')->setParameter('from', new \DateTimeImmutable($fromFilter . ' 00:00:00'));
+        }
+        if ('' !== $toFilter) {
+            $qb->andWhere('i.issuedAt <= :to')->setParameter('to', new \DateTimeImmutable($toFilter . ' 23:59:59'));
+        }
+
+        /** @var list<Invoice> $invoices */
+        $invoices = $qb->getQuery()->getResult();
         $globalList = [];
 
         foreach ($invoices as $inv) {
-            $status = $inv->getStatus();
-            $total = (float) $inv->getTotal();
-            $balanceDue = (float) $inv->getBalanceDue();
-
-            if (InvoiceStatus::Paid === $status) {
-                $paidTotal += $total;
-            } elseif (InvoiceStatus::Overdue === $status) {
-                $overdueTotal += $balanceDue;
-            } elseif (InvoiceStatus::Cancelled !== $status) {
-                // Issued, Draft, PartiallyPaid : somme réellement encaissée + reste à percevoir
-                $paidTotal += max(0.0, $total - $balanceDue);
-                $issuedTotal += $balanceDue;
-            }
-
             $globalList[] = [
                 'id'            => (int) $inv->getId(),
                 'invoiceNumber' => (string) $inv->getInvoiceNumber(),
@@ -66,12 +121,12 @@ final class PlatformInvoiceService
                 'agency_code'   => (string) $inv->getAgency()?->getCode(),
                 'type'          => $inv->getType()->value,
                 'currency'      => (string) $inv->getCurrency()?->getCode(),
-                'status'        => $status->value,
+                'status'        => $inv->getStatus()->value,
                 'issuedAt'      => $inv->getIssuedAt() ?? $inv->getCreatedAt(),
                 'periodStart'   => $inv->getPeriodStart(),
                 'periodEnd'     => $inv->getPeriodEnd(),
-                'total'         => $total,
-                'balanceDue'    => $balanceDue,
+                'total'         => (float) $inv->getTotal(),
+                'balanceDue'    => (float) $inv->getBalanceDue(),
             ];
         }
 
@@ -106,8 +161,16 @@ final class PlatformInvoiceService
             ],
             'global_invoices_list' => $globalList,
             'fee_rules_list'       => $rulesList,
+            'filters'              => [
+                'has_active' => $hasFilters,
+                'status'     => $statusFilter,
+                'type'       => $typeFilter,
+                'from'       => $fromFilter,
+                'to'         => $toFilter,
+            ],
         ];
     }
+
 
     /**
      * Détail complet d'une facture (ventilation PlatformFee + paiements SubscriptionPayment liés).

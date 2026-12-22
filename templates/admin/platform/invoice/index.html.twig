@@ -1,17 +1,20 @@
 {# templates/admin/platform/invoice/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/datatable.js" defer></script>
     <script src="/js/admin/platform_tabs.js" defer></script>
-    <script src="/js/admin/modalQuestion.js" defer></script>
+    <script src="/js/admin/platform_confirm_modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
     <div class="admin-platform-scope container">
-    
-        {# --- EN-TÊTE --- #}
+
         <header class="header-refined my-25">
             <div class="header-main-info">
                 <div class="title">
@@ -25,29 +28,26 @@
             </div>
         </header>
 
-        {# --- NOUVEAU - BLOC MONITORING MACRO DES FACTURES --- #}
         <div class="reports-center-grid-layout mb-25">
             <div class="stats-grid">
-            
-                {# CARTE 1 : CUMUL DES FACTURES TOTALEMENT PAYÉES #}
                 <div class="card control-card kpi-card card-success">
                     <div class="kpi-icon-wrapper text-success"><i class="fa-solid fa-circle-check"></i></div>
                     <div class="kpi-data">
-                        <label class="admin-bus-layout-add-label">Factures Encaissées ({{ "now"|date('F') }})</label>
+                        <label class="admin-bus-layout-add-label">
+                            Factures Encaissées ({{ (filters.from or filters.to) ? 'Période filtrée' : 'Mois en cours' }})
+                        </label>
                         <span class="kpi-value text-success-color">{{ invoice_stats.paid_total|number_format(2, ',', ' ') }} $</span>
                     </div>
                 </div>
 
-                {# CARTE 2 : VOLUME DES FACTURES ÉMISES EN ATTENTE DE RÈGLEMENT #}
                 <div class="card control-card kpi-card card-primary">
                     <div class="kpi-icon-wrapper text-primary"><i class="fa-solid fa-clock"></i></div>
                     <div class="kpi-data">
-                        <label class="admin-bus-layout-add-label">Encours Clients (Emises)</label>
+                        <label class="admin-bus-layout-add-label">Encours Clients (Émises)</label>
                         <span class="kpi-value text-primary-color">{{ invoice_stats.issued_total|number_format(2, ',', ' ') }} $</span>
                     </div>
                 </div>
 
-                {# CARTE 3 : VOLUME DES FACTURES SOUFFRANTES (IMPAYÉES / RETARD) #}
                 <div class="card control-card kpi-card card-danger">
                     <div class="kpi-icon-wrapper text-danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
                     <div class="kpi-data">
@@ -55,23 +55,65 @@
                         <span class="kpi-value text-danger-color">{{ invoice_stats.overdue_total|number_format(2, ',', ' ') }} $</span>
                     </div>
                 </div>
-
             </div>
         </div>
 
-        {# --- SYSTÈME D'ONGLETS NAVIGATION (TABS) --- #}
         <div class="platform-tabs-navigation mb-25">
-            <button type="button" class="tab-nav-btn active" data-target="panel-invoices">
-                <i class="fa-solid fa-receipt"></i> Registre des Factures (Invoices)
+            <button type="button" class="tab-nav-btn {{ active_tab != 'rules' ? 'active' : '' }}" data-target="panel-invoices">
+                <i class="fa-solid fa-receipt"></i> Registre des Factures ({{ global_invoices_list|length }})
             </button>
-            <button type="button" class="tab-nav-btn" data-target="panel-rules">
-                <i class="fa-solid fa-gavel"></i> Règles de Commission (platformFeeRule)
+            <button type="button" class="tab-nav-btn {{ active_tab == 'rules' ? 'active' : '' }}" data-target="panel-rules">
+                <i class="fa-solid fa-gavel"></i> Règles de Commission ({{ fee_rules_list|length }})
             </button>
         </div>
 
-        {# --- ONGLET 1 : REGISTRE DES FACTURES (Conservé à l'identique) --- #}
-        <div class="tab-panel-content active" id="panel-invoices">
-            <div class="table-responsive-wrapper">
+        <div class="tab-panel-content {{ active_tab != 'rules' ? 'active' : '' }}" id="panel-invoices">
+            {{ form_start(filter_form, {'attr': {'class': 'card control-card mb-20'}}) }}
+                <input type="hidden" name="tab" value="invoices">
+                <div class="field-group mb-15">
+                    <div class="field">
+                        {{ form_label(filter_form.agency, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                        {{ form_widget(filter_form.agency) }}
+                    </div>
+                    <div class="field">
+                        <label class="admin-bus-layout-add-label">Statut</label>
+                        <select name="status" class="admin-bus-layout-add-select">
+                            <option value="">-- Tous les statuts --</option>
+                            <option value="paid" {{ filters.status == 'paid' ? 'selected' : '' }}>Payées (Paid)</option>
+                            <option value="issued" {{ filters.status == 'issued' ? 'selected' : '' }}>Émises (Issued)</option>
+                            <option value="overdue" {{ filters.status == 'overdue' ? 'selected' : '' }}>En retard (Overdue)</option>
+                            <option value="cancelled" {{ filters.status == 'cancelled' ? 'selected' : '' }}>Annulées (Cancelled)</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="admin-bus-layout-add-label">Nature</label>
+                        <select name="type" class="admin-bus-layout-add-select">
+                            <option value="">-- Toutes natures --</option>
+                            <option value="subscription" {{ filters.type == 'subscription' ? 'selected' : '' }}>Abonnement Fixe</option>
+                            <option value="platformFee" {{ filters.type == 'platformFee' ? 'selected' : '' }}>Commissions Escales</option>
+                            <option value="mixed" {{ filters.type == 'mixed' ? 'selected' : '' }}>Facture Mixte</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label class="admin-bus-layout-add-label">Émise du</label>
+                        <input type="date" name="from" value="{{ filters.from }}" class="admin-bus-layout-add-input">
+                    </div>
+                    <div class="field">
+                        <label class="admin-bus-layout-add-label">Au</label>
+                        <input type="date" name="to" value="{{ filters.to }}" class="admin-bus-layout-add-input">
+                    </div>
+                </div>
+                <div class="field-button-right">
+                    {% if filters.has_active %}
+                        <a href="{{ path('admin_platform_invoice_index', {'tab': 'invoices'}) }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+                    {% endif %}
+                    <button type="submit" class="btn-refined btn-primary-gradient">
+                        <i class="fa-solid fa-filter"></i> Filtrer
+                    </button>
+                </div>
+            {{ form_end(filter_form) }}
+
+            <div class="table-responsive-wrapper card">
                 <table class="table table-scrollable table-striped js-datatable">
                     <thead>
                         <tr>
@@ -117,10 +159,16 @@
                                 </td>
                                 <td class="text-right">
                                     <div class="action-group-refined">
-                                        <a href="{{ path('admin_platform_invoice_show', {'id': invoice.id}) }}" class="action-link view-file" title="Inspecter la facture & Justificatifs">
+                                        <a href="{{ path('admin_platform_invoice_show', {'id': invoice.id}) }}" class="action-link view-file" title="Inspecter la facture">
                                             <i class="fa-solid fa-eye"></i>
                                         </a>
                                     </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center text-gray italic py-20">
+                                    Aucune facture trouvée pour ces critères.
                                 </td>
                             </tr>
                         {% endfor %}
@@ -129,13 +177,12 @@
             </div>
         </div>
 
-        {# --- ONGLET 2 : CONFIGURATION DES RÈGLES (Conservé à l'identique) --- #}
-        <div class="tab-panel-content" id="panel-rules">
+        {# ONGLET 2 : CONFIGURATION DES RÈGLES #}
+        <div class="tab-panel-content {{ active_tab == 'rules' ? 'active' : '' }}" id="panel-rules">
             <div class="table-macro-actions-bar mb-15">
                 <div class="actions-hint-text">
                     <i class="fa-solid fa-circle-info text-primary-mode"></i>
-                    <span>Barème d'usine des prélèvements fixes ou proportionnels sur le trafic des terminaux POS et
-                        guichets.</span>
+                    <span>Barème d'usine des prélèvements fixes ou proportionnels sur le trafic des terminaux POS et guichets.</span>
                 </div>
                 <a href="{{ path('admin_platform_fee_rule_add') }}" class="btn-refined btn-primary-gradient">
                     <i class="fa-solid fa-plus"></i>
@@ -170,13 +217,14 @@
                                 <td class="font-bold">{{ rule.feeType == 'fixed' ? 'Montant Fixe' : 'Pourcentage' }}</td>
                                 <td class="text-right font-bold monospace">
                                     {{ rule.value|number_format(2, ',', ' ') }}
-                                    {{ rule.currency|default('$') }}
+                                    {{ rule.feeType == 'percent' ? '%' : (rule.currency|default('$')) }}
                                 </td>
                                 <td>
                                     {% if rule.agency_name %}
                                         <span class="font-bold text-warning-mode">
                                             <i class="fa-solid fa-building-flag"></i>
-                                            {{ rule.agency_name }}</span>
+                                            {{ rule.agency_name }}
+                                        </span>
                                     {% else %}
                                         <span class="text-gray italic">Toutes les agences (Générale)</span>
                                     {% endif %}
@@ -188,25 +236,21 @@
                                 </td>
                                 <td class="text-right">
                                     <div class="action-group-refined">
-                                        {# Action 1 : Modifier la règle #}
-                                        <a
-                                            href="{{ path('admin_platform_fee_rule_edit', {'id': rule.id}) }}"
-                                            class="action-link edit"
-                                            title="Ajuster la valeur du barème"
-                                        >
+                                        <a href="{{ path('admin_platform_fee_rule_edit', {'id': rule.id}) }}" class="action-link edit" title="Ajuster la valeur du barème">
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </a>
-
-                                        <form method="post" action="{{ path('admin_platform_fee_rule_toggle', {'id': rule.id}) }}" class="inline-form">
+                                        <form method="post" action="{{ path('admin_platform_fee_rule_toggle', {'id': rule.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ rule.isActive ? 'Suspendre cette règle de commission sur le réseau ?' : 'Activer cette règle de commission sur le réseau ?' }}">
                                             <input type="hidden" name="_token" value="{{ csrf_token('toggle_fee_rule_' ~ rule.id) }}">
                                             <button type="submit" class="action-link {{ rule.isActive ? 'text-primary' : 'text-success' }}" title="Changer le statut opérationnel">
                                                 <i class="fa-solid {{ rule.isActive ? 'fa-ban' : 'fa-circle-check' }}"></i>
                                             </button>
                                         </form>
-
-
                                     </div>
                                 </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-gray italic py-20">Aucune règle de commission configurée.</td>
                             </tr>
                         {% endfor %}
                     </tbody>
@@ -214,5 +258,22 @@
             </div>
         </div>
 
+    </div>
+
+    <div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+        <div class="platform-modal-box card">
+            <h3 class="card-title-fix text-primary mb-10">
+                <i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+            </h3>
+            <p id="platformConfirmSummary" class="text-size-13 mb-20">
+                Confirmez-vous cette opération ?
+            </p>
+            <div class="field-button-right">
+                <button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+                <button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+                    <i class="fa-solid fa-check"></i> Confirmer
+                </button>
+            </div>
+        </div>
     </div>
 {% endblock %}

@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace App\Form\platform;
 
 use App\Dto\admin\platform\FeeRuleFormData;
-use App\Entity\Agency;
 use App\Entity\Currency;
-use App\Enum\FeeType;
 use App\Enum\FeeSourceType;
+use App\Enum\FeeType;
 use Doctrine\ORM\EntityRepository;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
@@ -62,19 +61,16 @@ final class FeeRuleFormType extends AbstractType
                 'label_attr'    => self::LABEL,
                 'required'      => false,
                 'placeholder'   => '-- Aucune (Pourcentage) --',
-                'choice_label'  => static fn(Currency $c): string => sprintf('%s - %s', $c->getCode(), $c->getName()),
-                'query_builder' => static fn(EntityRepository $er) => $er->createQueryBuilder('c')->orderBy('c.code', 'ASC'),
+                'choice_label'  => static fn(Currency $c): string => sprintf('%s — %s', $c->getCode(), $c->getName()),
+                'query_builder' => static fn(EntityRepository $er) => $er->createQueryBuilder('c')
+                    ->andWhere('c.code = :usd')
+                    ->setParameter('usd', 'USD'),
                 'attr'          => self::SELECT,
             ])
-            ->add('agency', EntityType::class, [
-                'class'         => Agency::class,
-                'label'         => 'Agence Spécifique d\'Exception (vide = Règle Générale)',
-                'label_attr'    => self::LABEL,
-                'required'      => false,
-                'placeholder'   => '-- Appliquer à tout le réseau (Générale) --',
-                'choice_label'  => static fn(Agency $a): string => sprintf('%s (%s)', $a->getName(), $a->getCode()),
-                'query_builder' => static fn(EntityRepository $er) => $er->createQueryBuilder('a')->orderBy('a.name', 'ASC'),
-                'attr'          => self::SELECT,
+            ->add('agency', AgencyAutocompleteField::class, [
+                'label'      => 'Agence Spécifique d\'Exception (vide = Règle Générale)',
+                'label_attr' => self::LABEL,
+                'required'   => false,
             ])
             ->add('isActive', CheckboxType::class, [
                 'label'    => 'Règle Active sur le Réseau',

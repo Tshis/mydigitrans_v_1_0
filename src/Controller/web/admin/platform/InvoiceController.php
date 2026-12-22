@@ -36,15 +36,37 @@ final class InvoiceController extends AbstractAdminController
     }
 
     #[Route('/admin/platform/invoices', name: 'admin_platform_invoice_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $this->denyAccessUnlessGranted('invoice.view');
         $this->actor();
 
+        $filterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('agency', \App\Form\platform\AgencyAutocompleteField::class, [
+                'label'    => 'Agence Compte',
+                'required' => false,
+            ])
+            ->getForm();
+        $filterForm->handleRequest($request);
+
+        /** @var \App\Entity\Agency|null $selectedAgency */
+        $selectedAgency = $filterForm->get('agency')->getData();
+
+        $filters = [
+            'agency' => $selectedAgency,
+            'status' => (string) $request->query->get('status', ''),
+            'type'   => (string) $request->query->get('type', ''),
+            'from'   => (string) $request->query->get('from', ''),
+            'to'     => (string) $request->query->get('to', ''),
+        ];
+
         return $this->render('admin/platform/invoice/index.html.twig', [
-            'page' => 'invoice',
-        ] + $this->invoiceService->getOverview());
+            'page'        => 'invoice',
+            'active_tab'  => (string) $request->query->get('tab', 'invoices'),
+            'filter_form' => $filterForm->createView(),
+        ] + $this->invoiceService->getOverview($filters));
     }
+
 
     #[Route('/admin/platform/invoices/{id}', name: 'admin_platform_invoice_show', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function show(int $id, Request $request): Response
@@ -153,7 +175,7 @@ final class InvoiceController extends AbstractAdminController
             $this->em->flush();
 
             $this->addFlash('success', 'La règle de facturation sur trafic a été créée.');
-            return $this->redirectToRoute('admin_platform_invoice_index');
+            return $this->redirectToRoute('admin_platform_invoice_index', ['tab' => 'rules']);
         }
 
         return $this->render('admin/platform/invoice/fee_rule_form.html.twig', [
@@ -197,7 +219,7 @@ final class InvoiceController extends AbstractAdminController
             $this->em->flush();
 
             $this->addFlash('success', 'Le barème de redevance technique a été mis à jour.');
-            return $this->redirectToRoute('admin_platform_invoice_index');
+            return $this->redirectToRoute('admin_platform_invoice_index', ['tab' => 'rules']);
         }
 
         return $this->render('admin/platform/invoice/fee_rule_form.html.twig', [
@@ -226,6 +248,6 @@ final class InvoiceController extends AbstractAdminController
         $rule->setIsActive(!$rule->isActive());
         $this->em->flush();
         $this->addFlash('success', 'Le statut opérationnel du barème a été modifié.');
-        return $this->redirectToRoute('admin_platform_invoice_index');
+        return $this->redirectToRoute('admin_platform_invoice_index', ['tab' => 'rules']);
     }
 }
