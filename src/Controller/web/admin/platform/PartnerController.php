@@ -1,128 +1,185 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller\web\admin\platform;
 
-
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use App\Controller\web\admin\AbstractAdminController;
+use App\Dto\admin\platform\PartnerFormData;
+use App\Entity\User;
+use App\Enum\Scope;
+use App\Enum\UserType;
+use App\Form\platform\PartnerFormType;
+use App\Form\platform\PartnerSponsorAutocompleteField;
+use App\Service\PlatformPartnerService;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class PartnerController extends AbstractController
+final class PartnerController extends AbstractAdminController
 {
+    public function __construct(
+        private readonly PlatformPartnerService $partnerService,
+        private readonly EntityManagerInterface $em,
+    ) {}
 
-    /**
-     * REGISTRE : INDEXATION DU RÉSEAU DES APPORTEURS D'AFFAIRES ET SPONSORS MLM
-     */
-    #[Route('/admin/platform/partners', name: 'admin_platform_partner_index', methods: ['GET'])]
-    public function index(): Response
+    protected function scope(): Scope
     {
-        // Hydratation stricte selon tes champs d'auto-relation parent_id et token public
-        $partnersList = [
-            [
-                'id' => 10,
-                'name' => 'Dieudonné Ilunga',
-                'email' => 'dieudonne@mydigitrans.com',
-                'referral_token' => 'MOMBONGO85',
-                'parent_name' => 'Daniel Lukonu', // Sponsor parent_id
-                'children_count' => 3,
-                'total_gains' => 142.50,
-                'createdAt' => new \DateTime('2025-01-15'),
-                'isActive' => true
-            ],
-            [
-                'id' => 11,
-                'name' => 'Blaise Mvumbi',
-                'email' => 'blaise@mydigitrans.com',
-                'referral_token' => 'REF-BLAISE9',
-                'parent_name' => 'Dieudonné Ilunga', // Niveau 2 !
-                'children_count' => 1,
-                'total_gains' => 38.00,
-                'createdAt' => new \DateTime('2025-03-22'),
-                'isActive' => true
-            ],
-            [
-                'id' => 12,
-                'name' => 'Gabriel Nsimba',
-                'email' => 'gabriel@mydigitrans.com',
-                'referral_token' => 'GAB-TRANS-26',
-                'parent_name' => null, // Racine
-                'children_count' => 0,
-                'total_gains' => 0.00,
-                'createdAt' => new \DateTime('2026-06-05'),
-                'isActive' => false
-            ]
+        return Scope::Platform;
+    }
+
+    #[Route('/admin/platform/partners', name: 'admin_platform_partner_index', methods: ['GET'])]
+    public function index(Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('commission.view');
+        $this->actor();
+
+        $filterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('parent', PartnerSponsorAutocompleteField::class, [
+                'label'    => 'Sponsor Direct (Parrain)',
+                'required' => false,
+            ])
+            ->getForm();
+        $filterForm->handleRequest($request);
+
+        /** @var User|null $selectedParent */
+        $selectedParent = $filterForm->get('parent')->getData();
+
+        $filters = [
+            'search' => trim((string) $request->query->get('search', '')),
+            'parent' => $selectedParent,
+            'status' => trim((string) $request->query->get('status', '')),
         ];
 
+        $hasActive = '' !== $filters['search'] || null !== $selectedParent || '' !== $filters['status'];
+
         return $this->render('admin/platform/partner/index.html.twig', [
-            'page' => 'partner',
-            'partners_list' => $partnersList
+            'page'          => 'partner',
+            'partners_list' => $this->partnerService->listPartners($filters),
+            'filter_form'   => $filterForm->createView(),
+            'filters'       => [
+                'search'     => $filters['search'],
+                'status'     => $filters['status'],
+                'has_active' => $hasActive,
+            ],
         ]);
-    } //index
+    }
 
-    // src/Controller/Admin/Platform/PlatformPartnerController.php
-
-// ... (Conserve ta méthode index() existante)
-
-    /**
-     * ADD : INSCRIPTION D'UN NOUVEL APPORTEUR PAR L'ADMINISTRATION
-     */
     #[Route('/admin/platform/partners/add', name: 'admin_platform_partner_add', methods: ['GET', 'POST'])]
     public function add(Request $request): Response
     {
-        if ($request->isMethod('POST')) {
-            // EN INTÉGRATION DOCTRINE FINALE :
-            // $user = new User();
-            // $user->setName($request->request->get('name'));
-            // $user->setReferralToken(strtoupper($request->request->get('referral_token')));
-            // if ($parentId = $request->request->get('parent_id')) { $user->setParent($userRepository->find($parentId)); }
-            // $em->persist($user); $em->flush();
+        $this->denyAccessUnlessGranted('commission.write');
+        $this->actor();
 
-            $this->addFlash('success', 'Le partenaire a été greffé au réseau MLM MyDigitrans.');
-            return $this->redirectToRoute('admin_platform_partner_index');
+        $dto = new PartnerFormData();
+        $form = $this->createForm(PartnerFormType::class, $dto, ['is_edit' => false]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $partner = $this->partnerService->createPartner($dto);
+                $this->addFlash('success', sprintf(
+                    'Le partenaire %s a été enrôlé (Code parrainage : %s).',
+                    $partner->getFullName(),
+                    $partner->getReferralToken()
+                ));
+
+                return $this->redirectToRoute('admin_platform_partner_index');
+            } catch (\DomainException $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
         }
 
-        $sponsors = [['id' => 10, 'name' => 'Dieudonné Ilunga', 'referral_token' => 'MOMBONGO85']];
-
         return $this->render('admin/platform/partner/form.html.twig', [
-            'page' => 'partner',
+            'page'    => 'partner',
             'is_edit' => false,
-            'available_sponsors' => $sponsors
+            'form'    => $form->createView(),
         ]);
-    }//add
+    }
 
-    /**
-     * EDIT : AJUSTEMENT DE L'IDENTITÉ OU DU PARRAIN DU COMPTE
-     */
-    #[Route('/admin/platform/partners/{id}/edit', name: 'admin_platform_partner_edit', methods: ['GET', 'POST'])]
+    #[Route('/admin/platform/partners/{id}/edit', name: 'admin_platform_partner_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request): Response
     {
-        $partner = ['id' => $id, 'name' => 'Blaise Mvumbi', 'email' => 'blaise@mydigitrans.com', 'referral_token' => 'REF-BLAISE9', 'parent_id' => 10];
-        $sponsors = [['id' => 10, 'name' => 'Dieudonné Ilunga', 'referral_token' => 'MOMBONGO85']];
+        $this->denyAccessUnlessGranted('commission.write');
+        $this->actor();
 
-        if ($request->isMethod('POST')) {
-            $this->addFlash('success', 'Les verrous de sécurité généalogiques du compte ont été mis à jour.');
-            return $this->redirectToRoute('admin_platform_partner_index');
+        $partner = $this->requirePartner($id);
+
+        $dto = new PartnerFormData();
+        $dto->parent = $partner->getParent();
+        $dto->firstname = $partner->getFirstname();
+        $dto->lastname = $partner->getLastname();
+        $dto->email = $partner->getEmail();
+        $dto->phone = $partner->getPhone();
+        $dto->isActive = $partner->isActive();
+
+        $form = $this->createForm(PartnerFormType::class, $dto, ['is_edit' => true]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $this->partnerService->updatePartner($partner, $dto);
+                $this->addFlash('success', sprintf('Les informations de %s ont été mises à jour.', $partner->getFullName()));
+
+                return $this->redirectToRoute('admin_platform_partner_index');
+            } catch (\DomainException $e) {
+                $this->addFlash('error', $e->getMessage());
+            }
         }
 
         return $this->render('admin/platform/partner/form.html.twig', [
-            'page' => 'partner',
+            'page'    => 'partner',
             'is_edit' => true,
             'partner' => $partner,
-            'available_sponsors' => $sponsors
+            'form'    => $form->createView(),
         ]);
-    }//edit
+    }
 
-    /**
-     * TOGGLE : COMMUTATEUR COMPTE ACTIF / VERROUILLÉ EN UN CLIC
-     */
-    #[Route('/admin/platform/partners/{id}/toggle', name: 'admin_platform_partner_toggle', methods: ['POST'])]
-    public function toggleStatus(int $id): Response
+    #[Route('/admin/platform/partners/{id}/details', name: 'admin_platform_partner_show', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function show(int $id): Response
     {
-        // LOGIQUE D'INVERSION ORM COMPTE USER :
-        // $user = $em->find(User::class, $id); $user->setIsActive(!$user->isIsActive()); $em->flush();
+        $this->denyAccessUnlessGranted('commission.view');
+        $this->actor();
 
-        $this->addFlash('success', 'L\'autorisation d\'accès et de perception de l\'apporteur a été commutée.');
+        $partner = $this->requirePartner($id);
+
+        return $this->render('admin/platform/partner/show.html.twig', [
+            'page' => 'partner',
+        ] + $this->partnerService->getPartnerDetail($partner));
+    }
+
+    #[Route('/admin/platform/partners/{id}/toggle', name: 'admin_platform_partner_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function toggleStatus(int $id, Request $request): Response
+    {
+        $this->denyAccessUnlessGranted('commission.write');
+        $this->actor();
+
+        if (!$this->isCsrfTokenValid('toggle_partner_' . $id, (string) $request->request->get('_token'))) {
+            throw new BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $partner = $this->requirePartner($id);
+        $partner->setIsActive(!$partner->isActive());
+        $this->em->flush();
+
+        $this->addFlash('success', sprintf(
+            'Le compte partenaire de %s est désormais %s.',
+            $partner->getFullName(),
+            $partner->isActive() ? 'actif' : 'suspendu'
+        ));
+
         return $this->redirectToRoute('admin_platform_partner_index');
-    } //toggle
+    }
+
+    private function requirePartner(int $id): User
+    {
+        $partner = $this->em->getRepository(User::class)->find($id);
+        if (!$partner instanceof User || UserType::Partner !== $partner->getUserType()) {
+            throw $this->createNotFoundException('Partenaire apporteur d\'affaires introuvable.');
+        }
+
+        return $partner;
+    }
 }

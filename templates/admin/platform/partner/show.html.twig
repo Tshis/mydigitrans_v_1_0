@@ -1,0 +1,101 @@
+{# templates/admin/platform/partner/show.html.twig #}
+{% extends "admin/base.html.twig" %}
+
+{% block javascripts %}
+    {{ parent() }}
+    <script src="/js/datatable.js" defer></script>
+{% endblock %}
+
+{% block body %}
+    <div class="admin-platform-scope container">
+
+        <header class="header-refined my-25">
+            <div class="header-main-info">
+                <a href="{{ path('admin_platform_partner_index') }}" class="agency-back-action">
+                    <i class="fa-solid fa-arrow-left"></i>
+                </a>
+                <div class="title">
+                    <div class="sub-header-flex">
+                        <span class="text-gray text-size-13">Arbre Généalogique MLM</span>
+                        <span class="arrow-divider">•</span>
+                        <span class="text-primary text-size-13 text-highlight monospace">{{ partner.referralToken ?? partner.code }}</span>
+                    </div>
+                    <h1 class="mt-5">{{ partner.fullName }}</h1>
+                </div>
+            </div>
+            {% if is_granted('commission.write') %}
+                <div class="header-actions">
+                    <a href="{{ path('admin_platform_partner_edit', {'id': partner.id}) }}" class="btn-refined btn-primary-gradient">
+                        <i class="fa-solid fa-user-pen"></i>
+                        Modifier le Partenaire
+                    </a>
+                </div>
+            {% endif %}
+        </header>
+
+        <div class="stats-grid mb-25">
+            <div class="card control-card kpi-card">
+                <div class="kpi-icon-wrapper text-primary"><i class="fa-solid fa-users"></i></div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Filleuls Directs (Niveau 1)</label>
+                    <span class="kpi-value">{{ stats.children_count }}</span>
+                </div>
+            </div>
+            <div class="card control-card kpi-card card-success">
+                <div class="kpi-icon-wrapper text-success"><i class="fa-solid fa-sack-dollar"></i></div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Total Commissions Générées</label>
+                    <span class="kpi-value text-success-color">{{ stats.total_earned|number_format(2, ',', ' ') }} $</span>
+                </div>
+            </div>
+            <div class="card control-card kpi-card card-primary">
+                <div class="kpi-icon-wrapper text-primary"><i class="fa-solid fa-wallet"></i></div>
+                <div class="kpi-data">
+                    <label class="admin-bus-layout-add-label">Solde en Attente de Versement</label>
+                    <span class="kpi-value">{{ stats.pending_amount|number_format(2, ',', ' ') }} $</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card control-card mb-20">
+            <h2 class="card-title-fix">
+                <i class="fa-solid fa-network-wired text-primary"></i>
+                Filleuls Directs Rattachés ({{ direct_children|length }})
+            </h2>
+            <div class="table-responsive-wrapper">
+                <table class="table table-scrollable table-striped js-datatable">
+                    <thead>
+                        <tr>
+                            <th>Nom &amp; Prénom</th>
+                            <th>Contact</th>
+                            <th>Code Parrainage</th>
+                            <th>Inscrit le</th>
+                            <th class="text-center">Statut</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for child in direct_children %}
+                            <tr>
+                                <td><strong>{{ child.fullName }}</strong></td>
+                                <td>{{ child.email }} • {{ child.phone }}</td>
+                                <td class="monospace font-bold">{{ child.referralToken ?? child.code }}</td>
+                                <td class="monospace text-size-12">{{ child.createdAt|date('d/m/Y') }}</td>
+                                <td class="text-center">
+                                    <span class="pill-report-audit {{ child.isActive ? 'closed' : 'open' }}">
+                                        {{ child.isActive ? 'Actif' : 'Suspendu' }}
+                                    </span>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center text-gray italic py-20">Aucun filleul direct enregistré pour ce partenaire.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+{% endblock %}
+

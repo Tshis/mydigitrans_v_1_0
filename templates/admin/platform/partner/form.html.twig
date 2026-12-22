@@ -1,11 +1,13 @@
 {# templates/admin/platform/partner/form.html.twig #}
 {% extends "admin/base.html.twig" %}
 
-{% block body %}
-	<div
-		class="admin-platform-scope container">
+{% block ux_assets %}
+	{{ importmap('app') }}
+{% endblock %}
 
-		{# --- EN-TÊTE CONFIGURABLE --- #}
+{% block body %}
+	<div class="admin-platform-scope container">
+
 		<header class="header-refined my-25">
 			<div class="header-main-info">
 				<a href="{{ path('admin_platform_partner_index') }}" class="agency-back-action">
@@ -22,83 +24,91 @@
 			</div>
 		</header>
 
-		{# --- FORMULAIRE DOUBLE COLONNE INVERSÉ --- #}
-		<form action="#" method="POST" class="settings-form-layout">
-			<div
-				class="settings-container-grid">
+		{{ form_start(form, {'attr': {'class': 'settings-form-layout', 'data-turbo': 'false'}}) }}
+			<div class="settings-container-grid">
 
-				{# COLONNE DROITE : CADRAGE RÉSEAU (PLACÉE EN PREMIER DANS LE GRILLE HTML) #}
 				<aside class="sidebar-action-panel">
 					<div class="card sticky-aside-card flex-aside-sidebar-theme">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-shield-halved"></i>
-							Sécurité Généalogique</h2>
+							Sécurité Généalogique
+						</h2>
 						<div class="notice-box-info">
 							<p>
-								<strong>
-									<i class="fa-solid fa-network-wired"></i>
-									Arbre de Parrainage :</strong>
-								L'assignation du Sponsor direct fige la position de cet utilisateur dans la matrice. C'est ce lien immuable qui permettra à l'algorithme d'usine de distribuer automatiquement les redevances indirectes de 5%.</p>
+								<strong><i class="fa-solid fa-network-wired"></i> Arbre de Parrainage :</strong>
+								L'assignation du Sponsor direct fige la position de cet utilisateur dans la matrice et génère automatiquement un code de parrainage unique pour ses propres filleuls.
+							</p>
 						</div>
 					</div>
 				</aside>
 
-				{# COLONNE GAUCHE : PARAMÈTRES ET VERROUS DU PARTENAIRE #}
 				<div class="main-form-panel">
 					<div class="card control-card mb-20">
 						<h2 class="card-title-fix">
 							<i class="fa-solid fa-user-gear text-primary"></i>
-							Identité de l'Apporteur d'Affaires</h2>
+							Identité de l'Apporteur d'Affaires
+						</h2>
 
+						{{ form_errors(form) }}
 
 						<div class="field mb-20">
-							<label class="admin-bus-layout-add-label">Sponsor Direct / Supérieur</label>
-							<select name="parent_id" class="admin-bus-layout-add-select">
-								<option value="">-- Aucun Sponsor (Racine de la Plateforme) --</option>
-								{% for sponsor in available_sponsors %}
-									{# Éviter de s'auto-parrainer en mode édition #}
-									{% if not is_edit or (is_edit and sponsor.id != partner.id) %}
-										<option value="{{ sponsor.id }}" {{ is_edit and partner.parent_id == sponsor.id ? 'selected' : '' }}>
-											{{ sponsor.name }}
-											({{ sponsor.referral_token }})
-										</option>
-									{% endif %}
-								{% endfor %}
-							</select>
+							{{ form_label(form.parent) }}
+							{{ form_widget(form.parent) }}
+							{{ form_errors(form.parent) }}
 						</div>
 
 						<div class="field-group mb-20">
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Nom & Prénom du Partenaire *</label>
-								<input type="text" name="name" class="admin-bus-layout-add-input" placeholder="Ex: Dieudonné Ilunga [Profile]" value="{{ is_edit ? partner.name : '' }}" required>
+								{{ form_label(form.firstname) }}
+								{{ form_widget(form.firstname) }}
+								{{ form_errors(form.firstname) }}
 							</div>
 							<div class="field">
-								<label class="admin-bus-layout-add-label">Adresse Email Officielle *</label>
-								<input type="email" name="email" class="admin-bus-layout-add-input" placeholder="Ex: contact@apporteur.com" value="{{ is_edit ? partner.email : '' }}" required>
+								{{ form_label(form.lastname) }}
+								{{ form_widget(form.lastname) }}
+								{{ form_errors(form.lastname) }}
 							</div>
 						</div>
 
-
-						{% if not is_edit %}
-							<div class="field-group mb-25">
-								<div class="field">
-									<label class="admin-bus-layout-add-label">Mot de passe initial d'accès à l'espace *</label>
-									<input type="password" name="password" class="admin-bus-layout-add-input" placeholder="••••••••" required>
-								</div>
+						<div class="field-group mb-20">
+							<div class="field">
+								{{ form_label(form.email) }}
+								{{ form_widget(form.email) }}
+								{{ form_errors(form.email) }}
 							</div>
-						{% endif %}
+							<div class="field">
+								{{ form_label(form.phone) }}
+								{{ form_widget(form.phone) }}
+								{{ form_errors(form.phone) }}
+							</div>
+						</div>
+
+						<div class="field mb-20">
+							{{ form_label(form.password) }}
+							{{ form_widget(form.password) }}
+							{{ form_errors(form.password) }}
+						</div>
+
+						<div class="field mb-25">
+							<label class="checkbox-label">
+								{{ form_widget(form.isActive) }}
+								<span>Compte partenaire actif</span>
+							</label>
+							{{ form_errors(form.isActive) }}
+						</div>
 
 						<div class="admin-bus-layout-add-action-zone">
 							<a href="{{ path('admin_platform_partner_index') }}" class="btn-refined btn-gray-gradient">Annuler</a>
 							<button type="submit" class="btn-refined btn-primary-gradient">
 								<i class="fa-solid {{ is_edit ? 'fa-floppy-disk' : 'fa-user-plus' }}"></i>
-								{{ is_edit ? 'Sauvegarder les Verrous' : 'Enrôler le Partenaire Système' }}
+								{{ is_edit ? 'Sauvegarder les Modifications' : 'Enrôler le Partenaire Système' }}
 							</button>
 						</div>
 					</div>
 				</div>
 
 			</div>
-		</form>
+		{{ form_end(form) }}
 	</div>
 {% endblock %}
+

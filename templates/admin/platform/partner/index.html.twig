@@ -1,117 +1,166 @@
 {# templates/admin/platform/partner/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+	{{ importmap('app') }}
+{% endblock %}
+
 {% block javascripts %}
-{{ parent() }}
-<script src="/js/datatable.js" defer></script>
-<script src="/js/admin/modalQuestion.js" defer></script>
+	{{ parent() }}
+	<script src="/js/datatable.js" defer></script>
+	<script src="/js/admin/platform_confirm_modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
-<div class="admin-platform-scope container">
+	<div class="admin-platform-scope container">
 
-	{# --- EN-TÊTE --- #}
-	<header class="header-refined my-25">
-		<div class="header-main-info">
-			<div class="title">
-				<div class="sub-header-flex">
-					<span class="text-gray text-size-13">Supervision Réseau</span>
-					<span class="arrow-divider">•</span>
-					<span class="text-primary text-size-13 text-highlight">Apporteurs d'Affaires MLM</span>
+		{# --- EN-TÊTE --- #}
+		<header class="header-refined my-25">
+			<div class="header-main-info">
+				<div class="title">
+					<div class="sub-header-flex">
+						<span class="text-gray text-size-13">Supervision Réseau</span>
+						<span class="arrow-divider">•</span>
+						<span class="text-primary text-size-13 text-highlight">Apporteurs d'Affaires MLM</span>
+					</div>
+					<h1 class="mt-5">Gestion des Partenaires &amp; Sponsors</h1>
 				</div>
-				<h1 class="mt-5">Gestion des Partenaires & Sponsors</h1>
 			</div>
-		</div>
-		<div class="header-actions">
-			<a href="{{ path('admin_platform_partner_add') }}" class="btn-refined btn-primary-gradient">
-				<i class="fa-solid fa-user-plus"></i>
-				Enrôler un Apporteur Manuel
-			</a>
-		</div>
-	</header>
+			{% if is_granted('commission.write') %}
+				<div class="header-actions">
+					<a href="{{ path('admin_platform_partner_add') }}" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-user-plus"></i>
+						Enrôler un Apporteur Manuel
+					</a>
+				</div>
+			{% endif %}
+		</header>
 
-	{# --- GRILLE DE SÉCURITÉ COMPTABLE DILATÉE ET AÉRÉE --- #}
-	<div class="table-responsive-wrapper">
-		<h2 class="card-title-fix text-size-14 py-10">
-			<i class="fa-solid fa-users-gear text-primary"></i>
-			Grand Livre des Apporteurs de Licences MyDigitrans
-		</h2>
-		<table class="table table-scrollable table-striped js-datatable">
-			<thead>
-				<tr>
-					<th>Nom du Partenaire</th>
-					<th>Code Parrainage</th>
-					<th>Sponsor Direct (Parent)</th>
-					<th class="text-center">Filleuls Actifs</th>
-					<th class="text-right">Total Commissions</th>
-					<th>Date d'Adhésion</th>
-					<th class="text-center">Statut Compte</th>
-					<th class="text-right">Actions Réseau</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for partner in partners_list %}
-				<tr>
-					<td>
-						<strong>{{ partner.name }}</strong><br><small class="text-gray">{{ partner.email }}</small>
-					</td>
-					<td>
-						<span class="pill-referral-token monospace font-bold">{{ partner.referral_token }}</span>
-					</td>
-					<td>
-						{% if partner.parent_name %}
-						<span class="font-bold text-primary-mode">
-							<i class="fa-solid fa-user-tie"></i>
-							{{ partner.parent_name }}</span>
-						{% else %}
-						<span class="text-gray italic">Aucun (Racine Système)</span>
-						{% endif %}
-					</td>
-					<td class="text-center font-bold monospace text-size-14">{{ partner.children_count }}</td>
-					<td class="text-right font-bold monospace text-total-amount">
-						{{ partner.total_gains|number_format(2, ',', ' ') }}
-						$
-					</td>
-					<td class="monospace text-size-12">{{ partner.createdAt|date('d/m/Y') }}</td>
-					<td class="text-center">
-						<span class="pill-report-audit {{ partner.isActive ? 'closed' : 'open' }}">
-							{{ partner.isActive ? 'Actif' : 'Suspendu' }}
-						</span>
-					</td>
-					<td class="text-right">
-						<div class="action-group-refined">
-							{# Action 1 : Visualisation de l'arbre / fiche #}
-							<a href="#" class="action-link view-file"
-								title="Inspecter l'arbre généalogique et l'historique des gains">
-								<i class="fa-solid fa-network-wired"></i>
-							</a>
-							{# Action 2 : Modifier #}
-							<a href="{{ path('admin_platform_partner_edit', {'id': partner.id}) }}"
-								class="action-link edit" title="Ajuster les informations du compte">
-								<i class="fa-solid fa-user-pen"></i>
-							</a>
-							{# Action 3 : Interrupteur Commutateur de Statut #}
-							<a id="ctaBtn" type="submit"
-								data-target="{{ path('admin_platform_partner_toggle', {'id': partner.id}) }}"
-								class="action-link {{ partner.isActive ? 'text-danger' : 'text-success' }}"
-								title="{{ partner.isActive ? 'Suspendre le partenaire' : 'Réactiver le partenaire' }}">
-								<i class="fa-solid {{ partner.isActive ? 'fa-user-slash' : 'fa-user-check' }}"></i>
-							</a>
-						</div>
-					</td>
-				</tr>
-				{% else %}
-				<tr>
-					<td colspan="8" class="text-center text-gray italic padding-20">Aucun apporteur d'affaires enrôlé
-						dans le réseau de parrainage.</td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
+		{# --- FILTRES TOP 50 --- #}
+		{{ form_start(filter_form, {'action': path('admin_platform_partner_index'), 'method': 'GET', 'attr': {'class': 'card control-card mb-20'}}) }}
+			<div class="field-group mb-15">
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Rechercher (Nom, Email, Téléphone, Code)</label>
+					<input type="text" name="search" value="{{ filters.search }}" class="admin-bus-layout-add-input" placeholder="Ex: Dieudonné, PART-1234...">
+				</div>
+				<div class="field">
+					{{ form_label(filter_form.parent, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+					{{ form_widget(filter_form.parent) }}
+				</div>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Statut du Compte</label>
+					<select name="status" class="admin-bus-layout-add-select">
+						<option value="">-- Actifs uniquement (Par défaut) --</option>
+						<option value="active" {{ filters.status == 'active' ? 'selected' : '' }}>Actifs</option>
+						<option value="inactive" {{ filters.status == 'inactive' ? 'selected' : '' }}>Suspendus</option>
+					</select>
+				</div>
+			</div>
+			<div class="field-button-right">
+				{% if filters.has_active %}
+					<a href="{{ path('admin_platform_partner_index') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+				{% endif %}
+				<button type="submit" class="btn-refined btn-primary-gradient">
+					<i class="fa-solid fa-filter"></i> Filtrer
+				</button>
+			</div>
+		{{ form_end(filter_form) }}
+
+		{# --- TABLEAU DES PARTENAIRES --- #}
+		<div class="table-responsive-wrapper card">
+			<h2 class="card-title-fix text-size-14 py-10">
+				<i class="fa-solid fa-users-gear text-primary"></i>
+				Grand Livre des Apporteurs de Licences MyDigitrans ({{ partners_list|length }})
+			</h2>
+			<table class="table table-scrollable table-striped js-datatable">
+				<thead>
+					<tr>
+						<th>Nom du Partenaire</th>
+						<th>Code Parrainage</th>
+						<th>Sponsor Direct (Parent)</th>
+						<th class="text-center">Filleuls Directs</th>
+						<th class="text-right">Total Commissions</th>
+						<th>Date d'Adhésion</th>
+						<th class="text-center">Statut Compte</th>
+						<th class="text-right">Actions Réseau</th>
+					</tr>
+				</thead>
+				<tbody>
+					{% for partner in partners_list %}
+						<tr>
+							<td>
+								<strong>{{ partner.name }}</strong><br>
+								<small class="text-gray">{{ partner.email }} • {{ partner.phone }}</small>
+							</td>
+							<td>
+								<span class="pill-referral-token monospace font-bold">{{ partner.referral_token }}</span>
+							</td>
+							<td>
+								{% if partner.parent_name %}
+									<span class="font-bold text-primary-mode">
+										<i class="fa-solid fa-user-tie"></i>
+										{{ partner.parent_name }}
+									</span>
+								{% else %}
+									<span class="text-gray italic">Aucun (Racine Système)</span>
+								{% endif %}
+							</td>
+							<td class="text-center font-bold monospace text-size-14">{{ partner.children_count }}</td>
+							<td class="text-right font-bold monospace text-total-amount">
+								{{ partner.total_gains|number_format(2, ',', ' ') }} $
+							</td>
+							<td class="monospace text-size-12">{{ partner.createdAt|date('d/m/Y') }}</td>
+							<td class="text-center">
+								<span class="pill-report-audit {{ partner.isActive ? 'closed' : 'open' }}">
+									{{ partner.isActive ? 'Actif' : 'Suspendu' }}
+								</span>
+							</td>
+							<td class="text-right">
+								<div class="action-group-refined">
+									<a href="{{ path('admin_platform_partner_show', {'id': partner.id}) }}" class="action-link view-file" title="Inspecter l'arbre généalogique et les commissions">
+										<i class="fa-solid fa-network-wired"></i>
+									</a>
+									{% if is_granted('commission.write') %}
+										<a href="{{ path('admin_platform_partner_edit', {'id': partner.id}) }}" class="action-link edit" title="Ajuster les informations du compte">
+											<i class="fa-solid fa-user-pen"></i>
+										</a>
+										<form method="post" action="{{ path('admin_platform_partner_toggle', {'id': partner.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ partner.isActive ? 'Suspendre le partenaire ' ~ partner.name ~ ' ?' : 'Réactiver le partenaire ' ~ partner.name ~ ' ?' }}">
+											<input type="hidden" name="_token" value="{{ csrf_token('toggle_partner_' ~ partner.id) }}">
+											<button type="submit" class="action-link {{ partner.isActive ? 'text-danger' : 'text-success' }}" title="{{ partner.isActive ? 'Suspendre le partenaire' : 'Réactiver le partenaire' }}">
+												<i class="fa-solid {{ partner.isActive ? 'fa-user-slash' : 'fa-user-check' }}"></i>
+											</button>
+										</form>
+									{% endif %}
+								</div>
+							</td>
+						</tr>
+					{% else %}
+						<tr>
+							<td colspan="8" class="text-center text-gray italic padding-20">
+								Aucun apporteur d'affaires trouvé pour ces critères.
+							</td>
+						</tr>
+					{% endfor %}
+				</tbody>
+			</table>
+		</div>
+
 	</div>
 
-</div>
-
-{% include "admin/partials/_modal.html.twig" %}
-
+	<div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-primary mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Confirmation d'Action
+			</h3>
+			<p id="platformConfirmSummary" class="text-size-13 mb-20">
+				Confirmez-vous cette opération ?
+			</p>
+			<div class="field-button-right">
+				<button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+				<button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+					<i class="fa-solid fa-check"></i> Confirmer
+				</button>
+			</div>
+		</div>
+	</div>
 {% endblock %}
