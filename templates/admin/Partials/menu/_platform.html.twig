@@ -133,14 +133,7 @@
 
 {# 7. SUPPORT, AUDIT & PILOTAGE BI #}
 {% if is_granted('notification.view') %}
-	<a href="" class="menu-link {{ page is same as('support') ? 'active' : '' }}" data-tooltip="Demandes de vérification, renouvellements et tickets support">
-		<span class="icon">
-			<i class="fa-solid fa-headset"></i>
-		</span>
-		<span class="text">Support & Validations</span>
-	</a>
-
-	<a href="" class="menu-link {{ page is same as('audit') ? 'active' : '' }}" data-tooltip="Journal des logs d'audits et sécurité">
+	<a href="{{ path('admin_platform_audit_index') }}" class="menu-link {{ page is same as('audit') ? 'active' : '' }}" data-tooltip="Journal des logs d'audits et sécurité">
 		<span class="icon">
 			<i class="fa-solid fa-shield-halved"></i>
 		</span>

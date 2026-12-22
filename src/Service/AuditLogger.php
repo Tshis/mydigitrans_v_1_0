@@ -38,14 +38,15 @@ final class AuditLogger
     ];
 
     public const ENTITY_LABELS = [
+        // --- Entités Agences ---
         'Ticket'         => 'Billet passager',
         'Reservation'    => 'Réservation',
         'Shipment'       => 'Colis / Fret',
-        'CashSession'    => 'Session de caisse',
-        'CashRegister'   => 'Guichet / Caisse',
-        'Expense'        => 'Dépense',
+        'CashSession'    => 'Session de caisse (Agence)',
+        'CashRegister'   => 'Guichet / Caisse (Agence)',
+        'Expense'        => 'Dépense (Agence)',
         'FundTransfer'   => 'Transfert de fonds',
-        'AgencyPayment'  => 'Paiement',
+        'AgencyPayment'  => 'Paiement (Agence)',
         'Refund'         => 'Remboursement',
         'Trip'           => 'Voyage / Départ',
         'Route'          => 'Trajet / Ligne',
@@ -53,13 +54,30 @@ final class AuditLogger
         'Bus'            => 'Bus / Véhicule',
         'BusDocument'    => 'Document de bord',
         'BusMaintenance' => 'Maintenance / Panne',
-        'Agency'         => 'Paramètres Agence',
-        'Branch'         => 'Succursale',
-        'User'           => 'Utilisateur / Agent',
-        'Role'           => 'Fonction / Rôle',
+        'Agency'         => 'Compagnie / Agence',
+        'Branch'         => 'Succursale (Agence)',
         'ExchangeRate'   => 'Taux de change',
         'CurrencyAgency' => 'Devise agence',
+
+        // --- Entités Plateforme & Transverses ---
+        'User'                       => 'Utilisateur / Agent / Partenaire',
+        'Role'                       => 'Fonction / Rôle',
+        'Subscription'               => 'Abonnement SaaS',
+        'SubscriptionPlan'           => 'Forfait / Plan SaaS',
+        'PlatformDiscount'           => 'Promotion / Remise',
+        'Invoice'                    => 'Facture Plateforme',
+        'PlatformFeeRule'            => 'Règle de commission',
+        'Commission'                 => 'Commission MLM',
+        'CommissionPayment'          => 'Paiement commission',
+        'PlatformCashSession'        => 'Session de caisse (Plateforme)',
+        'PlatformCashRegister'       => 'Caisse centrale (Plateforme)',
+        'PlatformFinancialOperation' => 'Opération Grand Livre',
+        'PlatformExpense'            => 'Dépense Plateforme',
+        'PlatformBranch'             => 'Direction / Succursale Plateforme',
+        'City'                       => 'Ville / Escale',
+        'Currency'                   => 'Devise internationale',
     ];
+
 
     public function translateAction(string $action): string
     {
@@ -145,6 +163,7 @@ final class AuditLogger
                 'id'           => $log->getId(),
                 'user_name'    => $user instanceof User ? ($user->getFullName() ?: $user->getEmail()) : 'Système / Anonyme',
                 'user_email'   => $user?->getEmail() ?? '-',
+                'agency_name'  => $user?->getAgency()?->getName(),
                 'action'       => $actVal,
                 'action_label' => $this->translateAction($actVal),
                 'entityName'   => $entVal,
@@ -161,6 +180,7 @@ final class AuditLogger
 
         return $out;
     }
+
 
 
 
@@ -230,24 +250,110 @@ final class AuditLogger
     }
 
     /**
-     * Retourne les logs d'audit formatés pour la console Plateforme.
+     * Retourne les logs d'audit formatés et filtrés pour la console Plateforme (Top 50 par défaut, 200 avec filtre).
      *
-     * @return list<array<string, mixed>>
+     * @param array{scope?: ?string, user?: ?User, action?: ?string, entity?: ?string, date_from?: ?string, date_to?: ?string} $filters
+     * @return array{
+     *     logs: list<array<string, mixed>>,
+     *     action_choices: array<string, string>,
+     *     entity_choices: array<string, string>,
+     *     has_filters: bool
+     * }
      */
-    public function listPlatformLogs(int $limit = 200): array
+    public function listPlatformLogs(array $filters = []): array
     {
+        $scopeFilter = trim((string) ($filters['scope'] ?? ''));
+        $userFilter = $filters['user'] ?? null;
+        $actionFilter = trim((string) ($filters['action'] ?? ''));
+        $entityFilter = trim((string) ($filters['entity'] ?? ''));
+        $fromFilter = trim((string) ($filters['date_from'] ?? ''));
+        $toFilter = trim((string) ($filters['date_to'] ?? ''));
+
+        $hasFilters = '' !== $scopeFilter || ($userFilter instanceof User) || '' !== $actionFilter || '' !== $entityFilter || '' !== $fromFilter || '' !== $toFilter;
+
+        $qb = $this->em->createQueryBuilder()
+            ->select('a', 'u', 'ag')
+            ->from(AuditLog::class, 'a')
+            ->leftJoin('a.user', 'u')
+            ->leftJoin('u.agency', 'ag')
+            ->orderBy('a.createdAt', 'DESC')
+            ->addOrderBy('a.id', 'DESC')
+            ->setMaxResults($hasFilters ? 200 : 50);
+
+        if ('platform' === $scopeFilter) {
+            $qb->andWhere('u.userType = :uType')->setParameter('uType', \App\Enum\UserType::Platform);
+        } elseif ('agency' === $scopeFilter) {
+            $qb->andWhere('u.userType = :uType')->setParameter('uType', \App\Enum\UserType::Agency);
+        }
+
+        if ($userFilter instanceof User) {
+            $qb->andWhere('a.user = :u')->setParameter('u', $userFilter);
+        }
+        if ('' !== $actionFilter && null !== ($enumAction = AuditAction::tryFrom($actionFilter))) {
+            $qb->andWhere('a.action = :act')->setParameter('act', $enumAction);
+        }
+        if ('' !== $entityFilter) {
+            $qb->andWhere('a.entityName = :ent')->setParameter('ent', $entityFilter);
+        }
+        if ('' !== $fromFilter && ($from = \DateTimeImmutable::createFromFormat('Y-m-d', $fromFilter))) {
+            $qb->andWhere('a.createdAt >= :from')->setParameter('from', $from->setTime(0, 0, 0));
+        }
+        if ('' !== $toFilter && ($to = \DateTimeImmutable::createFromFormat('Y-m-d', $toFilter))) {
+            $qb->andWhere('a.createdAt < :to')->setParameter('to', $to->modify('+1 day')->setTime(0, 0, 0));
+        }
+
         /** @var list<AuditLog> $logs */
-        $logs = $this->em->createQueryBuilder()
+        $logs = $qb->getQuery()->getResult();
+
+        $actionChoices = [];
+        foreach (AuditAction::cases() as $act) {
+            $actionChoices[$act->value] = $this->translateAction($act->value);
+        }
+
+        $entityRows = $this->em->createQueryBuilder()
+            ->select('DISTINCT al.entityName AS name')
+            ->from(AuditLog::class, 'al')
+            ->orderBy('al.entityName', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        $entityChoices = [];
+        foreach (array_column($entityRows, 'name') as $ent) {
+            $entityChoices[(string) $ent] = $this->translateEntity((string) $ent);
+        }
+
+        return [
+            'logs'           => $this->formatLogs($logs),
+            'action_choices' => $actionChoices,
+            'entity_choices' => $entityChoices,
+            'has_filters'    => $hasFilters,
+        ];
+    }
+
+
+    /**
+     * Retourne une entrée d'audit formatée pour inspection détaillée.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findPlatformAuditLog(int $id): ?array
+    {
+        $log = $this->em->createQueryBuilder()
             ->select('a', 'u')
             ->from(AuditLog::class, 'a')
             ->leftJoin('a.user', 'u')
-            ->orderBy('a.createdAt', 'DESC')
-            ->setMaxResults($limit)
+            ->andWhere('a.id = :id')
+            ->setParameter('id', $id)
             ->getQuery()
-            ->getResult();
+            ->getOneOrNullResult();
 
-        return $this->formatLogs($logs);
+        if (!$log instanceof AuditLog) {
+            return null;
+        }
+
+        return $this->formatLogs([$log])[0];
     }
+
 
 
 
