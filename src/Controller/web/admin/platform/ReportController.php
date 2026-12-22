@@ -1,48 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller\web\admin\platform;
 
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use App\Controller\web\admin\AbstractAdminController;
+use App\Enum\Scope;
+use App\Service\PlatformFinancialReportService;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
-final class ReportController extends AbstractController
+final class ReportController extends AbstractAdminController
 {
+    public function __construct(
+        private readonly PlatformFinancialReportService $reportService,
+    ) {}
 
-    /**
-     * REPORT : CONSOLIDATION ANALYTIQUE DES REVENUS ET CHARGES DU SAAS [MCD 34/44/45]
-     */
-    // src/Controller/Admin/Platform/PlatformReportController.php
+    protected function scope(): Scope
+    {
+        return Scope::Platform;
+    }
 
     #[Route('/admin/platform/reports/finance', name: 'admin_platform_report_finance', methods: ['GET'])]
-    public function financeReport(\Symfony\Component\HttpFoundation\Request $request): Response
+    public function financeReport(Request $request): Response
     {
-        // Interception dynamique des filtres de dates (par défaut, le mois de septembre 2026 complet)
-        $startDate = $request->query->get('start_date') ? new \DateTime($request->query->get('start_date')) : new \DateTime('2026-09-01');
-        $endDate = $request->query->get('end_date') ? new \DateTime($request->query->get('end_date')) : new \DateTime('2026-09-30');
+        $this->denyAccessUnlessGranted('report.view');
+        $this->actor();
 
-        // Synthèse globale sur cette période spécifique
-        $summary = [
-            'total_subscriptions' => 3125.00,
-            'total_fees' => 1725.00,
-            'total_expenses' => 1240.00
-        ];
+        $now = new \DateTimeImmutable();
+        $defaultStart = $now->modify('first day of this month');
+        $defaultEnd = $now->modify('last day of this month');
 
-        // Compilation du cours chronologique jour après jour (Simulation BDD platformFinancialOperation) [MCD 45]
-        $timelineRecords = [
-            ['date' => new \DateTime('2026-09-01'), 'subscriptions' => 500.00, 'fees' => 250.00, 'expenses' => 0.00, 'net' => 750.00],
-            ['date' => new \DateTime('2026-09-07'), 'subscriptions' => 250.00, 'fees' => 310.00, 'expenses' => 110.00, 'net' => 450.00],
-            ['date' => new \DateTime('2026-09-14'), 'subscriptions' => 1250.00, 'fees' => 280.00, 'expenses' => 880.00, 'net' => 650.00],
-            ['date' => new \DateTime('2026-09-21'), 'subscriptions' => 750.00, 'fees' => 440.00, 'expenses' => 0.00, 'net' => 1190.00],
-            ['date' => new \DateTime('2026-09-28'), 'subscriptions' => 375.00, 'fees' => 445.00, 'expenses' => 250.00, 'net' => 570.00],
-        ];
+        $rawStart = trim((string) $request->query->get('start_date', ''));
+        $rawEnd = trim((string) $request->query->get('end_date', ''));
+
+        $startDate = ('' !== $rawStart && false !== ($parsedStart = \DateTimeImmutable::createFromFormat('Y-m-d', $rawStart)))
+            ? $parsedStart
+            : $defaultStart;
+        $endDate = ('' !== $rawEnd && false !== ($parsedEnd = \DateTimeImmutable::createFromFormat('Y-m-d', $rawEnd)))
+            ? $parsedEnd
+            : $defaultEnd;
+
+        if ($endDate < $startDate) {
+            [$startDate, $endDate] = [$endDate, $startDate];
+        }
+
+        $report = $this->reportService->buildFinanceReport($startDate, $endDate);
 
         return $this->render('admin/platform/report/finance.html.twig', [
             'page' => 'report',
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'summary' => $summary,
-            'timeline_records' => $timelineRecords
-        ]);
+        ] + $report);
     }
 }
