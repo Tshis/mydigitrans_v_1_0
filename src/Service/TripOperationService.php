@@ -83,10 +83,22 @@ final class TripOperationService
         $statusValue = $trip->getStatus()->value;
         [$statusLabel, $badgeClass] = self::STATUS_META[$statusValue] ?? [$statusValue, 'badge-info-status'];
 
+        $isOverdue = false;
+        if (
+            \in_array($trip->getStatus(), [TripStatus::Scheduled, TripStatus::Boarding], true)
+            && null !== $trip->getDepartureDate()
+            && null !== $trip->getDepartureTime()
+        ) {
+            $depAt = \DateTimeImmutable::createFromInterface($trip->getDepartureDate())
+                ->setTime((int) $trip->getDepartureTime()->format('H'), (int) $trip->getDepartureTime()->format('i'));
+            $isOverdue = $depAt < new \DateTimeImmutable();
+        }
+
         return [
             'trip' => [
                 'id'              => $trip->getId(),
                 'code'            => (string) $trip->getCode(),
+                'isOverdue'       => $isOverdue,
                 'tripNumber'      => strtoupper((string) $trip->getCode()),
                 'route'           => (string) $route?->getName(),
                 'via'             => [] !== $viaCities ? implode(', ', $viaCities) : null,
@@ -123,7 +135,6 @@ final class TripOperationService
         $passengers = [];
         $now = new \DateTimeImmutable();
 
-        // 1. Billets payés/actifs émis sur ce voyage
         /** @var list<Ticket> $tickets */
         $tickets = $this->em->createQueryBuilder()
             ->select('tk', 'ts', 's', 'res', 'dep', 'arr')
@@ -159,7 +170,6 @@ final class TripOperationService
             ];
         }
 
-        // 2. Sièges réservés en attente de paiement (guichet Reserved + retenues publiques Held en cours)
         foreach ($trip->getTripSeats() as $ts) {
             $seat = $ts->getSeat();
             $res  = $ts->getReservation();
@@ -176,7 +186,7 @@ final class TripOperationService
                     'seat'          => (string) $seat->getSeatLabel(),
                     'category'      => SeatType::Vip === $seat->getType() ? 'VIP' : 'Std',
                     'name'          => $client?->getFullName() ?? 'Client réservé',
-                    'route_segment' => sprintf('%s → %s', $res->getDepartureStop()?->getCity() ?? '-', $res->getArrivalStop()?->getCity() ?? '-'),
+                    'route_segment' => sprintf('%s → %s', $res->getDepartureStop()?->getCity()?->getName() ?? '-', $res->getArrivalStop()?->getCity()?->getName() ?? '-'),
                     'phone'         => $client?->getPhone() ?? '-',
                     'status'        => 'pending',
                 ];
@@ -187,6 +197,7 @@ final class TripOperationService
 
         return $passengers;
     }
+
 
 
 

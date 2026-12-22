@@ -9,7 +9,7 @@ use App\Entity\Trip;
 use App\Entity\User;
 use App\Enum\TripStatus;
 use App\Exception\TripPlanningException;
-use App\Form\TripPlanningType;
+use App\Form\agency\TripPlanningType;
 use App\Service\AgencyTripListing;
 use App\Service\TripOperationService;
 use App\Service\TripPlanningService;
@@ -29,10 +29,13 @@ final class TripController extends AbstractController
 {
     public function __construct(
         private readonly TripOperationService $tripOperationService,
+        private readonly \Doctrine\ORM\EntityManagerInterface $em,
     ) {}
 
+
+
     /**
-     * LISTE DES VOYAGES : statistiques et filtres (date exacte, ligne, état opérationnel).
+     * LISTE DES VOYAGES : statistiques et filtres (date exacte, ligne autocomplete, état opérationnel).
      */
     #[Route('/admin/agency/trips', name: 'admin_agency_trip_index', methods: ['GET'])]
     public function index(Request $request, AgencyTripListing $listing): Response
@@ -43,26 +46,38 @@ final class TripController extends AbstractController
         $branch = AgencyTripListing::scopeBranch($user);
         $now = new \DateTimeImmutable();
 
+        $routeFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('filter_route', \App\Form\agency\AgencyRouteAutocompleteField::class, [
+                'label'    => 'Filtrer par Ligne / Itinéraire',
+                'required' => false,
+            ])
+            ->getForm();
+        $routeFilterForm->handleRequest($request);
+
+        /** @var \App\Entity\Route|null $selectedRoute */
+        $selectedRoute = $routeFilterForm->get('filter_route')->getData();
+
         $filters = [
             'date'   => $this->parseDate($request->query->get('filter_date')),
-            'route'  => ctype_digit((string) $request->query->get('filter_route')) ? (int) $request->query->get('filter_route') : null,
+            'route'  => $selectedRoute?->getId(),
             'status' => \array_key_exists((string) $request->query->get('filter_status'), AgencyTripListing::STATUS_FILTERS)
                 ? (string) $request->query->get('filter_status')
                 : null,
         ];
 
         return $this->render('admin/agency/trip/index.html.twig', [
-            'page'          => 'trip',
-            'stats'         => $listing->stats($agency, $branch, $now),
-            'trips'         => $listing->search($agency, $branch, $filters, $now),
-            'route_options' => $listing->routeOptions($agency),
-            'filters'       => [
+            'page'              => 'trip',
+            'stats'             => $listing->stats($agency, $branch, $now),
+            'trips'             => $listing->search($agency, $branch, $filters, $now),
+            'route_filter_form' => $routeFilterForm->createView(),
+            'filters'           => [
                 'date'   => $filters['date']?->format('Y-m-d') ?? '',
                 'route'  => $filters['route'],
                 'status' => $filters['status'] ?? '',
             ],
         ]);
     }
+
 
     /**
      * PLANIFICATION D'UN VOYAGE : crée le voyage et, en cascade, tous les sièges du bus.
@@ -361,15 +376,24 @@ final class TripController extends AbstractController
         }
         return $trip;
     }
+
     private function agencyUser(): User
     {
         $this->denyAccessUnlessGranted('IS_AUTHENTICATED_FULLY');
-        $user = $this->getUser();
+        $sessionUser = $this->getUser();
+        $user = ($sessionUser instanceof User && null !== $sessionUser->getId())
+            ? ($this->em->find(User::class, (int) $sessionUser->getId()) ?? $sessionUser)
+            : $sessionUser;
+
+
         if (!$user instanceof User || null === $user->getAgency()) {
             throw $this->createAccessDeniedException('Aucune agence n\'est associée à ce compte.');
         }
+
         return $user;
     }
+
+
     private function parseDate(mixed $value): ?\DateTimeImmutable
     {
         if (!\is_string($value) || '' === $value) {

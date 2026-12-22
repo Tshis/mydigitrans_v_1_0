@@ -36,56 +36,96 @@ final class TripPlanningService
 
     public function __construct(private readonly EntityManagerInterface $em) {}
 
+
     /**
      * @throws TripPlanningException
      */
     public function plan(TripPlanningData $data, User $creator): Trip
     {
-        return $this->em->wrapInTransaction(function () use ($data, $creator): Trip {
-            $agency = $creator->getAgency() ?? throw new TripPlanningException([TripPlanningException::GLOBAL => 'Votre compte n\'est rattaché à aucune agence.']);
-            $route = $data->route;
-            $bus = $data->bus;
-            $driver = $data->driver;
-            $departureAt = $data->departureAt();
-            $arrivalAt = $data->arrivalAt();
+        $managedCreator = null !== $creator->getId()
+            ? ($this->em->find(User::class, (int) $creator->getId()) ?? $creator)
+            : $creator;
 
-            if (null === $route || null === $bus || null === $driver || null === $departureAt || null === $arrivalAt) {
-                throw new TripPlanningException([TripPlanningException::GLOBAL => 'Le formulaire est incomplet.']);
+        $agency = $managedCreator->getAgency() ?? throw new TripPlanningException([TripPlanningException::GLOBAL => 'Votre compte n\'est rattaché à aucune agence.']);
+        $route = $data->route;
+        $bus = $data->bus;
+        $driver = $data->driver;
+        $departureAt = $data->departureAt();
+        $arrivalAt = $data->arrivalAt();
+
+        if (null === $route || null === $bus || null === $driver || null === $departureAt || null === $arrivalAt) {
+            throw new TripPlanningException([TripPlanningException::GLOBAL => 'Le formulaire est incomplet.']);
+        }
+
+        $errors = [];
+
+        if ($route->getAgency()?->getId() !== $agency->getId()) {
+            $errors['route_id'] = 'Cette ligne n\'appartient pas à votre agence.';
+        }
+        if ($bus->getAgency()?->getId() !== $agency->getId()) {
+            $errors['bus_id'] = 'Ce bus n\'appartient pas à votre agence.';
+        }
+        if (BusStatus::Active !== $bus->getStatus()) {
+            $errors['bus_id'] = 'Ce bus n\'est pas actif et ne peut pas être planifié.';
+        }
+
+        $errors += $this->conflicts($data, $departureAt, $arrivalAt);
+
+        if ($bus->getSeats()->isEmpty()) {
+            $errors['bus_id'] ??= 'Ce bus n\'a aucun siège : le gabarit du bus doit d\'abord générer ses sièges.';
+        }
+        if (null !== $data->departureBranch && $data->departureBranch->getAgency()?->getId() !== $agency->getId()) {
+            $errors['departureBranch'] = 'Cette gare d\'embarquement n\'appartient pas à votre agence.';
+        }
+        if (null !== $data->arrivalBranch && $data->arrivalBranch->getAgency()?->getId() !== $agency->getId()) {
+            $errors['arrivalBranch'] = 'Cette gare de débarquement n\'appartient pas à votre agence.';
+        }
+
+        $stopsByCityId = [];
+        foreach ($route->getRouteStops() as $stop) {
+            if ($stop->isActive() && null !== $stop->getCity()?->getId()) {
+                $stopsByCityId[(int) $stop->getCity()->getId()] = $stop->getStopOrder();
             }
+        }
 
-            $errors = [];
-
-            // Défense en profondeur : le formulaire ne propose déjà que les éléments de l'agence.
-            if ($route->getAgency()?->getId() !== $agency->getId()) {
-                $errors['route_id'] = 'Cette ligne n\'appartient pas à votre agence.';
+        $depOrder = null;
+        if (null !== $data->departureBranch) {
+            $depCityId = (int) ($data->departureBranch->getCity()?->getId() ?? 0);
+            if (!isset($stopsByCityId[$depCityId])) {
+                $errors['departureBranch'] = sprintf(
+                    'La ville de cette gare (%s) ne figure pas parmi les arrêts actifs de la ligne %s.',
+                    $data->departureBranch->getCity()?->getName() ?? '-',
+                    $route->getName()
+                );
+            } else {
+                $depOrder = $stopsByCityId[$depCityId];
             }
-            if ($bus->getAgency()?->getId() !== $agency->getId()) {
-                $errors['bus_id'] = 'Ce bus n\'appartient pas à votre agence.';
+        }
+
+        $arrOrder = null;
+        if (null !== $data->arrivalBranch) {
+            $arrCityId = (int) ($data->arrivalBranch->getCity()?->getId() ?? 0);
+            if (!isset($stopsByCityId[$arrCityId])) {
+                $errors['arrivalBranch'] = sprintf(
+                    'La ville de cette gare (%s) ne figure pas parmi les arrêts actifs de la ligne %s.',
+                    $data->arrivalBranch->getCity()?->getName() ?? '-',
+                    $route->getName()
+                );
+            } else {
+                $arrOrder = $stopsByCityId[$arrCityId];
             }
+        }
 
-            if (BusStatus::Active !== $bus->getStatus()) {
-                $errors['bus_id'] = 'Ce bus n\'est pas actif et ne peut pas être planifié.';
-            }
-
-
-            $errors += $this->conflicts($data, $departureAt, $arrivalAt);
-
-            if ($bus->getSeats()->isEmpty()) {
-                $errors['bus_id'] ??= 'Ce bus n\'a aucun siège : le gabarit du bus doit d\'abord générer ses sièges.';
-            }
-
-            if (null !== $data->departureBranch && $data->departureBranch->getAgency()?->getId() !== $agency->getId()) {
-                $errors['departureBranch'] = 'Cette gare d\'embarquement n\'appartient pas à votre agence.';
-            }
-            if (null !== $data->arrivalBranch && $data->arrivalBranch->getAgency()?->getId() !== $agency->getId()) {
-                $errors['arrivalBranch'] = 'Cette gare de débarquement n\'appartient pas à votre agence.';
-            }
+        if (null !== $depOrder && null !== $arrOrder && $depOrder >= $arrOrder) {
+            $errors['arrivalBranch'] = 'La gare de débarquement doit se situer après la gare d\'embarquement dans le sens de la ligne.';
+        }
 
 
-            if ([] !== $errors) {
-                throw new TripPlanningException($errors);
-            }
+        if ([] !== $errors) {
+            throw new TripPlanningException($errors);
+        }
 
+        return $this->em->wrapInTransaction(function () use ($agency, $route, $bus, $driver, $data, $departureAt, $managedCreator): Trip {
             $trip = (new Trip())
                 ->setRoute($route)
                 ->setBus($bus)
@@ -100,11 +140,10 @@ final class TripPlanningService
                 ->setStatus(TripStatus::Scheduled)
                 ->setCode($this->nextCode($agency, $departureAt))
                 ->setSlug($this->uniqueSlug((string) $route->getName(), $departureAt))
-                ->setCreatedBy($creator);
+                ->setCreatedBy($managedCreator);
 
             $this->em->persist($trip);
 
-            // Génération en cascade : un siège de voyage par siège du bus, jamais deux fois le même (unicité trip + seat).
             foreach ($bus->getSeats() as $seat) {
                 $blocked = \in_array($seat->getType(), [SeatType::Driver, SeatType::Wc], true);
 
@@ -118,6 +157,8 @@ final class TripPlanningService
             return $trip;
         });
     }
+
+
 
     /**
      * Le bus, le chauffeur et le convoyeur ne peuvent pas être sur deux voyages qui se chevauchent.

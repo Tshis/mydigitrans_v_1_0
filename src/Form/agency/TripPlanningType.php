@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Form;
+namespace App\Form\agency;
 
 use App\Dto\admin\agency\TripPlanningData;
 use App\Entity\Agency;

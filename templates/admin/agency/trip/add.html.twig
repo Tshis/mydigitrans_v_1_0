@@ -175,4 +175,22 @@
 		<input type="hidden" name="_token" value="{{ csrf_token('trip_plan_add') }}">
 		{{ form_end(form, {render_rest: false}) }}
 	</div>
+
+
+	<div id="tripAlertModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-danger mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Erreur de Cohérence Horaire
+			</h3>
+			<p id="tripAlertMessage" class="text-size-13 mb-20">
+				La date et l'heure d'arrivée doivent être postérieures à celles du départ du bus.
+			</p>
+			<div class="field-button-right">
+				<button type="button" id="tripAlertCloseBtn" class="btn-refined btn-primary-gradient">
+					<i class="fa-solid fa-check"></i> Compris
+				</button>
+			</div>
+		</div>
+	</div>
+
 {% endblock %}

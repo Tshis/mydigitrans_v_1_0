@@ -37,33 +37,6 @@ final class CityAutocompleteField extends AbstractType
                 return sprintf('%s%s — %s [%s]', $c->getName(), $region, $country, $c->getCode());
             },
             'filter_query' => RelevanceFilter::create(['name', 'code']),
-            /* 'filter_query' => static function (QueryBuilder $qb, string $query, EntityRepository $repo): void {
-                $alias = $qb->getRootAliases()[0];
-                $query = mb_strtolower(trim($query));
-
-                if ('' === $query) {
-                    // Suggestions au focus : villes actives, RDC d'abord
-                    $qb->andWhere($alias . '.status = :active')
-                        ->setParameter('active', ActiveStatus::Active)
-                        ->addSelect(sprintf("CASE WHEN %s.countryCode = 'CD' THEN 0 ELSE 1 END AS HIDDEN countryRank", $alias))
-                        ->orderBy('countryRank', 'ASC')
-                        ->addOrderBy($alias . '.name', 'ASC');
-                    return;
-                }
-
-                $qb->andWhere(sprintf('LOWER(%1$s.name) LIKE :q OR LOWER(%1$s.code) LIKE :q', $alias))
-                    ->setParameter('q', '%' . $query . '%')
-                    ->setParameter('exact', $query)
-                    ->setParameter('starts', $query . '%')
-                    ->addSelect(sprintf(
-                        'CASE WHEN LOWER(%1$s.name) = :exact THEN 0
-                      WHEN LOWER(%1$s.name) LIKE :starts THEN 1
-                      ELSE 2 END AS HIDDEN relevance',
-                        $alias
-                    ))
-                    ->orderBy('relevance', 'ASC')
-                    ->addOrderBy($alias . '.name', 'ASC');
-            }, */
         ]);
     }
 

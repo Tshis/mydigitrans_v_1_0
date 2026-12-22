@@ -23,11 +23,14 @@
 	{{ form_start(searchForm) }}
 
 	<div class="field mb-10">
+		{{ form_label(searchForm.departure, null, {'label_attr': {'class': 'text-left'}}) }}
 		{{ form_widget(searchForm.departure) }}
 		{{ form_errors(searchForm.departure) }}
 	</div>
 
+
 	<div class="field mb-10">
+		{{ form_label(searchForm.arrival, null, {'label_attr': {'class': 'text-left'}}) }}
 		{{ form_widget(searchForm.arrival, {id: 'destination'}) }}
 		{{ form_errors(searchForm.arrival) }}
 	</div>
@@ -55,18 +58,20 @@
 	<div class="field-group">
 
 		<div class="field">
-			{{ form_widget(searchForm.departure) }}
+			{{ form_widget(searchForm.departure, {'attr': {'class': 'input-trajet'}}) }}
 			{{ form_errors(searchForm.departure) }}
 		</div>
+
 
 		<div class="field">
 			<button type="button" class="swap-btn" onclick="swapCities()">⇄</button>
 		</div>
 
 		<div class="field">
-			{{ form_widget(searchForm.arrival, {id: 'destination'}) }}
+			{{ form_widget(searchForm.arrival, {'attr': {'class': 'input-trajet', 'id': 'destination'}}) }}
 			{{ form_errors(searchForm.arrival) }}
 		</div>
+
 
 	</div>
 	<!--departure - destination-->

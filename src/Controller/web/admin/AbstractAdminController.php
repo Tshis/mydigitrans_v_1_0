@@ -44,6 +44,7 @@ abstract class AbstractAdminController extends AbstractController
             ? ($this->adminEm->find(User::class, (int) $sessionUser->getId()) ?? $sessionUser)
             : $sessionUser;
 
+
         if (
             !$actor instanceof User
             || PermissionResolver::scopeOf($actor) !== $this->scope()

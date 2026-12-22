@@ -53,6 +53,15 @@
 		</header>
 
 		{# --- BARRE DE PILOTAGE DU STATUT (WORKFLOW) --- #}
+		{% if trip.isOverdue %}
+			<div class="subscription-status-banner is-warning mb-20">
+				<p>
+					<strong><i class="fa-solid fa-triangle-exclamation"></i> Départ dépassé :</strong>
+					L'heure prévue de départ ({{ trip.departureDate|date('d/m/Y') }} à {{ trip.departureTime }}) est dépassée. Veuillez régulariser l'état de ce voyage en le faisant partir/terminer ou en l'annulant.
+				</p>
+			</div>
+		{% endif %}
+
 		{% set stepOrder = {'scheduled': 1, 'boarding': 2, 'departed': 3, 'arrived': 4, 'cancelled': 0} %}
 		{% set currentStep = stepOrder[trip.status]|default(0) %}
 
@@ -112,6 +121,18 @@
 							</button>
 						</form>
 					{% endif %}
+
+					{% if trip.isOverdue and trip.status in ['scheduled', 'boarding'] %}
+						<form method="POST" action="{{ path('admin_agency_trip_status', {'code': trip.code}) }}" class="inline-form">
+							<input type="hidden" name="_token" value="{{ csrf_token('trip_status_' ~ trip.code) }}">
+							<input type="hidden" name="target_status" value="arrived">
+							<button type="submit" class="btn btn-success-action">
+								<i class="fa-solid fa-flag-checkered"></i>
+								Régulariser (Terminer le voyage)
+							</button>
+						</form>
+					{% endif %}
+
 
 					{% if trip.status in ['scheduled', 'boarding'] %}
 						<button type="button" class="btn btn-danger-action" id="open-cancel-trip-modal">

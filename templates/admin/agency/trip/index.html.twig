@@ -1,21 +1,23 @@
 {# templates/admin/agency/trip/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+	{{ importmap('app') }}
+{% endblock %}
+
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
 {% endblock %}
 
 {% block body %}
-	<div
-		class="admin-trip-wrapper container"
-	>
+	<div class="admin-trip-wrapper container">
 
 		{% for message in app.flashes('success') %}
 			<div class="notice-box-info mt-20"><p><i class="fa-solid fa-circle-check"></i> {{ message }}</p></div>
 		{% endfor %}
 
-		{# --- EN-TÊTE DE LA PAGE --- #}
 		<header class="header-refined my-30">
 			<div class="header-left">
 				<div class="breadcrumb-mini">
@@ -38,10 +40,8 @@
 					</a>
 				</div>
 			{% endif %}
-			
 		</header>
 
-		{# --- CARTES DE STATISTIQUES --- #}
 		<div class="stats-overview-grid">
 			<div class="stat-card">
 				<div class="stat-icon stat-icon--primary">
@@ -58,50 +58,40 @@
 					<i class="fa-solid fa-bus"></i>
 				</div>
 				<div class="stat-details">
-					<span class="stat-label">En Embarquement</span>
+					<span class="stat-label">En Embarquement / Route</span>
 					<strong class="stat-value">{{ stats.boarding }}</strong>
 				</div>
 			</div>
 
 			<div class="stat-card">
 				<div class="stat-icon stat-icon--danger">
-					<i class="fa-solid fa-circle-check"></i>
+					<i class="fa-solid fa-triangle-exclamation"></i>
 				</div>
 				<div class="stat-details">
-					<span class="stat-label">Voyages Terminés</span>
-					<strong class="stat-value">{{ stats.completed }}</strong>
+					<span class="stat-label">Départs Dépassés</span>
+					<strong class="stat-value">{{ stats.overdue }}</strong>
 				</div>
 			</div>
 		</div>
 
-		{# --- ZONE DE RECHERCHE ET DE FILTRE AVANCÉ (3 CHAMPS CORRIGÉ) --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="{{ path('admin_agency_trip_index') }}" method="GET">
-				<div
-					class="field-group"
-				>
-					{# Champ 1 : Date #}
+			{{ form_start(route_filter_form, {'action': path('admin_agency_trip_index'), 'method': 'GET'}) }}
+				<div class="field-group">
 					<div class="field">
 						<label class="admin-bus-layout-add-label">Rechercher par date exacte</label>
 						<input type="date" name="filter_date" class="admin-bus-layout-add-input" value="{{ filters.date }}">
 					</div>
 
-					{# NOUVEAU - Champ 2 : Ligne Commerciale / Itinéraire #}
 					<div class="field">
-						<label class="admin-bus-layout-add-label">Filtrer par Ligne / Itinéraire</label>
-						<select name="filter_route" class="admin-bus-layout-add-select">
-							<option value="">-- Toutes les lignes commerciales --</option>
-							{% for r in route_options %}
-								<option value="{{ r.id }}" {{ filters.route == r.id ? 'selected' : '' }}>{{ r.label }}</option>
-							{% endfor %}
-						</select>
+						{{ form_label(route_filter_form.filter_route, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+						{{ form_widget(route_filter_form.filter_route) }}
 					</div>
 
-					{# Champ 3 : État opérationnel #}
 					<div class="field">
 						<label class="admin-bus-layout-add-label">Filtrer par état opérationnel</label>
 						<select name="filter_status" class="admin-bus-layout-add-select">
-							<option value="">-- Tous les états --</option>
+							<option value="">-- Voyages actifs (Par défaut) --</option>
+							<option value="overdue" {{ filters.status == 'overdue' ? 'selected' : '' }}>Départs dépassés (À régulariser)</option>
 							<option value="scheduled" {{ filters.status == 'scheduled' ? 'selected' : '' }}>Planifiés (Futurs)</option>
 							<option value="boarding" {{ filters.status == 'boarding' ? 'selected' : '' }}>En Embarquement</option>
 							<option value="departed" {{ filters.status == 'departed' ? 'selected' : '' }}>En route</option>
@@ -111,25 +101,28 @@
 					</div>
 				</div>
 				<div class="field-button-right mt-10">
+					{% if filters.date or filters.route or filters.status %}
+						<a href="{{ path('admin_agency_trip_index') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn-refined btn-dark-gradient">
 						<i class="fa-solid fa-magnifying-glass"></i>
 						Rechercher...
 					</button>
 				</div>
-			</form>
+			{{ form_end(route_filter_form) }}
 		</div>
 
-		{# --- TABLEAU DES DONNÉES DATATABLE AVEC SCROLL RESPONSIVE --- #}
+
 		<div class="table-responsive-wrapper">
 			<table class="table table-scrollable table-striped js-datatable">
 				<thead>
 					<tr>
-						<th>Date & Départ</th>
+						<th>Date &amp; Départ</th>
 						<th>Ligne / Itinéraire</th>
 						<th>Véhicule / Équipage</th>
 						<th>Remplissage</th>
 						<th>Statut</th>
-						<th>Actions</th>
+						<th class="text-right">Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -157,6 +150,9 @@
 							</td>
 							<td>
 								<span class="{{ trip.badge }}">{{ trip.status_label }}</span>
+								{% if trip.is_overdue %}
+									<span class="badge badge-danger-status mt-5">Départ dépassé</span>
+								{% endif %}
 							</td>
 							<td class="text-right">
 								<div class="action-group-refined">
@@ -173,7 +169,10 @@
 									</a>
 								</div>
 							</td>
-
+						</tr>
+					{% else %}
+						<tr>
+							<td colspan="6" class="text-center text-gray italic py-20">Aucun voyage trouvé pour ces critères.</td>
 						</tr>
 					{% endfor %}
 				</tbody>

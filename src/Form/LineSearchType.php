@@ -20,11 +20,11 @@ class LineSearchType extends AbstractType
     {
         $builder
             ->add('departure', ActiveCityAutocompleteField::class, [
-                'label'       => false,
+                'label'       => 'Ville de depart',
                 'placeholder' => 'Ville de départ',
             ])
             ->add('arrival', ActiveCityAutocompleteField::class, [
-                'label'       => false,
+                'label'       => 'Ville de destination',
                 'placeholder' => 'Destination',
             ])
             ->add('date', DateType::class, [

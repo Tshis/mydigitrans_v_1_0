@@ -36,6 +36,31 @@
                     }
                 }//swap-btn
 
+                .input-trajet{
+                    padding: 11px 14px; 
+                    border: 1px solid $mute; 
+                    border-radius: $radius-input; 
+                    background: $white; 
+                    color: $dark; 
+                    font-size: 1.3rem; 
+                    outline: none; 
+                    transition: border-color 0.2s ease;
+                    
+                    &:focus { border-color: $success; }
+    
+                    &.w-full{
+                        width: 100%;
+                    }
+                
+                    &:focus{
+                        border-width: .16rem;
+                    }    
+                
+                    &.has-error{
+                        border-color: $danger;
+                    }
+                }
+
                 &.row{
                     flex-wrap: wrap;
                 }

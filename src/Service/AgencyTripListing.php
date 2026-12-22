@@ -15,33 +15,26 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 
-/**
- * Liste des voyages d'une agence, ses statistiques et ses filtres.
- *
- * Périmètre : le siège voit tous les voyages de l'agence ; une autre succursale ne voit que ceux dont la route
- * dessert sa ville (un voyage n'est pas rattaché à une succursale dans le MCD).
- */
 final class AgencyTripListing
 {
-    /** Filtre « état opérationnel » du formulaire => statuts de voyage correspondants. */
     public const STATUS_FILTERS = [
         'scheduled' => [TripStatus::Scheduled],
-        'boarding' => [TripStatus::Boarding],
-        'departed' => [TripStatus::Departed],
+        'boarding'  => [TripStatus::Boarding],
+        'departed'  => [TripStatus::Departed],
         'completed' => [TripStatus::Arrived],
         'cancelled' => [TripStatus::Cancelled],
+        'overdue'   => [TripStatus::Scheduled, TripStatus::Boarding],
     ];
 
-    /** Libellé et classe CSS du badge de chaque statut. */
     private const STATUS_VIEW = [
         'scheduled' => ['Planifié', 'badge-info-status'],
-        'boarding' => ['Embarquement', 'badge-warning-status'],
-        'departed' => ['En route', 'badge-success-status'],
-        'arrived' => ['Terminé', 'badge-success-status'],
+        'boarding'  => ['Embarquement', 'badge-warning-status'],
+        'departed'  => ['En route', 'badge-success-status'],
+        'arrived'   => ['Terminé', 'badge-success-status'],
         'cancelled' => ['Annulé', 'badge-danger-status'],
     ];
 
-    private const WINDOW_PAST_DAYS = 7;
+    private const WINDOW_PAST_DAYS = 14;
     private const WINDOW_FUTURE_DAYS = 60;
     private const LIMIT = 500;
 
@@ -50,9 +43,6 @@ final class AgencyTripListing
         private readonly TripOccupancy $occupancy,
     ) {}
 
-    /**
-     * Succursale à laquelle limiter la vue ; null (siège) = toute l'agence.
-     */
     public static function scopeBranch(User $user): ?Branch
     {
         $branch = $user->getBranch();
@@ -61,13 +51,15 @@ final class AgencyTripListing
     }
 
     /**
-     * @return array{today: int, boarding: int, completed: int}
+     * @return array{today: int, boarding: int, completed: int, overdue: int}
      */
     public function stats(Agency $agency, ?Branch $branch, \DateTimeImmutable $now): array
     {
         $count = fn(QueryBuilder $qb): int => (int) $qb->select('COUNT(t.id)')->getQuery()->getSingleScalarResult();
 
         $today = $now->setTime(0, 0);
+        $monthStart = $now->modify('first day of this month')->setTime(0, 0);
+        $nowTime = $now->format('H:i:s');
 
         return [
             'today' => $count(
@@ -79,20 +71,28 @@ final class AgencyTripListing
             ),
             'boarding' => $count(
                 $this->scoped($agency, $branch)
-                    ->andWhere('t.status = :status')
-                    ->setParameter('status', TripStatus::Boarding->value),
+                    ->andWhere('t.status IN (:activeOps)')
+                    ->setParameter('activeOps', [TripStatus::Boarding->value, TripStatus::Departed->value]),
             ),
             'completed' => $count(
                 $this->scoped($agency, $branch)
                     ->andWhere('t.status = :status')
-                    ->setParameter('status', TripStatus::Arrived->value),
+                    ->andWhere('t.departureDate >= :mStart')
+                    ->setParameter('status', TripStatus::Arrived->value)
+                    ->setParameter('mStart', $monthStart, Types::DATE_IMMUTABLE),
+            ),
+            'overdue' => $count(
+                $this->scoped($agency, $branch)
+                    ->andWhere('t.status IN (:pendingOps)')
+                    ->andWhere('(t.departureDate < :today OR (t.departureDate = :today AND t.departureTime < :nowTime))')
+                    ->setParameter('pendingOps', [TripStatus::Scheduled->value, TripStatus::Boarding->value])
+                    ->setParameter('today', $today, Types::DATE_IMMUTABLE)
+                    ->setParameter('nowTime', $nowTime),
             ),
         ];
     }
 
     /**
-     * Lignes proposées dans le filtre.
-     *
      * @return list<array{id: int, label: string}>
      */
     public function routeOptions(Agency $agency): array
@@ -114,10 +114,7 @@ final class AgencyTripListing
     }
 
     /**
-     * Voyages correspondant aux filtres. Sans aucun filtre : de 7 jours avant à 60 jours après aujourd'hui.
-     *
      * @param array{date: ?\DateTimeImmutable, route: ?int, status: ?string} $filters
-     *
      * @return list<array<string, mixed>>
      */
     public function search(Agency $agency, ?Branch $branch, array $filters, \DateTimeImmutable $now): array
@@ -132,15 +129,24 @@ final class AgencyTripListing
         if (null !== $filters['route']) {
             $qb->andWhere('r.id = :route')->setParameter('route', $filters['route']);
         }
-        if (null !== $filters['status']) {
+        if ('overdue' === $filters['status']) {
+            $qb->andWhere('t.status IN (:overdueStatuses)')
+                ->andWhere('(t.departureDate < :todayOverdue OR (t.departureDate = :todayOverdue AND t.departureTime < :nowTimeOverdue))')
+                ->setParameter('overdueStatuses', [TripStatus::Scheduled->value, TripStatus::Boarding->value])
+                ->setParameter('todayOverdue', $now->setTime(0, 0), Types::DATE_IMMUTABLE)
+                ->setParameter('nowTimeOverdue', $now->format('H:i:s'));
+        } elseif (null !== $filters['status']) {
             $qb->andWhere('t.status IN (:statuses)')->setParameter(
                 'statuses',
                 array_map(static fn(TripStatus $s): string => $s->value, self::STATUS_FILTERS[$filters['status']]),
             );
         } else {
-            // Par défaut, les voyages annulés sont masqués de l'index principal
-            $qb->andWhere('t.status <> :excludedCancelled')
-                ->setParameter('excludedCancelled', TripStatus::Cancelled->value);
+            $qb->andWhere('t.status IN (:defaultActive)')
+                ->setParameter('defaultActive', [
+                    TripStatus::Scheduled->value,
+                    TripStatus::Boarding->value,
+                    TripStatus::Departed->value,
+                ]);
         }
 
         if (!$hasFilter) {
@@ -150,7 +156,6 @@ final class AgencyTripListing
                 ->setParameter('to', $today->modify(sprintf('+%d days', self::WINDOW_FUTURE_DAYS)), Types::DATE_IMMUTABLE);
         }
 
-        // Voyages passés ou annulés : les plus récents d'abord ; sinon les prochains départs d'abord.
         $descending = \in_array($filters['status'], ['completed', 'cancelled'], true);
         $qb->orderBy('t.departureDate', $descending ? 'DESC' : 'ASC')
             ->addOrderBy('t.departureTime', $descending ? 'DESC' : 'ASC')
@@ -171,9 +176,16 @@ final class AgencyTripListing
             $count = $seats[(int) $trip->getId()] ?? ['capacity' => 0, 'taken' => 0];
             [$label, $badge] = self::STATUS_VIEW[$trip->getStatus()->value] ?? [$trip->getStatus()->value, 'badge-info-status'];
 
+            $isOverdue = false;
+            if (\in_array($trip->getStatus(), [TripStatus::Scheduled, TripStatus::Boarding], true) && null !== $date && null !== $time) {
+                $depAt = \DateTimeImmutable::createFromInterface($date)->setTime((int) $time->format('H'), (int) $time->format('i'));
+                $isOverdue = $depAt < $now;
+            }
+
             $rows[] = [
                 'code'         => (string) $trip->getCode(),
                 'status'       => $trip->getStatus()->value,
+                'is_overdue'   => $isOverdue,
                 'date'         => $date,
                 'time'         => $time?->format('H\hi'),
                 'route'        => (string) $route?->getName(),
@@ -192,9 +204,6 @@ final class AgencyTripListing
         return $rows;
     }
 
-    /**
-     * Voyages de l'agence (avec, pour une succursale, ceux dont la route dessert sa ville).
-     */
     private function scoped(Agency $agency, ?Branch $branch): QueryBuilder
     {
         $qb = $this->em->createQueryBuilder()
@@ -214,13 +223,9 @@ final class AgencyTripListing
                 ->setParameter('city', $branch->getCity());
         }
 
-
         return $qb;
     }
 
-    /**
-     * Arrêts intermédiaires d'une route, par exemple « Kenge » pour Kinshasa → Kikwit.
-     */
     private function via(?Route $route): ?string
     {
         if (null === $route) {
@@ -229,7 +234,6 @@ final class AgencyTripListing
 
         $stops = $route->getRouteStops()->filter(static fn(RouteStop $s): bool => $s->isActive())->getValues();
         $cities = array_map(static fn(RouteStop $s): string => (string) ($s->getCity()?->getName() ?? ''), \array_slice($stops, 1, -1));
-
         return [] === $cities ? null : implode(', ', $cities);
     }
 }
