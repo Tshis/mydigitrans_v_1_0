@@ -23,7 +23,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
  */
 final class UserManagementService
 {
-    private const LIST_LIMIT = 500;
+    private const LIST_LIMIT = 50;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -53,21 +53,38 @@ final class UserManagementService
         $qb = $this->perimeter($actor)->select('u', 'b')->leftJoin('u.branch', 'b');
 
         $term = mb_strtolower(trim((string) ($filters['search'] ?? '')));
+        $branchFilter = $filters['branch'] ?? null;
+        $statusFilter = trim((string) ($filters['status'] ?? ''));
+        $hasFilters = '' !== $term || ($branchFilter instanceof Branch) || (is_string($branchFilter) && '' !== $branchFilter) || '' !== $statusFilter;
+
         if ('' !== $term) {
             $qb->andWhere("(LOWER(u.firstname) LIKE :search OR LOWER(u.lastname) LIKE :search OR LOWER(u.email) LIKE :search OR u.phone LIKE :search OR LOWER(CONCAT(u.firstname, ' ', u.lastname)) LIKE :search)")
                 ->setParameter('search', '%' . addcslashes($term, '%_\\') . '%');
         }
 
-        if (null === self::actorBranch($actor) && !empty($filters['branch'])) {
-            $qb->andWhere('b.code = :branchCode')->setParameter('branchCode', $filters['branch']);
+        if (null === self::actorBranch($actor)) {
+            if ($branchFilter instanceof Branch) {
+                $qb->andWhere('b = :branchEntity')->setParameter('branchEntity', $branchFilter);
+            } elseif (is_string($branchFilter) && '' !== $branchFilter) {
+                $qb->andWhere('b.code = :branchCode')->setParameter('branchCode', $branchFilter);
+            }
         }
 
-        if (\in_array($filters['status'] ?? null, ['active', 'inactive'], true)) {
-            $qb->andWhere('u.isActive = :active')->setParameter('active', 'active' === $filters['status']);
+        if (\in_array($statusFilter, ['active', 'inactive'], true)) {
+            $qb->andWhere('u.isActive = :active')->setParameter('active', 'active' === $statusFilter);
+        } elseif (!$hasFilters) {
+            // Par défaut (sans filtre) : uniquement les 50 premiers agents actifs triés par nom
+            $qb->andWhere('u.isActive = :defaultActive')->setParameter('defaultActive', true);
         }
 
         /** @var list<User> $users */
-        $users = $qb->orderBy('u.lastname', 'ASC')->addOrderBy('u.firstname', 'ASC')->setMaxResults(self::LIST_LIMIT)->getQuery()->getResult();
+        $users = $qb
+            ->orderBy('u.lastname', 'ASC')
+            ->addOrderBy('u.firstname', 'ASC')
+            ->setMaxResults($hasFilters ? 200 : self::LIST_LIMIT)
+            ->getQuery()
+            ->getResult();
+
         $assignments = $this->currentAssignments($users);
 
         $rows = [];
@@ -76,28 +93,29 @@ final class UserManagementService
             $role = $assignment?->getRole();
 
             $rows[] = [
-                'firstname' => (string) $user->getFirstname(),
-                'lastname' => (string) $user->getLastname(),
-                'phone' => (string) $user->getPhone(),
-                'email' => (string) $user->getEmail(),
-                'isActive' => $user->isActive(),
-                'isOnline' => $user->isOnline(),
+                'firstname'   => (string) $user->getFirstname(),
+                'lastname'    => (string) $user->getLastname(),
+                'phone'       => (string) $user->getPhone(),
+                'email'       => (string) $user->getEmail(),
+                'isActive'    => $user->isActive(),
+                'isOnline'    => $user->isOnline(),
                 'lastLoginAt' => $user->getLastLoginAt(),
-                'branchName' => $user->getBranch()?->getName(),
-                'branchCode' => $user->getBranch()?->getCode(),
-                'code' => (string) $user->getCode(),
-                'role' => [
-                    'name' => $role?->getName() ?? 'Aucune fonction',
-                    'code' => (string) $role?->getCode(),
+                'branchName'  => $user->getBranch()?->getName(),
+                'branchCode'  => $user->getBranch()?->getCode(),
+                'code'        => (string) $user->getCode(),
+                'role'        => [
+                    'name'        => $role?->getName() ?? 'Aucune fonction',
+                    'code'        => (string) $role?->getCode(),
                     'description' => (string) $role?->getDescription(),
-                    'isActive' => $role?->isActive() ?? false,
+                    'isActive'    => $role?->isActive() ?? false,
                 ],
-                'isSelf' => $user->getId() === $actor->getId(),
+                'isSelf'      => $user->getId() === $actor->getId(),
             ];
         }
 
         return $rows;
     }
+
 
     public function branchOptions(User $actor): array
     {

@@ -29,26 +29,45 @@ abstract class AbstractUserAdminController extends AbstractAdminController
 
     protected function listAction(Request $request, UserManagementService $users): Response
     {
-        // 🟢 Utilisation de la permission universelle pointée
         $this->denyAccessUnlessGranted('user.view');
         $actor = $this->actor();
 
         $canFilterBranch = Scope::Agency === $this->scope() && null === UserManagementService::actorBranch($actor);
+
+        $branchFilterFormView = null;
+        $selectedBranch = null;
+
+        if ($canFilterBranch) {
+            $branchFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+                ->add('branch', \App\Form\agency\AgencyBranchAutocompleteField::class, [
+                    'label'    => 'Succursale / Affectation',
+                    'required' => false,
+                ])
+                ->getForm();
+            $branchFilterForm->handleRequest($request);
+            $selectedBranch = $branchFilterForm->get('branch')->getData();
+            $branchFilterFormView = $branchFilterForm->createView();
+        }
+
         $filters = [
             'search' => trim((string) $request->query->get('search', '')),
-            'branch' => $canFilterBranch ? (string) $request->query->get('branch_code', '') : '',
+            'branch' => $selectedBranch,
             'status' => (string) $request->query->get('status', ''),
         ];
 
+        $hasActiveFilters = '' !== $filters['search'] || null !== $selectedBranch || '' !== $filters['status'];
+
         return $this->render('admin/agent/index.html.twig', [
-            'page' => 'user management', // Synchronisé avec la sidebar
-            'route_prefix' => $this->routePrefix(),
-            'is_agency_scope' => Scope::Agency === $this->scope(),
-            'users' => $users->listAgents($actor, $filters),
-            'branch_options' => $canFilterBranch ? $users->branchOptions($actor) : [],
-            'filters' => $filters,
+            'page'               => 'agent',
+            'route_prefix'       => $this->routePrefix(),
+            'is_agency_scope'    => Scope::Agency === $this->scope(),
+            'can_filter_branch'  => $canFilterBranch,
+            'branch_filter_form' => $branchFilterFormView,
+            'users'              => $users->listAgents($actor, $filters),
+            'filters'            => $filters + ['has_active' => $hasActiveFilters],
         ]);
     }
+
 
     protected function formAction(Request $request, UserManagementService $users, ?string $code): Response
     {
@@ -118,7 +137,7 @@ abstract class AbstractUserAdminController extends AbstractAdminController
         }
 
         return $this->render('admin/agent/form.html.twig', [
-            'page' => 'user management', // Synchronisé avec la sidebar
+            'page' => 'agent', // Synchronisé avec la sidebar
             'isEdit' => $isEdit,
             'identity_only' => $isSelf,
             'form' => $form->createView(),
@@ -136,7 +155,7 @@ abstract class AbstractUserAdminController extends AbstractAdminController
         $agent = $users->findAgent($actor, $code) ?? throw $this->createNotFoundException('Utilisateur introuvable.');
 
         return $this->render('admin/agent/show.html.twig', [
-            'page' => 'user management', // Synchronisé avec la sidebar
+            'page' => 'agent', // Synchronisé avec la sidebar
             'route_prefix' => $this->routePrefix(),
             'agent' => $users->agentView($agent),
             // 🟢 Utilisation de la permission universelle pointée
