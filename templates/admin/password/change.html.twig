@@ -1,4 +1,4 @@
-{# templates/admin/agency/user/settings_password.html.twig #}
+{# templates/admin/password/change.html.twig #}
 {% extends "admin/base.html.twig" %}
 
 {% block body %}
@@ -18,7 +18,9 @@
 		</header>
 
 		{# --- LAYOUT DOUBLE COLONNE TOTALEMENT ISOLÉ --- #}
-		<form id="password-update-form" action="#" method="POST" class="settings-form-layout">
+		<form id="password-update-form" action="{{ path('admin_password_change') }}" method="POST" class="settings-form-layout">
+			<input type="hidden" name="_token" value="{{ csrf_token('change_password') }}">
+
 			<div class="settings-container-grid">
 
 				{# COLONNE GAUCHE : FORMULAIRE DE MODIFICATION #}
