@@ -63,6 +63,7 @@ final class CommissionController extends AbstractAdminController
             'source_type' => (string) $request->query->get('source_type', ''),
             'status'      => (string) $request->query->get('status', ''),
             'pay_user'    => $payFilterForm->get('pay_user')->getData(),
+            'pay_status'  => (string) $request->query->get('pay_status', ''),
             'pay_from'    => (string) $request->query->get('pay_from', ''),
             'pay_to'      => (string) $request->query->get('pay_to', ''),
         ];
@@ -392,5 +393,42 @@ final class CommissionController extends AbstractAdminController
         ));
 
         return $this->redirectToRoute('admin_platform_commission_index');
+    }
+
+
+    #[Route('/admin/platform/commissions/beneficiary/{id}/suspend', name: 'admin_platform_commission_beneficiary_suspend', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function suspendBeneficiary(int $id, Request $request, \App\Service\AuditLogger $auditLogger): Response
+    {
+        $this->denyAccessUnlessGranted('commission.write');
+        $actor = $this->actor();
+
+        if (!$this->isCsrfTokenValid('suspend_comm_user_' . $id, (string) $request->request->get('_token'))) {
+            throw new \Symfony\Component\HttpKernel\Exception\BadRequestHttpException('Jeton CSRF invalide.');
+        }
+
+        $targetUser = $this->em->getRepository(\App\Entity\User::class)->find($id);
+        if (!$targetUser instanceof \App\Entity\User) {
+            throw $this->createNotFoundException('Bénéficiaire introuvable.');
+        }
+
+        if ($targetUser->isActive()) {
+            $targetUser->setIsActive(false);
+            $targetUser->setIsOnline(false);
+
+            $auditLogger->log(
+                action: \App\Enum\AuditAction::Update,
+                entityName: 'User',
+                entityId: $targetUser->getId(),
+                oldValues: ['isActive' => true],
+                newValues: ['isActive' => false, 'reason' => 'Non-émargement de commission versée'],
+                actor: $actor,
+                flush: false,
+            );
+
+            $this->em->flush();
+            $this->addFlash('success', sprintf('Le compte de %s a été suspendu (commissions et paiements bloqués).', $targetUser->getFullName()));
+        }
+
+        return $this->redirectToRoute('admin_platform_commission_index', ['tab' => 'payments']);
     }
 }

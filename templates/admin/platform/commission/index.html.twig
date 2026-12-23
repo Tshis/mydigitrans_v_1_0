@@ -71,6 +71,17 @@
 					<span class="kpi-value text-warning-color">{{ commission.toPay|number_format(2, ',', ' ') }} $</span>
 				</div>
 			</div>
+
+			<a href="{{ path('admin_platform_commission_index', {'tab': 'payments', 'pay_status': 'pending'}) }}" class="card control-card kpi-card {{ commission.unacked_count > 0 ? 'kpi-danger' : 'kpi-primary' }}">
+				<div class="kpi-icon-wrapper">
+					<i class="fa-solid fa-file-signature"></i>
+				</div>
+				<div class="kpi-data">
+					<label class="admin-bus-layout-add-label">Non Émargés ({{ commission.unacked_count }})</label>
+					<span class="kpi-value">{{ commission.unacked_amount|number_format(2, ',', ' ') }} $</span>
+				</div>
+			</a>
+
 		</div>
 
 		{# --- 3 ONGLETS --- #}
@@ -292,6 +303,15 @@
 							{{ form_widget(pay_filter_form.pay_user) }}
 						</div>
 						<div class="field">
+							<label class="admin-bus-layout-add-label">Statut Règlement</label>
+							<select name="pay_status" class="admin-bus-layout-add-select">
+								<option value="">-- Tous les statuts --</option>
+								<option value="pending" {{ pay_filters.pay_status == 'pending' ? 'selected' : '' }}>Non émargés (Pending)</option>
+								<option value="success" {{ pay_filters.pay_status == 'success' ? 'selected' : '' }}>Émargés (Success)</option>
+								<option value="failed" {{ pay_filters.pay_status == 'failed' ? 'selected' : '' }}>Échoués (Failed)</option>
+							</select>
+						</div>
+						<div class="field">
 							<label class="admin-bus-layout-add-label">Versement (Du)</label>
 							<input type="date" name="pay_from" value="{{ pay_filters.pay_from }}" class="admin-bus-layout-add-input">
 						</div>
@@ -320,8 +340,8 @@
 							<th>Canal de Règlement</th>
 							<th class="text-right">Volume Décaissé</th>
 							<th>Date du Versement</th>
-							<th class="text-center">Statut Transaction</th>
-							<th class="text-right">Pièce Justificative</th>
+							<th class="text-center">Statut &amp; Émargement</th>
+							<th class="text-right">Actions</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -329,7 +349,12 @@
 							<tr>
 								<td>
 									<strong>{{ payment.user_name }}</strong>
-									<div class="text-gray text-size-11 monospace">{{ payment.user_code }}</div>
+									<div class="text-gray text-size-11 monospace">
+										{{ payment.user_code }}
+										{% if not payment.user_is_active %}
+											<span class="pill-report-audit danger ml-5">Compte Bloqué</span>
+										{% endif %}
+									</div>
 								</td>
 								<td class="monospace font-bold">{{ payment.reference }}</td>
 								<td><span class="text-gray font-bold">{{ payment.method }}</span></td>
@@ -339,14 +364,27 @@
 								<td class="monospace text-size-12">{{ payment.paidAt ? payment.paidAt|date('d/m/Y H:i') : '—' }}</td>
 								<td class="text-center">
 									<span class="pill-report-audit {% if payment.status == 'success' %}closed{% elseif payment.status == 'pending' %}draft{% else %}open{% endif %}">
-										{{ payment.status }}
+										{{ payment.status == 'pending' ? 'En attente émargement' : payment.status }}
 									</span>
+									{% if payment.is_overdue_ack %}
+										<div class="mt-5">
+											<span class="pill-report-audit danger">Retard (+48h)</span>
+										</div>
+									{% endif %}
 								</td>
 								<td class="text-right">
 									<div class="action-group-refined">
 										<a href="{{ path('admin_platform_commission_payment_show', {'id': payment.id}) }}" class="action-link view-file" title="Ouvrir la quittance détaillée">
 											<i class="fa-solid fa-receipt"></i>
 										</a>
+										{% if is_granted('commission.write') and payment.status == 'pending' and payment.user_is_active and payment.user_id > 0 %}
+											<form method="post" action="{{ path('admin_platform_commission_beneficiary_suspend', {'id': payment.user_id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="Bloquer le compte de {{ payment.user_name }} pour non-émargement du virement {{ payment.reference }} ?">
+												<input type="hidden" name="_token" value="{{ csrf_token('suspend_comm_user_' ~ payment.user_id) }}">
+												<button type="submit" class="action-link text-danger" title="Bloquer le partenaire (non-émargement)">
+													<i class="fa-solid fa-user-slash"></i>
+												</button>
+											</form>
+										{% endif %}
 									</div>
 								</td>
 							</tr>
@@ -359,6 +397,7 @@
 				</table>
 			</div>
 		</div>
+
 
 	</div>
 

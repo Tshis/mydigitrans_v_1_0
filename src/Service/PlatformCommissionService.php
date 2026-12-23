@@ -50,14 +50,15 @@ final class PlatformCommissionService
         $totalPaid = (float) ($this->em->createQueryBuilder()
             ->select('COALESCE(SUM(cp.amount), 0)')
             ->from(CommissionPayment::class, 'cp')
-            ->andWhere('cp.status = :success')
-            ->andWhere('cp.paidAt >= :mStart')
-            ->andWhere('cp.paidAt < :mEnd')
-            ->setParameter('success', ProcessStatus::Success)
+            ->andWhere('cp.status IN (:disbursed)')
+            ->andWhere('cp.createdAt >= :mStart')
+            ->andWhere('cp.createdAt < :mEnd')
+            ->setParameter('disbursed', [ProcessStatus::Pending, ProcessStatus::Success])
             ->setParameter('mStart', $monthStart)
             ->setParameter('mEnd', $nextMonthStart)
             ->getQuery()
             ->getSingleScalarResult() ?? 0);
+
 
         $totalToPay = (float) ($this->em->createQueryBuilder()
             ->select('COALESCE(SUM(c.amount), 0)')
@@ -66,6 +67,15 @@ final class PlatformCommissionService
             ->setParameter('unpaidStatuses', [CommissionStatus::Pending, CommissionStatus::Approved])
             ->getQuery()
             ->getSingleScalarResult() ?? 0);
+
+        $unackedRow = $this->em->createQueryBuilder()
+            ->select('COUNT(cp.id) AS cnt, COALESCE(SUM(cp.amount), 0) AS totalAmt')
+            ->from(CommissionPayment::class, 'cp')
+            ->andWhere('cp.status = :pendingAck')
+            ->setParameter('pendingAck', ProcessStatus::Pending)
+            ->getQuery()
+            ->getSingleResult();
+
 
         // 2. Onglet 1 : Registre des commissions (Top 25 filtrable par Bénéficiaire, Source et Statut)
         $filterUser = $filters['user'] ?? null;
@@ -136,9 +146,10 @@ final class PlatformCommissionService
 
         // 4. Onglet 3 : Historique des règlements effectués (Top 25 filtrable)
         $payUser = $filters['pay_user'] ?? null;
+        $payStatus = trim((string) ($filters['pay_status'] ?? ''));
         $payDateFrom = trim((string) ($filters['pay_from'] ?? ''));
         $payDateTo = trim((string) ($filters['pay_to'] ?? ''));
-        $hasPayFilters = ($payUser instanceof User) || '' !== $payDateFrom || '' !== $payDateTo;
+        $hasPayFilters = ($payUser instanceof User) || '' !== $payStatus || '' !== $payDateFrom || '' !== $payDateTo;
 
         $payQb = $this->em->createQueryBuilder()
             ->select('cp', 'u', 'cur')
@@ -147,40 +158,54 @@ final class PlatformCommissionService
             ->join('cp.currency', 'cur')
             ->orderBy('cp.createdAt', 'DESC')
             ->addOrderBy('cp.id', 'DESC')
-            ->setMaxResults(25);
+            ->setMaxResults($hasPayFilters ? 150 : 25);
 
         if ($payUser instanceof User) {
             $payQb->andWhere('cp.user = :pUser')->setParameter('pUser', $payUser);
         }
+        if ('' !== $payStatus && null !== ($enumPayStatus = ProcessStatus::tryFrom($payStatus))) {
+            $payQb->andWhere('cp.status = :pSt')->setParameter('pSt', $enumPayStatus);
+        }
         if ('' !== $payDateFrom) {
-            $payQb->andWhere('cp.paidAt >= :pFrom')->setParameter('pFrom', new \DateTimeImmutable($payDateFrom . ' 00:00:00'));
+            $payQb->andWhere('cp.createdAt >= :pFrom')->setParameter('pFrom', new \DateTimeImmutable($payDateFrom . ' 00:00:00'));
         }
         if ('' !== $payDateTo) {
-            $payQb->andWhere('cp.paidAt <= :pTo')->setParameter('pTo', new \DateTimeImmutable($payDateTo . ' 23:59:59'));
+            $payQb->andWhere('cp.createdAt <= :pTo')->setParameter('pTo', new \DateTimeImmutable($payDateTo . ' 23:59:59'));
         }
 
         /** @var list<CommissionPayment> $payments */
         $payments = $payQb->getQuery()->getResult();
         $paymentsHistory = [];
+        $ackDeadline = $now->modify('-48 hours');
+
         foreach ($payments as $p) {
+            $beneficiary = $p->getUser();
+            $createdAt = $p->getCreatedAt() ?? $now;
+            $isOverdueAck = ProcessStatus::Pending === $p->getStatus() && $createdAt <= $ackDeadline;
+
             $paymentsHistory[] = [
-                'id'        => (int) $p->getId(),
-                'user_name' => $p->getUser()?->getFullName() ?? '—',
-                'user_code' => (string) ($p->getUser()?->getCode() ?? ''),
-                'reference' => (string) $p->getReference(),
-                'method'    => (string) $p->getMethod(),
-                'amount'    => (float) $p->getAmount(),
-                'currency'  => (string) ($p->getCurrency()?->getCode() ?? 'USD'),
-                'paidAt'    => $p->getPaidAt() ?? $p->getCreatedAt(),
-                'status'    => $p->getStatus()->value,
+                'id'             => (int) $p->getId(),
+                'user_id'        => (int) ($beneficiary?->getId() ?? 0),
+                'user_name'      => $beneficiary?->getFullName() ?? '—',
+                'user_code'      => (string) ($beneficiary?->getCode() ?? ''),
+                'user_is_active' => $beneficiary?->isActive() ?? true,
+                'reference'      => (string) $p->getReference(),
+                'method'         => (string) $p->getMethod(),
+                'amount'         => (float) $p->getAmount(),
+                'currency'       => (string) ($p->getCurrency()?->getCode() ?? 'USD'),
+                'paidAt'         => $p->getPaidAt() ?? $createdAt,
+                'status'         => $p->getStatus()->value,
+                'is_overdue_ack' => $isOverdueAck,
             ];
         }
 
         return [
             'commission' => [
-                'total' => $totalGenerated,
-                'paid'  => $totalPaid,
-                'toPay' => $totalToPay,
+                'total'          => $totalGenerated,
+                'paid'           => $totalPaid,
+                'toPay'          => $totalToPay,
+                'unacked_count'  => (int) ($unackedRow['cnt'] ?? 0),
+                'unacked_amount' => round((float) ($unackedRow['totalAmt'] ?? 0), 2),
             ],
             'commissions_list' => $commissionsList,
             'rules_list'       => $rulesList,
@@ -192,6 +217,7 @@ final class PlatformCommissionService
             ],
             'pay_filters'      => [
                 'has_active' => $hasPayFilters,
+                'pay_status' => $payStatus,
                 'pay_from'   => $payDateFrom,
                 'pay_to'     => $payDateTo,
             ],
@@ -199,35 +225,53 @@ final class PlatformCommissionService
     }
 
     /**
-     * Approuve en masse toutes les commissions Pending ayant passé la carence de 7 jours.
+     * Approuve en masse toutes les commissions Pending ayant passé la carence de 7 jours (uniquement comptes actifs).
      */
     public function approveEligibleNetworkCommissions(User $actor): int
     {
         $limitDate = new \DateTimeImmutable('-7 days');
+
+        $eligibleIds = $this->em->createQueryBuilder()
+            ->select('c.id')
+            ->from(Commission::class, 'c')
+            ->join('c.user', 'u')
+            ->andWhere('c.status = :pending')
+            ->andWhere('c.createdAt <= :limitDate')
+            ->andWhere('u.isActive = :active')
+            ->setParameter('pending', CommissionStatus::Pending)
+            ->setParameter('limitDate', $limitDate)
+            ->setParameter('active', true)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        if ([] === $eligibleIds) {
+            return 0;
+        }
 
         return (int) $this->em->createQueryBuilder()
             ->update(Commission::class, 'c')
             ->set('c.status', ':approved')
             ->set('c.approvedAt', ':now')
             ->set('c.approvedBy', ':actor')
-            ->where('c.status = :pending')
-            ->andWhere('c.createdAt <= :limitDate')
+            ->where('c.id IN (:ids)')
             ->setParameter('approved', CommissionStatus::Approved)
             ->setParameter('now', new \DateTimeImmutable())
             ->setParameter('actor', $actor)
-            ->setParameter('pending', CommissionStatus::Pending)
-            ->setParameter('limitDate', $limitDate)
+            ->setParameter('ids', $eligibleIds)
             ->getQuery()
             ->execute();
     }
 
     /**
-     * Exécute le décaissement des commissions approuvées d'un utilisateur et les solde atomiquement.
+     * Exécute le décaissement des commissions approuvées d'un utilisateur actif.
      */
     public function executeUserPayout(User $beneficiary, Currency $currency, string $method, User $actor): CommissionPayment
     {
-
         $managedBeneficiary = $this->em->find(User::class, (int) $beneficiary->getId()) ?? $beneficiary;
+        if (!$managedBeneficiary->isActive()) {
+            throw new \DomainException('Paiement bloqué : le compte de ce bénéficiaire est actuellement suspendu.');
+        }
+
         $managedActor = $this->em->find(User::class, (int) $actor->getId()) ?? $actor;
 
         return $this->em->wrapInTransaction(function () use ($managedBeneficiary, $currency, $method, $managedActor): CommissionPayment {
@@ -260,8 +304,8 @@ final class PlatformCommissionService
                 ->setCurrency($currency)
                 ->setMethod($method)
                 ->setReference($this->referenceGenerator->next(CommissionPayment::class, 'reference', 'PAY-COM'))
-                ->setStatus(ProcessStatus::Success)
-                ->setPaidAt($now)
+                ->setStatus(ProcessStatus::Pending)
+                ->setPaidAt(null)
                 ->setCreatedBy($managedActor)
                 ->setPaidBy(PaidByType::Platform)
                 ->setPaidByUser($managedActor);

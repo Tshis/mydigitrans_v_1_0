@@ -1,28 +1,26 @@
-// public/js/partner/copy_link.js
-
 document.addEventListener('DOMContentLoaded', () => {
-    const copyButtons = document.querySelectorAll('.js-dual-copy-trigger');
+    document.querySelectorAll('.js-dual-copy-trigger').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const targetId = btn.dataset.target;
+            const input = targetId ? document.getElementById(targetId) : null;
+            const url = input ? input.value : btn.dataset.link;
 
-    copyButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const targetId = button.getAttribute('data-target');
-            const linkInput = document.getElementById(targetId);
+            if (!url) return;
 
-            if (linkInput) {
-                linkInput.select();
-                linkInput.setSelectionRange(0, 99999); // Sécurité Mobile
-
-                navigator.clipboard.writeText(linkInput.href).then(() => {
-                    const originalContent = button.innerHTML;
-                    
-                    // Animation visuelle de confirmation
-                    button.innerHTML = '<i class="fa-solid fa-circle-check"></i> Lien Copié !';
-                    
-                    setTimeout(() => {
-                        button.innerHTML = originalContent;
-                    }, 2000);
-                });
+            try {
+                await navigator.clipboard.writeText(url);
+            } catch {
+                if (input) {
+                    input.select();
+                    document.execCommand('copy');
+                }
             }
+
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check"></i> Lien copié !';
+            setTimeout(() => {
+                btn.innerHTML = originalHtml;
+            }, 2000);
         });
     });
 });

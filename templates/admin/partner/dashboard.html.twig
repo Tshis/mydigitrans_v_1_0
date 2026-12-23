@@ -1,4 +1,4 @@
-{# templates/partner/dashboard.html.twig #}
+{# templates/admin/partner/dashboard.html.twig #}
 {% extends "admin/base.html.twig" %}
 
 {% block javascripts %}
@@ -10,9 +10,6 @@
 {% block body %}
     <div class="admin-partner-portal-scope container">
 
-        {# --- EN-TÊTE D'ACCUEIL --- #}
-        {# templates/partner/dashboard.html.twig #}
-
         <header class="header mb-25">
             <div class="header-main-info">
                 <div class="title">
@@ -21,20 +18,17 @@
                         <span class="arrow-divider">•</span>
                         <span class="text-primary text-size-13 text-highlight">Mon Code : {{ partner_token }}</span>
                     </div>
-                    <h1 class="mt-5">Bienvenue, {{ app.user.name|default('Cher Apporteur') }}</h1>
+                    <h1 class="mt-5">Bienvenue, {{ app.user.fullName|default('Cher Apporteur') }}</h1>
                 </div>
             </div>
 
-            {# --- LES DEUX BOUTONS DE PARRAINAGE CIBLÉS --- #}
             <div class="header-actions partner-dual-share-links-wrapper">
-        
-                {# LIEN CIBLE 1 : INVITATION COMPAGNIE DE TRANSPORT #}
                 <div class="referral-share-box-item">
                     <input
                         type="text"
                         id="js-agency-link-input"
                         class="intentional-hidden-input-url"
-                        value="{{ path('public_agency_register_sponsored', {'referal_token': partner_token}) }}"
+                        value="{{ url('public_agency_register_sponsored', {'referal_token': partner_token}) }}"
                         readonly
                     >
                     <button type="button" class="btn-refined btn-primary-gradient js-dual-copy-trigger" data-target="js-agency-link-input">
@@ -42,72 +36,76 @@
                     </button>
                 </div>
 
-                {# LIEN CIBLE 2 : RECRUTEMENT SOUS-APPORTEUR #}
                 <div class="referral-share-box-item">
                     <input
                         type="text"
                         id="js-partner-link-input"
                         class="intentional-hidden-input-url"
-                        value="{{ path('business_become_partner_sponsored', {'referal_token': partner_token}) }}"
+                        value="{{ url('business_become_partner_sponsored', {'referal_token': partner_token}) }}"
                         readonly
                     >
                     <button type="button" class="btn-refined btn-success-gradient js-dual-copy-trigger" data-target="js-partner-link-input">
                         <i class="fa-solid fa-user-plus"></i> Recruter un Partenaire
                     </button>
                 </div>
-
             </div>
         </header>
 
+        {% if stats.unacked_count > 0 %}     
+            <div class="card subscription-status-banner is-warning mb-20">
+                <p class="mb-10 text-center">
+                    <strong><i class="fa-solid fa-file-signature"></i> Action requise :</strong>
+                    Vous avez <strong>{{ stats.unacked_count }} règlement{{ stats.unacked_count > 1 ? 's' : '' }}</strong> ({{ stats.unacked_amount|number_format(2, ',', ' ') }} $) en attente d'accusé de réception.
+                </p>
 
-        {# --- BLOC MONITORING : COMPTEURS ET FINANCES DE L'APPORTEUR --- #}
+                <div class="text-center" style="max-width:30%; margin:auto">
+                    <a href="{{ path('admin_partner_withdrawal_index', {'status': 'pending'}) }}" class="btn-refined btn-success-gradient text-size-11">
+                        Émarger maintenant
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+
+
         <div class="reports-center-grid-layout mb-25">
             <div class="main-modules-panel financial-kpi-grid">
-
-                {# KPI 1 : SOLDE ACTUEL DU (DISPONIBLE AU RETRAIT) #}
                 <div class="card control-card kpi-card partner-solde-card">
                     <div class="kpi-icon-wrapper text-success-mode">
                         <i class="fa-solid fa-wallet"></i>
                     </div>
                     <div class="kpi-data">
                         <label class="admin-bus-layout-add-label">Solde Disponible (Dû Actuel)</label>
-                        <span class="kpi-value text-success-color">{{ stats.pending_balance|number_format(2, ',', ' ') }}
-                            $</span>
+                        <span class="kpi-value text-success-color">{{ stats.pending_balance|number_format(2, ',', ' ') }} $</span>
                     </div>
                 </div>
 
-                {# KPI 2 : TOTAL DES GAINS HISTORIQUES (A VIE) #}
                 <div class="card control-card kpi-card partner-total-card">
                     <div class="kpi-icon-wrapper text-primary-mode">
                         <i class="fa-solid fa-money-bill-trend-up"></i>
                     </div>
                     <div class="kpi-data">
-                        <label class="admin-bus-layout-add-label">Total Gains Cumulés (À Vie)</label>
-                        <span class="kpi-value text-primary-color">{{ stats.total_earned|number_format(2, ',', ' ') }}
-                            $</span>
+                        <label class="admin-bus-layout-add-label">Gains du Mois en Cours</label>
+                        <span class="kpi-value text-primary-color">{{ stats.monthly_earned|number_format(2, ',', ' ') }} $</span>
                     </div>
                 </div>
 
-                {# KPI 3 : NOMBRE DE FILLEULS ENRÔLÉS #}
+
                 <div class="card control-card kpi-card partner-network-card">
                     <div class="kpi-icon-wrapper text-warning-mode">
                         <i class="fa-solid fa-users"></i>
                     </div>
                     <div class="kpi-data">
                         <label class="admin-bus-layout-add-label">Mon Réseau (Filleuls Directs)</label>
-                        <span class="kpi-value text-warning-color">{{ stats.filleuls_count }}
-                            Affiliés</span>
+                        <span class="kpi-value text-warning-color">{{ stats.filleuls_count }} Affiliés</span>
                     </div>
                 </div>
-
             </div>
         </div>
 
-        {# --- TABLEAU DILATÉ : LES DERNIÈRES COMMISSIONS PERÇUES --- #}
         <div class="table-responsive-wrapper">
             <h2 class="card-title-fix text-size-14 py-10">
                 <i class="fa-solid fa-timeline text-primary"></i>
-                Historique Récent de mes Commissions Générées
+                Historique Récent de mes Commissions Générées (25 dernières)
             </h2>
             <table class="table table-scrollable table-striped js-datatable">
                 <thead>
@@ -115,7 +113,7 @@
                         <th>Source Déclencheuse</th>
                         <th>Palier Réseau</th>
                         <th class="text-center">Taux Appliqué</th>
-                        <th class="">Montant Perçu</th>
+                        <th>Montant Perçu</th>
                         <th>Date du Calcul</th>
                         <th class="text-center">Statut Comptable</th>
                     </tr>
@@ -130,30 +128,24 @@
                             <td>
                                 <span class="invoice-nature-label font-bold">
                                     {% if comm.level == 1 %}
-                                        <i class="fa-solid fa-user-check text-primary-mode"></i>
-                                        Niveau 1 (Apport Direct)
+                                        <i class="fa-solid fa-user-check text-primary-mode"></i> Niveau 1 (Apport Direct)
                                     {% else %}
-                                        <i class="fa-solid fa-users text-success-mode"></i>
-                                        Niveau 2 (Parrainage Indirect)
+                                        <i class="fa-solid fa-users text-success-mode"></i> Niveau 2 (Parrainage Indirect)
                                     {% endif %}
                                 </span>
                             </td>
                             <td class="text-center font-bold monospace">{{ comm.percentage }}%</td>
-                            <td class="text-success text-weight-700 ">+{{ comm.amount|number_format(2, ',', ' ') }}
-                                USD</td>
+                            <td class="text-success text-weight-700">+{{ comm.amount|number_format(2, ',', ' ') }} {{ comm.currency }}</td>
                             <td class="monospace text-size-12">{{ comm.createdAt|date('d/m/Y H:i') }}</td>
                             <td class="text-center">
-                                <span
-                                    class="pill-report-audit {% if comm.status == 'paid' %}paid-status{% elseif comm.status == 'approved' %}approved{% else %}danger{% endif %}"
-                                >
+                                <span class="pill-report-audit {% if comm.status == 'paid' %}paid-status{% elseif comm.status == 'approved' %}approved{% else %}danger{% endif %}">
                                     {{ comm.status|upper }}
                                 </span>
                             </td>
                         </tr>
                     {% else %}
                         <tr>
-                            <td colspan="6" class="text-center text-gray italic padding-20">Aucune commission enregistrée pour
-                                le moment. Partagez votre lien pour activer vos premiers gains !</td>
+                            <td colspan="6" class="text-center text-gray italic padding-20">Aucune commission enregistrée pour le moment. Partagez votre lien pour activer vos premiers gains !</td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -162,3 +154,6 @@
 
     </div>
 {% endblock %}
+
+
+

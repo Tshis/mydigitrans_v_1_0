@@ -1,18 +1,23 @@
-{# templates/partner/withdrawal/index.html.twig #}
+{# templates/admin/partner/withdrawal.html.twig #}
 {% extends "admin/base.html.twig" %}
 
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
-	<script src="/js/admin/modalQuestion.js" defer></script>
+	<script src="/js/admin/platform_confirm_modal.js" defer></script>
 {% endblock %}
 
 {% block body %}
-	<div
-		class="admin-partner-portal-scope container"
-	>
+	<div class="admin-partner-portal-scope container">
 
-		{# --- EN-TÊTE --- #}
+		{% for label, messages in app.flashes %}
+			{% for message in messages %}
+				<div class="{{ label == 'success' ? 'notice-box-info' : 'notice-box-danger-dashboard' }} mt-20">
+					<p><i class="fa-solid {{ label == 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation' }}"></i> {{ message }}</p>
+				</div>
+			{% endfor %}
+		{% endfor %}
+
 		<header class="header mb-25">
 			<div class="header-main-info">
 				<div class="title">
@@ -21,16 +26,65 @@
 						<span class="arrow-divider">•</span>
 						<span class="text-primary text-size-13 text-highlight">Décharges Électroniques</span>
 					</div>
-					<h1 class="mt-5">Demandes de Retraits & Règlements</h1>
+					<h1 class="mt-5">Demandes de Retraits &amp; Règlements</h1>
 				</div>
 			</div>
 		</header>
 
-		{# --- HISTORIQUE DES RECETTES ET QUITANCES --- #}
+		<div class="stats-grid mb-20">
+			<a href="{{ path('admin_partner_withdrawal_index', {'status': 'pending'}) }}" class="card control-card kpi-card {{ summary.unacked_count > 0 ? 'kpi-danger' : 'kpi-primary' }}">
+				<div class="kpi-icon-wrapper"><i class="fa-solid fa-file-signature"></i></div>
+				<div class="kpi-data">
+					<label class="admin-bus-layout-add-label">Règlements à Émarger ({{ summary.unacked_count }})</label>
+					<span class="kpi-value">{{ summary.unacked_amount|number_format(2, ',', ' ') }} $</span>
+				</div>
+			</a>
+			<div class="card control-card kpi-card kpi-success">
+				<div class="kpi-icon-wrapper text-success-mode"><i class="fa-solid fa-sack-dollar"></i></div>
+				<div class="kpi-data">
+					<label class="admin-bus-layout-add-label">
+						{{ filters.has_active ? 'Total des Versements Filtrés' : 'Total des Versements Récents' }}
+					</label>
+					<span class="kpi-value text-success-color">{{ summary.filtered_total|number_format(2, ',', ' ') }} $</span>
+				</div>
+			</div>
+
+		</div>
+
+		<form action="{{ path('admin_partner_withdrawal_index') }}" method="GET" class="card control-card mb-20">
+			<div class="field-group mb-15">
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Statut du Versement</label>
+					<select name="status" class="admin-bus-layout-add-select">
+						<option value="">-- Tous les statuts --</option>
+						<option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>À émarger (Pending)</option>
+						<option value="success" {{ filters.status == 'success' ? 'selected' : '' }}>Émargés (Success)</option>
+						<option value="failed" {{ filters.status == 'failed' ? 'selected' : '' }}>Échoués (Failed)</option>
+					</select>
+				</div>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Du</label>
+					<input type="date" name="from" value="{{ filters.from }}" class="admin-bus-layout-add-input">
+				</div>
+				<div class="field">
+					<label class="admin-bus-layout-add-label">Au</label>
+					<input type="date" name="to" value="{{ filters.to }}" class="admin-bus-layout-add-input">
+				</div>
+			</div>
+			<div class="field-button-right">
+				{% if filters.has_active %}
+					<a href="{{ path('admin_partner_withdrawal_index') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+				{% endif %}
+				<button type="submit" class="btn-refined btn-primary-gradient">
+					<i class="fa-solid fa-filter"></i> Filtrer
+				</button>
+			</div>
+		</form>
+
 		<div class="table-responsive-wrapper">
 			<h2 class="card-title-fix text-size-14 py-10">
 				<i class="fa-solid fa-receipt text-primary"></i>
-				Journal de mes Versements Perçus (commissionPayment)
+				Journal de mes Versements Perçus
 			</h2>
 			<table class="table table-scrollable table-striped js-datatable">
 				<thead>
@@ -46,38 +100,34 @@
 				<tbody>
 					{% for payment in payments_history %}
 						<tr>
-							<td class="monospace text-weight-900">
-								<strong>{{ payment.reference }}</strong>
-							</td>
-							<td>
-								<span class="text-gray text-weight-900">{{ payment.method }}</span>
-							</td>
+							<td class="monospace text-weight-900"><strong>{{ payment.reference }}</strong></td>
+							<td><span class="text-gray text-weight-900">{{ payment.method }}</span></td>
 							<td class="text-right text-weight-900 monospace text-success-color">
-								{{ payment.amount|number_format(2, ',', ' ') }}
-								{{ payment.currency }}
+								{{ payment.amount|number_format(2, ',', ' ') }} {{ payment.currency }}
 							</td>
 							<td class="monospace text-size-12">{{ payment.paidAt ? payment.paidAt|date('d/m/Y H:i') : '--' }}</td>
 							<td class="text-center">
-								<span class="pill-report-audit {% if payment.status == 'success' %}success{% elseif payment.status == 'transferred' %}primary{% else %}open{% endif %}">
-									{{ payment.status }}
+								<span class="pill-report-audit {% if payment.status == 'success' %}success{% elseif payment.status == 'pending' %}primary{% else %}open{% endif %}">
+									{{ payment.status == 'pending' ? 'À émarger' : (payment.status == 'success' ? 'Émargé' : payment.status|upper) }}
 								</span>
 							</td>
-							<td class="">
-								<div
-									class="action-group-refined"
-								>
-									{# SI LE VIREMENT EST REÇU MAIS NON ENCORE SIGNALÉ PAR L'APPORTEUR #}
-									{% if payment.status == 'transferred' %}
-
-										<a id="ctaBtn" data-target="{{ path('partner_withdrawal_acknowledge', {'id': payment.id}) }}" class="btn-refined btn-success-gradient text-size-11 text-center p-5" title="Confirmer que l'argent est bien arrivé sur mon compte">
-											<i class="fa-solid fa-file-signature"></i>
-											Émarger Réception
-										</a>
-
-									{% else %}
+							<td class="text-right">
+								<div class="action-group-refined">
+									{% if payment.can_ack %}
+										<form method="post" action="{{ path('admin_partner_withdrawal_acknowledge', {'id': payment.id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="Confirmez-vous avoir bien reçu {{ payment.amount|number_format(2, ',', ' ') }} {{ payment.currency }} ({{ payment.reference }}) sur votre compte ?">
+											<input type="hidden" name="_token" value="{{ csrf_token('ack_payment_' ~ payment.id) }}">
+											<button type="submit" class="btn-refined btn-success-gradient text-size-11 px-6 py-12" title="Confirmer que l'argent est bien arrivé sur mon compte">
+												<i class="fa-solid fa-file-signature"></i>
+												Émarger Réception
+											</button>
+										</form>
+									{% elseif payment.status == 'success' %}
 										<span class="text-gray text-size-12 italic text-weight-700">
 											<i class="fa-solid fa-circle-check text-success"></i>
-											Émargé</span>
+											Émargé
+										</span>
+									{% else %}
+										<span class="text-gray text-size-12 italic">—</span>
 									{% endif %}
 								</div>
 							</td>
@@ -93,7 +143,20 @@
 
 	</div>
 
-
-	{% include "admin/partials/_modal.html.twig" %}
-
+	<div id="platformConfirmModal" class="platform-modal-backdrop" role="dialog" aria-modal="true">
+		<div class="platform-modal-box card">
+			<h3 class="card-title-fix text-primary mb-10">
+				<i class="fa-solid fa-triangle-exclamation"></i> Accusé de Réception
+			</h3>
+			<p id="platformConfirmSummary" class="text-size-13 mb-20">
+				Confirmez-vous avoir reçu ce versement ?
+			</p>
+			<div class="field-button-right">
+				<button type="button" class="btn-refined btn-gray-gradient js-close-confirm-modal">Annuler</button>
+				<button type="button" id="platformConfirmSubmitBtn" class="btn-refined btn-success-gradient ml-10">
+					<i class="fa-solid fa-check"></i> Confirmer
+				</button>
+			</div>
+		</div>
+	</div>
 {% endblock %}
