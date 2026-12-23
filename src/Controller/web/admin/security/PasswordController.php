@@ -26,13 +26,7 @@ final class PasswordController extends AbstractController
         private readonly TokenStorageInterface $tokenStorage,
     ) {}
 
-    #[Route('/admin/password/{code}/reset', name: 'admin_password_reset')]
-    public function reset(): Response
-    {
-        return $this->render('admin/password/reset.html.twig', [
-            'page' => 'agent',
-        ]);
-    }
+
 
     #[Route('/admin/password/change', name: 'admin_password_change', methods: ['GET', 'POST'])]
     public function change(Request $request): Response

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller\web\public;
 
 use App\Entity\User;
@@ -9,66 +11,65 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Routing\Attribute\Route;
 
 final class PasswordController extends AbstractController
 {
     public function __construct(
-        private readonly EntityManagerInterface $em
+        private readonly EntityManagerInterface $em,
     ) {}
 
     #[Route('/password/forgot', name: 'security_password_forgot', methods: ['GET', 'POST'])]
     public function forgot(
         Request $request,
         UserRepository $userRepository,
-        PasswordResetMailer $mailer
+        PasswordResetMailer $mailer,
     ): Response {
         $error = null;
         $success = false;
 
         if ($request->isMethod('POST')) {
-            $email = $request->request->get('email');
-            $user = $userRepository->findOneBy(['email' => $email]);
+            if (!$this->isCsrfTokenValid('forgot_password', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
 
-            if ($user) {
-                // Extraction des rôles depuis la table UserRole du MCD
+            $email = mb_strtolower(trim((string) $request->request->get('email', '')));
+            $user = '' !== $email ? $userRepository->findOneBy(['email' => $email]) : null;
+
+            if ($user instanceof User && $user->isActive()) {
                 $userRoles = [];
                 foreach ($user->getUserRoles() as $userRole) {
-                    $userRoles[] = $userRole->getRole()->getCode();
+                    if (null === $userRole->getRevokedAt() && null !== $userRole->getRole()) {
+                        $userRoles[] = $userRole->getRole()->getCode();
+                    }
                 }
 
-                // Restriction exclusive : PARTNER, SUPER_ADMIN et AGENCY_ADMIN
                 $allowedRoles = ['ROLE_SUPER_ADMIN', 'ROLE_AGENCY_ADMIN', 'ROLE_PARTNER'];
-                $hasAccess = array_intersect($allowedRoles, $userRoles);
-
-                if (!empty($hasAccess)) {
+                if ([] !== array_intersect($allowedRoles, $userRoles)) {
                     try {
-                        // Génération du nouveau code unique grâce à votre méthode
                         $newCode = $this->uniqueUserCode();
-
-                        // On met à jour le code de l'utilisateur (il servira de jeton temporaire)
                         $user->setCode($newCode);
                         $this->em->flush();
 
-                        // Envoi de l'e-mail avec le lien contenant ce code unique
                         $mailer->sendResetLink($user, $newCode);
                         $success = true;
-                    } catch (\Exception $e) {
-                        $error = "Une erreur est survenue lors de la sécurisation de votre demande.";
+                    } catch (\Throwable) {
+                        $error = 'Une erreur est survenue lors de la sécurisation de votre demande.';
                     }
                 } else {
-                    $error = "Veuillez contacter votre administateur, cette interface est reservée";
+                    $error = 'Veuillez contacter votre administrateur, cette interface est réservée.';
                 }
             } else {
-                $error = "Aucun compte associé à cette adresse e-mail.";
+                $error = 'Aucun compte actif associé à cette adresse e-mail.';
             }
         }
 
         return $this->render('public/security/password/forgot.html.twig', [
-            'page' => 'login',
-            'error' => $error,
-            'success' => $success
+            'page'    => 'login',
+            'error'   => $error,
+            'success' => $success,
         ]);
     }
 
@@ -77,53 +78,55 @@ final class PasswordController extends AbstractController
         string $code,
         Request $request,
         UserRepository $userRepository,
-        UserPasswordHasherInterface $passwordHasher
+        UserPasswordHasherInterface $passwordHasher,
     ): Response {
-        // On cherche l'utilisateur qui possède actuellement ce code unique
         $user = $userRepository->findOneBy(['code' => $code]);
 
-        if (!$user) {
+        if (!$user instanceof User || !$user->isActive()) {
             $this->addFlash('error', 'Ce lien de réinitialisation est invalide ou a déjà été utilisé.');
+
             return $this->redirectToRoute('security_password_forgot');
         }
 
         if ($request->isMethod('POST')) {
-            $password = $request->request->get('password');
-            $confirm = $request->request->get('password_confirm');
+            if (!$this->isCsrfTokenValid('reset_password', (string) $request->request->get('_token'))) {
+                throw new BadRequestHttpException('Jeton CSRF invalide.');
+            }
 
-            if ($password === $confirm) {
-                // Hachage du nouveau mot de passe sécurisé
-                $hashedPassword = $passwordHasher->hashPassword($user, $password);
-                $user->setPassword($hashedPassword);
+            $password = (string) $request->request->get('password', '');
+            $confirm = (string) $request->request->get('password_confirm', '');
 
-                // Sécurité maximale : On regénère un nouveau code unique immédiatement !
-                // L'ancien lien extrait de l'e-mail devient instantanément inutilisable.
+            if (mb_strlen($password) < 8) {
+                $this->addFlash('error', 'Le nouveau mot de passe doit contenir au moins 8 caractères.');
+            } elseif ($password !== $confirm) {
+                $this->addFlash('error', 'Les mots de passe saisis ne correspondent pas.');
+            } else {
+                $user->setPassword($passwordHasher->hashPassword($user, $password));
                 $user->setCode($this->uniqueUserCode());
-
+                $user->setIsOnline(false);
                 $this->em->flush();
 
                 $this->addFlash('success', 'Votre mot de passe a été modifié avec succès.');
+
                 return $this->redirectToRoute('security_login_index');
             }
-
-            $this->addFlash('error', 'Les mots de passe saisis ne correspondent pas.');
         }
 
         return $this->render('public/security/password/reset.html.twig', [
             'page' => 'login',
-            'code' => $code
+            'code' => $code,
         ]);
     }
 
     /**
-     * Génère un code utilisateur unique au format USR-XXXXXXXX
+     * Génère un code utilisateur unique au format USR-XXXXXXXX.
      */
     private function uniqueUserCode(): string
     {
         $alphabet = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
         $repository = $this->em->getRepository(User::class);
 
-        for ($attempt = 0; $attempt < 10; ++$attempt) {
+        for ($attempt = 0; $attempt < 15; ++$attempt) {
             $code = 'USR-';
             for ($i = 0; $i < 8; ++$i) {
                 $code .= $alphabet[random_int(0, \strlen($alphabet) - 1)];
@@ -134,7 +137,6 @@ final class PasswordController extends AbstractController
             }
         }
 
-        // Remplacement de l'exception spécifique par une exception standard pour le contrôleur
-        throw new \RuntimeException('Impossible de générer un code utilisateur unique après 10 tentatives.');
+        throw new \RuntimeException('Impossible de générer un code utilisateur unique.');
     }
 }

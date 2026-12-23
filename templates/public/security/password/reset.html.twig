@@ -1,59 +1,35 @@
+{# templates/public/security/password/reset.html.twig #}
 {% extends "public/base.html.twig" %}
 
-
 {% block body %}
-
 	<section class="page-header container">
-		<h1>Reinitialiser votre mot de passe</h1>
+		<h1>Réinitialiser votre mot de passe</h1>
 		<p>Veuillez choisir un nouveau mot de passe sécurisé pour accéder à votre compte.</p>
 	</section>
-	<!--page header-->
 
 	<section class="login-container">
-
 		<div class="login-card">
-
-			{# <form method="post">
-
-
-				<div class="field mb-25">
-					<div class="form-group">
-						<label>Nouveau mot de passe</label>
-						<input type="password" placeholder="••••••••" required>
-					</div>
-				</div>
-
-				<div class="field mb-25">
-					<div class="form-group">
-						<label>Confirmer</label>
-						<input type="password" placeholder="••••••••" required>
-					</div>
-				</div>
-
-
-				<button class="btn-refined btn-primary-gradient btn-full">Valider</button>
-
-			</form> #}
+			{% for message in app.flashes('error') %}
+				<div class="alert alert-danger mb-25">{{ message }}</div>
+			{% endfor %}
 
 			<form method="post">
+				<input type="hidden" name="_token" value="{{ csrf_token('reset_password') }}">
+
 				<div class="field mb-25">
 					<div class="form-group">
-						<label>Nouveau mot de passe</label>
-						<input type="password" name="password" placeholder="••••••••" required>
+						<label>Nouveau mot de passe (min. 8 caractères)</label>
+						<input type="password" name="password" minlength="8" placeholder="••••••••" required>
 					</div>
 				</div>
 				<div class="field mb-25">
 					<div class="form-group">
-						<label>Confirmer</label>
-						<input type="password" name="password_confirm" placeholder="••••••••" required>
+						<label>Confirmer le mot de passe</label>
+						<input type="password" name="password_confirm" minlength="8" placeholder="••••••••" required>
 					</div>
 				</div>
 				<button type="submit" class="btn-refined btn-primary-gradient btn-full">Valider</button>
 			</form>
-
-
 		</div>
-
 	</section>
-
 {% endblock %}

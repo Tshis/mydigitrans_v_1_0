@@ -1,34 +1,19 @@
+{# templates/public/security/password/forgot.html.twig #}
 {% extends "public/base.html.twig" %}
 
 {% block body %}
-
-
 	<section class="page-header container">
 		<h1>Mot de passe oublié ?</h1>
 		<p class="subtitle">
 			Entrez votre email pour recevoir un lien de réinitialisation.
 		</p>
 	</section>
-	<!--page header-->
 
 	<section class="login-container">
-
 		<div class="login-card">
-
-
-			{# <form method="post">
-
-				<div class="field mb-25">
-					<label>Email</label>
-					<input type="email" placeholder="exemple@voyagest.com" required>
-				</div>
-
-				<button class="btn-refined btn-primary-gradient btn-full mb-25">Envoyer le lien</button>
-
-			</form>
- #}
-
 			<form method="post">
+				<input type="hidden" name="_token" value="{{ csrf_token('forgot_password') }}">
+
 				{% if error %}
 					<div class="alert alert-danger mb-25">{{ error }}</div>
 				{% endif %}
@@ -38,8 +23,9 @@
 
 				<div class="field mb-25">
 					<label>Email</label>
-					<input type="email" name="email" placeholder="exemple@voyagest.com" required>
+					<input type="email" name="email" placeholder="exemple@mydigitrans.cd" required>
 				</div>
+
 				<button type="submit" class="btn-refined btn-primary-gradient btn-full mb-25">Envoyer le lien</button>
 			</form>
 
@@ -47,8 +33,5 @@
 				<a href="{{ path('security_login_index') }}">← Retour à la connexion</a>
 			</p>
 		</div>
-
 	</section>
-
-
 {% endblock %}
