@@ -87,7 +87,7 @@
 								class="text-center"
 							>
 								{# Gestion sémantique de tes 5 états de statuts Invoice [MCD 34] #}
-								<span class="pill-report-audit {% if invoice.status == 'paid' %}closed{% elseif invoice.status == 'overdue' %}open{% elseif invoice.status == 'cancelled' %}cancelled-status{% else %}draft{% endif %}">
+								<span class="pill-report-audit {% if invoice.status == 'paid' %}closed{% else %}open{% endif %}">
 									{{ invoice.status|upper }}
 								</span>
 							</td>

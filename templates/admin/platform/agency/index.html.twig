@@ -106,6 +106,15 @@
                                             <i class="fa-solid fa-phone"></i> {{ company.phone }}
                                         </a>
                                     {% endif %}
+                                    {% if company.unpaid_invoices_count > 0 %}
+                                        <p class="my-5">
+                                            <a href="{{ path('admin_platform_agency_invoices', {'code': company.code}) }}" class="pill-report-audit expired" title="Consulter les factures impayées">
+                                                <i class="fa-solid fa-file-invoice-dollar"></i>
+                                                {{ company.unpaid_invoices_count }} à payer ({{ company.unpaid_invoices_amount|number_format(2, ',', ' ') }} $)
+                                            </a>
+                                        </p>
+                                    {% endif %}
+
                                     {% if company.missing_docs or not company.is_verified %}
                                         <p class="pill-report-audit expired my-5">
                                             <i class="fa-solid fa-triangle-exclamation"></i>
@@ -144,6 +153,9 @@
                                     </a>
                                     <a href="{{ path('admin_platform_agency_edit', {'code': company.code}) }}" class="action-link view-file" title="Modifier la fiche">
                                         <i class="fa-solid fa-edit"></i>
+                                    </a>
+                                    <a href="{{ path('admin_platform_agency_invoices', {'code': company.code}) }}" class="action-link view-file" title="Consulter les factures">
+                                        <i class="fa-solid fa-file-invoice-dollar"></i>
                                     </a>
                                 </div>
                             </td>

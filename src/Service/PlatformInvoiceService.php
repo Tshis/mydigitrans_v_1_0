@@ -119,6 +119,7 @@ final class PlatformInvoiceService
                 'invoiceNumber' => (string) $inv->getInvoiceNumber(),
                 'agency_name'   => (string) $inv->getAgency()?->getName(),
                 'agency_code'   => (string) $inv->getAgency()?->getCode(),
+                'agency_phone'  => (string) ($inv->getAgency()?->getPhone() ?? ''),
                 'type'          => $inv->getType()->value,
                 'currency'      => (string) $inv->getCurrency()?->getCode(),
                 'status'        => $inv->getStatus()->value,
@@ -129,6 +130,7 @@ final class PlatformInvoiceService
                 'balanceDue'    => (float) $inv->getBalanceDue(),
             ];
         }
+
 
         /** @var list<PlatformFeeRule> $rules */
         $rules = $this->em->createQueryBuilder()

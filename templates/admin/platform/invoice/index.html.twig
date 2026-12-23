@@ -131,7 +131,12 @@
                         {% for invoice in global_invoices_list %}
                             <tr>
                                 <td class="monospace font-bold"><strong>{{ invoice.invoiceNumber }}</strong></td>
-                                <td><strong>{{ invoice.agency_name }}</strong></td>
+                                <td>
+                                    <strong>{{ invoice.agency_name }}</strong>
+                                    {% if invoice.agency_phone %}
+                                        <br><small class="text-gray text-weight-600 monospace"><i class="fa-solid fa-phone text-size-10"></i> {{ invoice.agency_phone }}</small>
+                                    {% endif %}
+                                </td>
                                 <td>
                                     <span class="invoice-nature-label">
                                         {% if invoice.type == 'subscription' %}

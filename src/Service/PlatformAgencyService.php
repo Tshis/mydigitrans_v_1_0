@@ -45,6 +45,26 @@ final class PlatformAgencyService
         $inactiveCount = 0;
         $alertCount = 0;
 
+        // Comptage groupé des factures impayées (Issued / Overdue) par agence
+        $unpaidRows = $this->em->createQueryBuilder()
+            ->select('IDENTITY(i.agency) AS agencyId, COUNT(i.id) AS cnt, COALESCE(SUM(i.balanceDue), 0) AS totalDue')
+            ->from(Invoice::class, 'i')
+            ->andWhere('i.status IN (:unpaidStatuses)')
+            ->andWhere('i.balanceDue > 0')
+            ->setParameter('unpaidStatuses', [\App\Enum\InvoiceStatus::Issued, \App\Enum\InvoiceStatus::Overdue])
+            ->groupBy('i.agency')
+            ->getQuery()
+            ->getArrayResult();
+
+        $unpaidMap = [];
+        foreach ($unpaidRows as $row) {
+            $unpaidMap[(int) $row['agencyId']] = [
+                'count'  => (int) $row['cnt'],
+                'amount' => (float) $row['totalDue'],
+            ];
+        }
+
+
         foreach ($agencies as $agency) {
             $baseCurrency = $this->findBaseCurrencyCode($agency);
             $summary = $this->resolveEffectiveSubscriptionSummary($agency, $now);
@@ -96,6 +116,9 @@ final class PlatformAgencyService
                 'has_nif'       => $hasNif,
                 'missing_docs'  => !$hasRccm || !$hasNif,
                 'phone' => (string) ($agency->getPhone() ?? ''),
+                'unpaid_invoices_count'  => $unpaidMap[(int) $agency->getId()]['count'] ?? 0,
+                'unpaid_invoices_amount' => $unpaidMap[(int) $agency->getId()]['amount'] ?? 0.0,
+
             ];
         }
 
