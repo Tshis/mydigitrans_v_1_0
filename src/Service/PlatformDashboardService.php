@@ -185,6 +185,16 @@ final class PlatformDashboardService
                 ->getSingleScalarResult() ?? 0);
         }
 
+        $unpaidInvoicesCount = (int) $this->em->createQueryBuilder()
+            ->select('COUNT(i.id)')
+            ->from(\App\Entity\Invoice::class, 'i')
+            ->andWhere('i.status IN (:unpaidStatuses)')
+            ->andWhere('i.balanceDue > 0')
+            ->setParameter('unpaidStatuses', [\App\Enum\InvoiceStatus::Issued, \App\Enum\InvoiceStatus::Overdue])
+            ->getQuery()
+            ->getSingleScalarResult();
+
+
 
         // Journal des souscriptions et licences récentes (5 dernières)
         $recentActivities = [];
@@ -276,6 +286,7 @@ final class PlatformDashboardService
                 'pending_subscriptions' => $pendingSubscriptions,
                 'tickets_today'         => $ticketsToday,
                 'partners'              => $partnersCount,
+                'unpaid_invoices' => $unpaidInvoicesCount,
                 'monthly_revenue_usd'   => $monthlyRevenueUsd,
             ],
             'recent_activities' => $recentActivities,

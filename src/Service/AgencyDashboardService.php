@@ -137,14 +137,15 @@ final class AgencyDashboardService
             ->setParameter('to', $to, Types::DATE_IMMUTABLE)
             ->setParameter('statuses', array_map(static fn(TripStatus $s): string => $s->value, $statuses));
 
-        if (null !== $branch) {
+        if (null !== $branch && null !== $branch->getCity()) {
             $qb->andWhere(sprintf(
-                'EXISTS (SELECT rs.id FROM %s rs WHERE rs.route = r AND rs.isActive = :yes AND LOWER(rs.city) = :city)',
+                'EXISTS (SELECT rs.id FROM %s rs WHERE rs.route = r AND rs.isActive = :yes AND rs.city = :city)',
                 RouteStop::class,
             ))
                 ->setParameter('yes', true)
-                ->setParameter('city', mb_strtolower(trim((string) $branch->getCity())));
+                ->setParameter('city', $branch->getCity());
         }
+
 
         return $qb;
     }

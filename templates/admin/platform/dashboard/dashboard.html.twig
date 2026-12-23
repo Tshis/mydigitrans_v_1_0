@@ -88,6 +88,19 @@
                     </div>
                 {% endif %}
 
+                {% if permissions.can_invoice or permissions.can_report %}
+                    <a href="{{ path('admin_platform_invoice_index', {'status': 'issued'}) }}" class="card control-card kpi-card {{ stats.unpaid_invoices > 0 ? 'kpi-danger' : 'kpi-primary' }}">
+                        <div class="kpi-icon-wrapper">
+                            <i class="fa-solid fa-file-invoice-dollar"></i>
+                        </div>
+                        <div class="kpi-data">
+                            <label class="admin-bus-layout-add-label">Factures à Encaisser</label>
+                            <span class="kpi-value">{{ stats.unpaid_invoices }}</span>
+                        </div>
+                    </a>
+                {% endif %}
+
+
                 {% if permissions.can_partner %}
                     <div class="card control-card kpi-card kpi-primary">
                         <div class="kpi-icon-wrapper text-primary-mode">
@@ -182,6 +195,13 @@
                                         {{ stats.pending_subscriptions }}
                                     </a>
                                 </div>
+                                <div class="currency-item-row">
+                                    <span>Factures en attente de règlement</span>
+                                    <a href="{{ path('admin_platform_invoice_index', {'status': 'issued'}) }}" class="pill-report-audit {{ stats.unpaid_invoices > 0 ? 'expired' : 'closed' }}">
+                                        {{ stats.unpaid_invoices }}
+                                    </a>
+                                </div>
+
                             </div>
                         </div>
                     {% endif %}
