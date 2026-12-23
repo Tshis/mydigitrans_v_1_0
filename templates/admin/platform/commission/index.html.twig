@@ -363,7 +363,7 @@
 								</td>
 								<td class="monospace text-size-12">{{ payment.paidAt ? payment.paidAt|date('d/m/Y H:i') : '—' }}</td>
 								<td class="text-center">
-									<span class="pill-report-audit {% if payment.status == 'success' %}closed{% elseif payment.status == 'pending' %}draft{% else %}open{% endif %}">
+									<span class="pill-report-audit {% if payment.status == 'success' %}closed{% else %}open{% endif %}">
 										{{ payment.status == 'pending' ? 'En attente émargement' : payment.status }}
 									</span>
 									{% if payment.is_overdue_ack %}

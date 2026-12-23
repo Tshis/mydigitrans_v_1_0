@@ -100,6 +100,19 @@
                     </a>
                 {% endif %}
 
+                {% if permissions.can_partner %}
+                    <a href="{{ path('admin_platform_commission_index', {'tab': 'payments', 'pay_status': 'pending'}) }}" class="card control-card kpi-card {{ stats.unacked_commissions_count > 0 ? 'kpi-danger' : 'kpi-primary' }}">
+                        <div class="kpi-icon-wrapper">
+                            <i class="fa-solid fa-file-signature"></i>
+                        </div>
+                        <div class="kpi-data">
+                            <label class="admin-bus-layout-add-label">Commissions Non Émargées ({{ stats.unacked_commissions_count }})</label>
+                            <span class="kpi-value">{{ stats.unacked_commissions_amount|number_format(2, ',', ' ') }} $</span>
+                        </div>
+                    </a>
+                {% endif %}
+
+
 
                 {% if permissions.can_partner %}
                     <div class="card control-card kpi-card kpi-primary">

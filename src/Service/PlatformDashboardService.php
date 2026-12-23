@@ -195,6 +195,16 @@ final class PlatformDashboardService
             ->getSingleScalarResult();
 
 
+        $unackedCommissionsRow = $this->em->createQueryBuilder()
+            ->select('COUNT(cp.id) AS cnt, COALESCE(SUM(cp.amount), 0) AS totalAmt')
+            ->from(\App\Entity\CommissionPayment::class, 'cp')
+            ->andWhere('cp.status = :pendingAck')
+            ->setParameter('pendingAck', \App\Enum\ProcessStatus::Pending)
+            ->getQuery()
+            ->getSingleResult();
+
+
+
 
         // Journal des souscriptions et licences récentes (5 dernières)
         $recentActivities = [];
@@ -288,6 +298,8 @@ final class PlatformDashboardService
                 'partners'              => $partnersCount,
                 'unpaid_invoices' => $unpaidInvoicesCount,
                 'monthly_revenue_usd'   => $monthlyRevenueUsd,
+                'unacked_commissions_count' => (int) ($unackedCommissionsRow['cnt'] ?? 0),
+                'unacked_commissions_amount' => round((float) ($unackedCommissionsRow['totalAmt'] ?? 0), 2)
             ],
             'recent_activities' => $recentActivities,
             'system_currencies' => $systemCurrencies,
