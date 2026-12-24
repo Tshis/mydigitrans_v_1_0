@@ -377,14 +377,15 @@
 										<a href="{{ path('admin_platform_commission_payment_show', {'id': payment.id}) }}" class="action-link view-file" title="Ouvrir la quittance détaillée">
 											<i class="fa-solid fa-receipt"></i>
 										</a>
-										{% if is_granted('commission.write') and payment.status == 'pending' and payment.user_is_active and payment.user_id > 0 %}
-											<form method="post" action="{{ path('admin_platform_commission_beneficiary_suspend', {'id': payment.user_id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="Bloquer le compte de {{ payment.user_name }} pour non-émargement du virement {{ payment.reference }} ?">
+										{% if is_granted('commission.write') and payment.user_id > 0 %}
+											<form method="post" action="{{ path('admin_platform_commission_beneficiary_suspend', {'id': payment.user_id}) }}" class="inline-form" data-confirm-modal="true" data-confirm-message="{{ payment.user_is_active ? 'Bloquer le compte de ' ~ payment.user_name ~ ' (commissions et paiements suspendus) ?' : 'Réactiver le compte de ' ~ payment.user_name ~ ' ?' }}">
 												<input type="hidden" name="_token" value="{{ csrf_token('suspend_comm_user_' ~ payment.user_id) }}">
-												<button type="submit" class="action-link text-danger" title="Bloquer le partenaire (non-émargement)">
-													<i class="fa-solid fa-user-slash"></i>
+												<button type="submit" class="action-link {{ payment.user_is_active ? 'text-danger' : 'text-success' }}" title="{{ payment.user_is_active ? 'Bloquer le bénéficiaire' : 'Débloquer le bénéficiaire' }}">
+													<i class="fa-solid {{ payment.user_is_active ? 'fa-user-slash' : 'fa-user-check' }}"></i>
 												</button>
 											</form>
 										{% endif %}
+
 									</div>
 								</td>
 							</tr>

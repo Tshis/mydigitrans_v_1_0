@@ -1,4 +1,4 @@
-// public/js/csv_export.js
+// public/admin/js/csv_export.js
 
 /**
  * Génère le téléchargement CSV en adaptant dynamiquement le nom du fichier selon le segment

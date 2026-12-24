@@ -114,6 +114,8 @@ final class PlatformFinancialReportService
         $totalExpenses = round($totalExpenses, 2);
         $totalMlmPayouts = round($totalMlmPayouts, 2);
 
+        usort($timelineRecords, static fn(array $a, array $b): int => strcmp($b['date_iso'], $a['date_iso']));
+
         return [
             'start_date' => $from,
             'end_date'   => $to,
