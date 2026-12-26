@@ -37,9 +37,7 @@ final class PartnerSponsorAutocompleteField extends AbstractType
             ),
             'query_builder'         => static fn(EntityRepository $er) => $er->createQueryBuilder('u')
                 ->andWhere('u.userType = :partnerType')
-                ->andWhere('u.isActive = :active')
                 ->setParameter('partnerType', UserType::Partner)
-                ->setParameter('active', true)
                 ->orderBy('u.firstname', 'ASC'),
             'no_results_found_text' => 'Aucun parrain trouvé',
             'no_more_results_text'  => 'Fin des résultats',
