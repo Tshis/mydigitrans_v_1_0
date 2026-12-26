@@ -28,12 +28,15 @@ final class SubscriptionController extends AbstractAdminController
     }
 
     #[Route('/admin/platform/subscriptions', name: 'admin_platform_subscription_index', methods: ['GET'])]
-    public function index(Request $request): Response
+    public function index(Request $request, \Symfony\Component\Form\FormFactoryInterface $formFactory): Response
     {
         $this->denyAccessUnlessGranted('plan.view');
         $this->actor();
 
-        $filterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+        $filterForm = $formFactory->createNamedBuilder('', options: [
+            'method'          => 'GET',
+            'csrf_protection' => false,
+        ])
             ->add('agency', \App\Form\platform\AgencyAutocompleteField::class, [
                 'label'    => 'Agence Compte',
                 'required' => false,
@@ -41,17 +44,29 @@ final class SubscriptionController extends AbstractAdminController
             ->getForm();
         $filterForm->handleRequest($request);
 
+        /** @var \App\Entity\Agency|null $selectedAgency */
+        $selectedAgency = $filterForm->get('agency')->getData();
+        if (!$selectedAgency instanceof \App\Entity\Agency && ($agencyId = $request->query->getInt('agency', 0)) > 0) {
+            $selectedAgency = $this->em->getRepository(\App\Entity\Agency::class)->find($agencyId);
+        }
+
         $filters = [
-            'agency'  => $filterForm->get('agency')->getData(),
-            'plan_id' => $request->query->getInt('plan_id', 0),
+            'agency'  => $selectedAgency,
+            'plan_id' => (int) $request->query->get('plan_id', 0),
             'status'  => (string) $request->query->get('status', ''),
         ];
+
+        $overview = $this->subscriptionService->getOverview($filters);
+        $overview['sub_filters']['has_active'] = ($overview['sub_filters']['has_active'] ?? false) || (null !== $selectedAgency);
 
         return $this->render('admin/platform/subscription/index.html.twig', [
             'page'        => 'subscription',
             'filter_form' => $filterForm->createView(),
-        ] + $this->subscriptionService->getOverview($filters));
+        ] + $overview);
     }
+
+
+
 
 
     #[Route('/admin/platform/subscriptions/add', name: 'admin_platform_subscription_add', methods: ['GET', 'POST'])]

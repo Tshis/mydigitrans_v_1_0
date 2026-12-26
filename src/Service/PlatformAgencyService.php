@@ -197,13 +197,17 @@ final class PlatformAgencyService
                 ? SubscriptionStatus::Suspended
                 : SubscriptionStatus::Active;
 
+            $managedActor = null !== $platformActor->getId()
+                ? ($this->em->find(User::class, (int) $platformActor->getId()) ?? $platformActor)
+                : $platformActor;
+
             $sub = (new Subscription())
                 ->setAgency($agency)
                 ->setPlan($plan)
                 ->setStartAt($now)
                 ->setEndAt($endAt)
                 ->setStatus($subStatus)
-                ->setCreatedBy($platformActor);
+                ->setCreatedBy($managedActor);
             $this->em->persist($sub);
         }
 

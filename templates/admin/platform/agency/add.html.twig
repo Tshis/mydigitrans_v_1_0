@@ -1,7 +1,12 @@
 {# templates/admin/platform/agency/add.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+	{{ importmap('app') }}
+{% endblock %}
+
 {% block body %}
+
 	<div class="admin-platform-agency-add-scope container py-20">
 		<header class="header-refined mb-25">
 			<div class="header-main-info">
@@ -19,7 +24,7 @@
 			</div>
 		</header>
 
-		{{ form_start(form) }}
+		{{ form_start(form, {'attr': {'data-turbo': 'false'}}) }}
 			<div class="main-form-panel">
 				<div class="card control-card mb-20">
 					<h2 class="card-title-fix">
@@ -65,10 +70,10 @@
 					</h2>
 
 					<div class="field-group mb-20">
-						<div class="field">{{ form_label(form.country) }}{{ form_widget(form.country) }}{{ form_errors(form.country) }}</div>
 						<div class="field">{{ form_label(form.city) }}{{ form_widget(form.city) }}{{ form_errors(form.city) }}</div>
 						<div class="field">{{ form_label(form.baseCurrency) }}{{ form_widget(form.baseCurrency) }}{{ form_errors(form.baseCurrency) }}</div>
 					</div>
+
 
 					<h2 class="card-title-fix pt-10">
 						<i class="fa-solid fa-id-card-clip text-primary"></i>

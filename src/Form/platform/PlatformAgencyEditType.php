@@ -99,7 +99,8 @@ final class PlatformAgencyEditType extends AbstractType
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
-            'data_class' => PlatformAgencyEditData::class,
+            'data_class'    => PlatformAgencyEditData::class,
+            'csrf_token_id' => 'platform_agency_edit',
         ]);
     }
 }

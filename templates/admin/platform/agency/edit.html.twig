@@ -19,84 +19,86 @@
 			</div>
 		</header>
 
-		{{ form_start(form, {'attr': {'class': 'settings-form-layout'}}) }}
-			<div class="settings-container-grid">
+		{{ form_start(form, {'attr': {'class': 'settings-form-layout', 'data-turbo': 'false'}}) }}
 
-				<div class="main-form-panel">
-					<div class="card control-card mb-20">
-						<h2 class="card-title-fix">
-							<i class="fa-solid fa-file-invoice text-primary"></i>
-							1. Informations Administratives & Légales
-						</h2>
+				<div class="settings-container-grid">
 
-						{{ form_errors(form) }}
+					<div class="main-form-panel">
+						<div class="card control-card mb-20">
+							<h2 class="card-title-fix">
+								<i class="fa-solid fa-file-invoice text-primary"></i>
+								1. Informations Administratives & Légales
+							</h2>
 
-						<div class="direct-pricing-row mb-20">
-							<div class="field">{{ form_label(form.name) }}{{ form_widget(form.name) }}{{ form_errors(form.name) }}</div>
-							<div class="field">{{ form_label(form.email) }}{{ form_widget(form.email) }}{{ form_errors(form.email) }}</div>
-						</div>
+							{{ form_errors(form) }}
 
-						<div class="direct-pricing-row mb-20">
-							<div class="field">{{ form_label(form.phone) }}{{ form_widget(form.phone) }}{{ form_errors(form.phone) }}</div>
-							<div class="field">{{ form_label(form.address) }}{{ form_widget(form.address) }}{{ form_errors(form.address) }}</div>
-						</div>
+							<div class="direct-pricing-row mb-20">
+								<div class="field">{{ form_label(form.name) }}{{ form_widget(form.name) }}{{ form_errors(form.name) }}</div>
+								<div class="field">{{ form_label(form.email) }}{{ form_widget(form.email) }}{{ form_errors(form.email) }}</div>
+							</div>
 
-						<div class="direct-pricing-row mb-20">
-							<div class="field">{{ form_label(form.registrationNumber) }}{{ form_widget(form.registrationNumber) }}{{ form_errors(form.registrationNumber) }}</div>
-							<div class="field">{{ form_label(form.taxNumber) }}{{ form_widget(form.taxNumber) }}{{ form_errors(form.taxNumber) }}</div>
-						</div>
+							<div class="direct-pricing-row mb-20">
+								<div class="field">{{ form_label(form.phone) }}{{ form_widget(form.phone) }}{{ form_errors(form.phone) }}</div>
+								<div class="field">{{ form_label(form.address) }}{{ form_widget(form.address) }}{{ form_errors(form.address) }}</div>
+							</div>
 
-						<h2 class="card-title-fix pt-10">
-							<i class="fa-solid fa-id-card-clip text-primary"></i>
-							2. Suivi de l'Abonnement & Forfait SaaS
-						</h2>
+							<div class="direct-pricing-row mb-20">
+								<div class="field">{{ form_label(form.registrationNumber) }}{{ form_widget(form.registrationNumber) }}{{ form_errors(form.registrationNumber) }}</div>
+								<div class="field">{{ form_label(form.taxNumber) }}{{ form_widget(form.taxNumber) }}{{ form_errors(form.taxNumber) }}</div>
+							</div>
 
-						<div class="direct-pricing-row mb-20">
-							<div class="field">{{ form_label(form.plan) }}{{ form_widget(form.plan) }}{{ form_errors(form.plan) }}</div>
-							<div class="field">{{ form_label(form.expiredAt) }}{{ form_widget(form.expiredAt) }}{{ form_errors(form.expiredAt) }}</div>
-						</div>
+							<h2 class="card-title-fix pt-10">
+								<i class="fa-solid fa-id-card-clip text-primary"></i>
+								2. Suivi de l'Abonnement & Forfait SaaS
+							</h2>
 
-						<div class="admin-bus-layout-add-action-zone">
-							<a href="{{ path('admin_platform_agency_index') }}" class="btn-refined btn-gray-gradient">Annuler</a>
-							<button type="submit" class="btn-refined btn-success-gradient">
-								<i class="fa-solid fa-floppy-disk"></i>
-								Enregistrer les modifications
-							</button>
+							<div class="direct-pricing-row mb-20">
+								<div class="field">{{ form_label(form.plan) }}{{ form_widget(form.plan) }}{{ form_errors(form.plan) }}</div>
+								<div class="field">{{ form_label(form.expiredAt) }}{{ form_widget(form.expiredAt) }}{{ form_errors(form.expiredAt) }}</div>
+							</div>
+
+							<div class="admin-bus-layout-add-action-zone">
+								<a href="{{ path('admin_platform_agency_index') }}" class="btn-refined btn-gray-gradient">Annuler</a>
+								<button type="submit" class="btn-refined btn-success-gradient">
+									<i class="fa-solid fa-floppy-disk"></i>
+									Enregistrer les modifications
+								</button>
+							</div>
 						</div>
 					</div>
+
+					<aside class="sidebar-action-panel">
+						<div class="card sticky-aside-card">
+							<h2 class="card-title-fix">
+								<i class="fa-solid fa-key"></i>
+								Autorisations & Statuts
+							</h2>
+
+							<div class="currency-checkbox-group mb-20">
+								<label class="checkbox-container">
+									{{ form_widget(form.isVerified) }}
+									<span class="checkmark"></span>
+									{{ form.isVerified.vars.label }}
+								</label>
+
+								<label class="checkbox-container mt-15">
+									{{ form_widget(form.isActive) }}
+									<span class="checkmark"></span>
+									{{ form.isActive.vars.label }}
+								</label>
+							</div>
+
+							<div class="notice-box-info info-warning">
+								<p>
+									<strong><i class="fa-solid fa-bolt"></i> Coupure Réseau :</strong>
+									Décocher la case <strong class="monospace">Accès Réseau Actif</strong> suspendra instantanément l'accès au guichet pour tous les caissiers de cette compagnie, sans supprimer leurs données historiques.
+								</p>
+							</div>
+						</div>
+					</aside>
+
 				</div>
-
-				<aside class="sidebar-action-panel">
-					<div class="card sticky-aside-card">
-						<h2 class="card-title-fix">
-							<i class="fa-solid fa-key"></i>
-							Autorisations & Statuts
-						</h2>
-
-						<div class="currency-checkbox-group mb-20">
-							<label class="checkbox-container">
-								{{ form_widget(form.isVerified) }}
-								<span class="checkmark"></span>
-								{{ form.isVerified.vars.label }}
-							</label>
-
-							<label class="checkbox-container mt-15">
-								{{ form_widget(form.isActive) }}
-								<span class="checkmark"></span>
-								{{ form.isActive.vars.label }}
-							</label>
-						</div>
-
-						<div class="notice-box-info info-warning">
-							<p>
-								<strong><i class="fa-solid fa-bolt"></i> Coupure Réseau :</strong>
-								Décocher la case <strong class="monospace">Accès Réseau Actif</strong> suspendra instantanément l'accès au guichet pour tous les caissiers de cette compagnie, sans supprimer leurs données historiques.
-							</p>
-						</div>
-					</div>
-				</aside>
-
-			</div>
+				{{ form_rest(form) }}
 		{{ form_end(form) }}
 	</div>
 {% endblock %}

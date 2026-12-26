@@ -69,7 +69,7 @@
 
         {# --- FILTRES DE RECHERCHE (TOP 25 AGENCES) --- #}
         <div class="card control-card mb-20">
-            {{ form_start(filter_form) }}
+            {{ form_start(filter_form, {'action': path('admin_platform_subscription_index'), 'method': 'GET', 'attr': {'data-turbo': 'false'}}) }}
                 <div class="field-group mb-15">
                     <div class="field">
                         {{ form_label(filter_form.agency, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
@@ -113,6 +113,7 @@
                 </div>
             {{ form_end(filter_form) }}
         </div>
+
 
         {# --- REGISTRE DES LICENCES (TOP 25) --- #}
         <div class="table-responsive-wrapper card">
