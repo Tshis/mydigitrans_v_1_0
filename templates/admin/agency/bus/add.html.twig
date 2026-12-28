@@ -1,6 +1,9 @@
 {# templates/admin/agency/bus/add.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
+
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/admin/bus_add.js" defer></script>
@@ -96,9 +99,10 @@
                             {# SÉLECTEUR DE GABARITS SYSTÈME (conserve l'id bus-layout-selector) #}
                             <div class="field mb-20">
                                 {{ form_label(form.busLayoutId, null, {'label_attr': {'class': 'agency-bus-add-form-label'}}) }}
-                                {{ form_widget(form.busLayoutId, {'id': 'bus-layout-selector', 'attr': {'class': 'agency-bus-add-form-select'}}) }}
+                                {{ form_widget(form.busLayoutId, {'id': 'bus-layout-selector'}) }}
                                 <div class="text-danger text-size-12 mt-5">{{ form_errors(form.busLayoutId) }}</div>
                             </div>
+
 
                             <div class="agency-bus-add-action-zone">
                                 <a href="{{ path('admin_agency_bus_index') }}" class="btn-refined btn-danger-gradient">Annuler</a>

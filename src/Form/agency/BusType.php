@@ -95,9 +95,14 @@ final class BusType extends AbstractType
             $builder->add('busLayoutId', ChoiceType::class, [
                 'label'       => 'Modèle de configuration (Gabarit d\'Usine) *',
                 'placeholder' => 'Choisir la disposition d\'usine...',
+                'autocomplete'       => true,
                 'choices'     => $choices,
                 'attr'        => [
                     'id' => 'bus-layout-selector',
+                ],
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
                 ],
             ]);
         }

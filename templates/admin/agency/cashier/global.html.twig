@@ -9,7 +9,6 @@
 	<script src="/js/admin/modalQuestion.js" defer></script>
 {% endblock %}
 
-
 {% block body %}
 	<div class="admin-agency-cashier-dashboard-global-scope container">
 
@@ -39,7 +38,7 @@
 				</a>
 				<a href="{{ path('admin_agency_finance_transfers') }}" class="btn-refined btn-primary-gradient text-size-12">
 					<i class="fa-solid fa-money-bill-transfer"></i>
-					Transferts & Trésorerie
+					Transferts &amp; Trésorerie
 				</a>
 				<a href="{{ path('admin_agency_cashier_add') }}" class="btn-refined btn-success-gradient text-size-12">
 					<i class="fa-solid fa-plus"></i>
@@ -81,7 +80,6 @@
 				</div>
 			</div>
 
-
 			<div class="stat-card">
 				<div class="stat-icon stat-icon--success">
 					<i class="fa-solid fa-scale-balanced"></i>
@@ -105,7 +103,7 @@
 
 		{# --- ZONE DE FILTRES DIRECTIONNELS --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="{{ path('admin_agency_cashier_dashboard_global') }}" method="GET">
+			<form action="{{ path('admin_agency_cashier_dashboard_global') }}" method="GET" data-turbo="false">
 				<div class="field-group">
 					<div class="field">
 						<label class="admin-bus-layout-add-label">Filtrer par Succursale Réseau</label>
@@ -127,12 +125,18 @@
 
 					<div class="field">
 						<label class="admin-bus-layout-add-label">État de Session</label>
-						<select name="filter_status" class="admin-bus-layout-add-select">
+						<select
+							name="filter_status"
+							class="admin-bus-layout-add-select"
+							placeholder="-- Tous les états --"
+							data-controller="symfony--ux-autocomplete--autocomplete"
+							data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+						>
 							<option value="">-- Tous les états --</option>
 							<option value="pending" {{ filters.status == 'pending' ? 'selected' : '' }}>En attente d'ouverture (pending)</option>
 							<option value="opened" {{ filters.status == 'opened' ? 'selected' : '' }}>En cours de vente (opened)</option>
 							<option value="closing_pending" {{ filters.status == 'closing_pending' ? 'selected' : '' }}>À arbitrer (closing_pending)</option>
-							<option value="closed" {{ filters.status == 'closed' ? 'selected' : '' }}>Clôturée & Validée (closed)</option>
+							<option value="closed" {{ filters.status == 'closed' ? 'selected' : '' }}>Clôturée &amp; Validée (closed)</option>
 						</select>
 					</div>
 
@@ -148,6 +152,9 @@
 					</div>
 				</div>
 				<div class="field-button-right mt-10">
+					{% if filters.branchId or filters.status or filters.query %}
+						<a href="{{ path('admin_agency_cashier_dashboard_global') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn btn-dark">
 						<i class="fa-solid fa-chart-pie"></i>
 						Générer le rapport filtré
@@ -155,7 +162,6 @@
 				</div>
 			</form>
 		</div>
-
 		{# --- PARC DES GUICHETS DU RÉSEAU --- #}
 		<div class="layout-main-card mb-25">
 			<div class="card-inner-box table-responsive-wrapper">
@@ -164,7 +170,7 @@
 					<thead>
 						<tr>
 							<th>Succursale</th>
-							<th>Guichet & Code</th>
+							<th>Guichet &amp; Code</th>
 							<th>Statut Matériel</th>
 							<th>Occupation</th>
 							<th class="text-right">Action</th>
@@ -260,7 +266,7 @@
 								<td>
 									{% if s.status == 'closed' %}
 										<span class="badge-status-validated">
-											Clôturée & Validée
+											Clôturée &amp; Validée
 											{% if s.validatedByName %}
 												<span class="sub-meta-text">Par : {{ s.validatedByName }}</span>
 											{% endif %}
@@ -291,11 +297,17 @@
 										<i class="fa-solid fa-eye"></i>
 									</a>
 								</td>
+							</tr>
 						{% else %}
-							Aucune session trouvée.
+							<tr>
+								<td colspan="7" class="text-center text-muted py-15">Aucune session trouvée.</td>
+							</tr>
 						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
 
-
-
-						{% include 'admin/partials/_modal.html.twig' %}
+		{% include 'admin/partials/_modal.html.twig' %}
+	</div>
 {% endblock %}
