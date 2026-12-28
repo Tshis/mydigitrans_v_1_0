@@ -15,7 +15,8 @@ use Symfony\Component\Routing\Attribute\Route;
 final class DashboardController extends AbstractAdminController
 {
     public function __construct(
-        private readonly EntityManagerInterface $em
+        private readonly EntityManagerInterface $em,
+        private readonly \Symfony\Component\Form\FormFactoryInterface $formFactory
     ) {}
 
     protected function scope(): Scope
@@ -47,14 +48,31 @@ final class DashboardController extends AbstractAdminController
 
         $user = $this->actor();
 
+        $branchFilterForm = $this->formFactory->createNamedBuilder('', options: [
+            'method'          => 'GET',
+            'csrf_protection' => false,
+        ])
+            ->add('branch', \App\Form\agency\AgencyBranchAutocompleteField::class, [
+                'label'       => 'Observer une succursale',
+                'placeholder' => '-- Flux Globaux du Réseau --',
+                'required'    => false,
+            ])
+            ->getForm();
+        $branchFilterForm->handleRequest($request);
+
+        /** @var \App\Entity\Branch|null $selectedBranch */
+        $selectedBranch = $branchFilterForm->get('branch')->getData();
+        $branchCode = $selectedBranch?->getCode() ?? (string) $request->query->get('branch_code', '');
+
         $view = $dashboard->build(
             $user,
-            (string) $request->query->get('branch_code', ''),
+            $branchCode,
             new \DateTimeImmutable()
         );
 
         return $this->render('admin/agency/dashboard/index.html.twig', [
-            'page' => 'dashboard',
+            'page'               => 'dashboard',
+            'branch_filter_form' => $branchFilterForm->createView(),
         ] + $view);
     }
 }

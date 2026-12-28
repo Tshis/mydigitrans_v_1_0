@@ -1,6 +1,13 @@
 {# templates/admin/agency/dashboard/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+    {% if isCentral %}
+        {{ importmap('app') }}
+    {% endif %}
+{% endblock %}
+
+
 {% block body %}
     <div class="admin-agency-dashboard-scope container">
         {# --- HEADER DE LA CONSOLE OPERATIONNELLE --- #}
@@ -36,28 +43,26 @@
         {# --- BARRE DE FILTRES : ACCESSIBLE UNIQUEMENT POUR LE CENTRAL --- #}
         {% if isCentral %}
             <div class="trip-filters-card mb-25">
-                <form action="#" method="GET" class="field-group">
+                {{ form_start(branch_filter_form, {'action': path('admin_agency_dashboard'), 'method': 'GET', 'attr': {'class': 'field-group', 'data-turbo': 'false'}}) }}
                     <div class="direct-pricing-row">
                         <div class="field">
-                            <label class="admin-bus-layout-add-label">Observer une succursale</label>
-                            <select name="branch_code" class="admin-bus-layout-add-select">
-                                <option value="">-- Flux Globaux du Réseau --</option>
-                                {% for branch in branches_list %}
-                                    <option value="{{ branch.code }}" {% if selected_branch == branch.code %} selected {% endif %}>{{
-                            branch.name }}</option>
-                                {% endfor %}
-                            </select>
+                            {{ form_label(branch_filter_form.branch, null, {'label_attr': {'class': 'admin-bus-layout-add-label'}}) }}
+                            {{ form_widget(branch_filter_form.branch) }}
                         </div>
                         <div class="field-actions">
+                            {% if selected_branch %}
+                                <a href="{{ path('admin_agency_dashboard') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+                            {% endif %}
                             <button type="submit" class="btn-refined btn-primary-gradient">
                                 <i class="fa-solid fa-sync"></i>
                                 Synchroniser la vue
                             </button>
                         </div>
                     </div>
-                </form>
+                {{ form_end(branch_filter_form) }}
             </div>
         {% endif %}
+
 
 
         {# --- STATS CARDS DU PRESENT (TIROIR-CAISSE & FLUX DU JOUR) --- #}
