@@ -1,21 +1,26 @@
 {# templates/admin/agency/trip/direct_purchase.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}
+    {{ importmap('app') }}
+{% endblock %}
+
 {% block javascripts %}
     {{ parent() }}
     <script src="/js/public/seatmap_selection.js" defer></script>
     <script src="/js/admin/direct-purchase.js" defer></script>
 {% endblock %}
 
+
 {% block body %}
     <div class="admin-booking-creation-scope container">
 
         {% for message in app.flashes('error') %}
-            <div class="notice-box-danger-dashboard mt-20"><p><i class="fa-solid fa-triangle-exclamation"></i> {{ message }}</p></div>
+            <div class="subscription-status-banner is-warning mt-20"><p><i class="fa-solid fa-triangle-exclamation"></i> {{ message }}</p></div>
         {% endfor %}
 
         {% if not has_opened_session %}
-            <div class="notice-box-danger-dashboard mt-20">
+            <div class="subscription-status-banner is-warning my-20">
                 <p><i class="fa-solid fa-lock"></i> Vous n'avez aucune session de caisse ouverte. Ouvrez votre guichet avant d'effectuer un encaissement direct.</p>
             </div>
         {% endif %}
@@ -63,7 +68,13 @@
                     <div class="field-group">
                         <div class="field">
                             <label>Arrêt de Montée (Départ)</label>
-                            <select name="departure_stop_id" id="departure-stop" required>
+                            <select
+                                name="departure_stop_id"
+                                id="departure-stop"
+                                data-controller="symfony--ux-autocomplete--autocomplete"
+                                data-symfony--ux-autocomplete--autocomplete-tom-select-options-value='{"plugins":["dropdown_input"]}'
+                                required
+                            >
                                 {% for stop in stops %}
                                     <option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.first ? 'selected' : '' }}>{{ stop.city }}</option>
                                 {% endfor %}
@@ -71,13 +82,20 @@
                         </div>
                         <div class="field">
                             <label>Arrêt de Descente (Arrivée)</label>
-                            <select name="arrival_stop_id" id="arrival-stop" required>
+                            <select
+                                name="arrival_stop_id"
+                                id="arrival-stop"
+                                data-controller="symfony--ux-autocomplete--autocomplete"
+                                data-symfony--ux-autocomplete--autocomplete-tom-select-options-value='{"plugins":["dropdown_input"]}'
+                                required
+                            >
                                 {% for stop in stops %}
                                     <option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.last ? 'selected' : '' }}>{{ stop.city }}</option>
                                 {% endfor %}
                             </select>
                         </div>
                     </div>
+
                 </div>
 
                 {# Étape 2 : Modalités d'encaissement en caisse #}
@@ -86,12 +104,19 @@
                     <div class="field-group">
                         <div class="field">
                             <label>Devise Physique Perçue *</label>
-                            <select name="received_currency_id" id="js-pos-currency-selector" required>
+                            <select
+                                name="received_currency_id"
+                                id="js-pos-currency-selector"
+                                data-controller="symfony--ux-autocomplete--autocomplete"
+                                data-symfony--ux-autocomplete--autocomplete-tom-select-options-value='{"plugins":["dropdown_input"]}'
+                                required
+                            >
                                 {% for cur in active_currencies %}
                                     <option value="{{ cur.id }}">{{ cur.name }} ({{ cur.code }})</option>
                                 {% endfor %}
                             </select>
                         </div>
+
                         <div class="field">
                             <label>Somme remise par le client *</label>
                             <input

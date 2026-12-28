@@ -1,6 +1,8 @@
 {# templates/admin/agency/reservation/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
@@ -81,12 +83,8 @@
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Ligne Commerciale</label>
-					<select name="route_filter" class="admin-bus-layout-add-select">
-						<option value="">-- Toutes les lignes --</option>
-						{% for route in routes %}
-							<option value="{{ route.id }}" {{ filters.routeId == route.id ? 'selected' : '' }}>{{ route.name }}</option>
-						{% endfor %}
-					</select>
+					{{ form_widget(route_filter_form.route_filter) }}
+						
 				</div>
 				<div class="field-actions">
 					<button type="submit" class="btn btn-reset">

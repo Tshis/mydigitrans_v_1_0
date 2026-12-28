@@ -220,7 +220,8 @@ final class TripController extends AbstractController
         $user = $this->agencyUser();
         $tripEntity = $this->requireAgencyTrip($code);
 
-        $activeSession = $cashierService->findCurrentSessionForCashier($user);
+        $activeSession = $cashierService->findDirectPurchaseSession($user);
+
         $hasOpenedSession = null !== $activeSession && \App\Enum\CashSessionStatus::Opened === $activeSession->getStatus();
 
         $viewData = $reservationService->buildCreateViewData($tripEntity);

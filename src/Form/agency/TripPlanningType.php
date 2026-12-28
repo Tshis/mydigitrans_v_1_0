@@ -26,13 +26,10 @@ use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
-/**
- * Planification d'un voyage. Les listes ne proposent que ce qui appartient à l'agence : un identifiant
- * d'une autre agence envoyé à la main est refusé par le formulaire.
- */
 class TripPlanningType extends AbstractType
 {
     private const LABEL = ['class' => 'admin-bus-layout-add-label'];
+    private const TOM_SELECT = ['plugins' => ['dropdown_input']];
 
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -64,29 +61,33 @@ class TripPlanningType extends AbstractType
 
         $builder
             ->add('route_id', EntityType::class, [
-                'property_path' => 'route',
-                'class'         => Route::class,
-                'label'         => 'Ligne / Route Réseau',
-                'label_attr'    => self::LABEL,
-                'placeholder'   => '-- Choisir la ligne --',
-                'choice_label'  => static fn(Route $r): string => $r->getCode() . ' : ' . $r->getName(),
-                'query_builder' => static fn(EntityRepository $er): QueryBuilder => $er->createQueryBuilder('r')
+                'property_path'      => 'route',
+                'class'              => Route::class,
+                'label'              => 'Ligne / Route Réseau',
+                'label_attr'         => self::LABEL,
+                'placeholder'        => '-- Choisir la ligne --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(Route $r): string => $r->getCode() . ' : ' . $r->getName(),
+                'query_builder'      => static fn(EntityRepository $er): QueryBuilder => $er->createQueryBuilder('r')
                     ->andWhere('r.agency = :agency')
                     ->andWhere('r.isAvailable = :yes')
                     ->setParameter('agency', $agency)
                     ->setParameter('yes', true)
                     ->orderBy('r.name', 'ASC'),
-                'attr' => ['class' => 'admin-bus-layout-add-select'],
+
             ])
             ->add('bus_id', EntityType::class, [
-                'property_path' => 'bus',
-                'class'         => Bus::class,
-                'label'         => 'Bus Assigné',
-                'label_attr'    => self::LABEL,
-                'placeholder'   => '-- Choisir un véhicule --',
-                'choice_label'  => static fn(Bus $b): string => $b->getPlateNumber() . ' — ' . trim($b->getBrand() . ' ' . $b->getModel())
+                'property_path'      => 'bus',
+                'class'              => Bus::class,
+                'label'              => 'Bus Assigné',
+                'label_attr'         => self::LABEL,
+                'placeholder'        => '-- Choisir un véhicule --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(Bus $b): string => $b->getPlateNumber() . ' — ' . trim($b->getBrand() . ' ' . $b->getModel())
                     . ($b->getBusLayout() ? ' · ' . $b->getBusLayout()->getName() : ''),
-                'query_builder' => static fn(EntityRepository $er): QueryBuilder => $er->createQueryBuilder('b')
+                'query_builder'      => static fn(EntityRepository $er): QueryBuilder => $er->createQueryBuilder('b')
                     ->andWhere('b.agency = :agency')
                     ->andWhere('b.status = :active')
                     ->andWhere(sprintf('NOT EXISTS (SELECT m.id FROM %s m WHERE m.bus = b AND m.status = :broken)', BusMaintenance::class))
@@ -94,48 +95,56 @@ class TripPlanningType extends AbstractType
                     ->setParameter('active', BusStatus::Active->value)
                     ->setParameter('broken', MaintenanceStatus::Broken->value)
                     ->orderBy('b.plateNumber', 'ASC'),
-                'attr' => ['class' => 'admin-bus-layout-add-select'],
+
             ])
             ->add('driver_id', EntityType::class, [
-                'property_path' => 'driver',
-                'class'         => User::class,
-                'label'         => 'Chauffeur Titulaire',
-                'label_attr'    => self::LABEL,
-                'placeholder'   => '-- Sélectionner le conducteur --',
-                'choice_label'  => static fn(User $u): string => $u->getFullName(),
-                'query_builder' => $drivers,
-                'attr'          => ['class' => 'admin-bus-layout-add-select'],
+                'property_path'      => 'driver',
+                'class'              => User::class,
+                'label'              => 'Chauffeur Titulaire',
+                'label_attr'         => self::LABEL,
+                'placeholder'        => '-- Sélectionner le conducteur --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(User $u): string => $u->getFullName(),
+                'query_builder'      => $drivers,
+
             ])
             ->add('codriver_id', EntityType::class, [
-                'property_path' => 'coDriver',
-                'class'         => User::class,
-                'label'         => 'Convoyeur / Co-Chauffeur',
-                'label_attr'    => self::LABEL,
-                'required'      => false,
-                'placeholder'   => '-- Aucun convoyeur --',
-                'choice_label'  => static fn(User $u): string => $u->getFullName(),
-                'query_builder' => $drivers,
-                'attr'          => ['class' => 'admin-bus-layout-add-select'],
+                'property_path'      => 'coDriver',
+                'class'              => User::class,
+                'label'              => 'Convoyeur / Co-Chauffeur',
+                'label_attr'         => self::LABEL,
+                'required'           => false,
+                'placeholder'        => '-- Aucun convoyeur --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(User $u): string => $u->getFullName(),
+                'query_builder'      => $drivers,
+
             ])
             ->add('departureBranch', EntityType::class, [
-                'class'         => Branch::class,
-                'label'         => 'Gare d\'Embarquement (Départ)',
-                'label_attr'    => self::LABEL,
-                'required'      => false,
-                'placeholder'   => '-- Toute gare de la ville de départ --',
-                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
-                'query_builder' => $openedBranches,
-                'attr'          => ['class' => 'admin-bus-layout-add-select'],
+                'class'              => Branch::class,
+                'label'              => 'Gare d\'Embarquement (Départ)',
+                'label_attr'         => self::LABEL,
+                'required'           => false,
+                'placeholder'        => '-- Toute gare de la ville de départ --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
+                'query_builder'      => $openedBranches,
+
             ])
             ->add('arrivalBranch', EntityType::class, [
-                'class'         => Branch::class,
-                'label'         => 'Gare de Débarquement (Arrivée finale)',
-                'label_attr'    => self::LABEL,
-                'required'      => false,
-                'placeholder'   => '-- Terminus standard de la ville d\'arrivée --',
-                'choice_label'  => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
-                'query_builder' => $openedBranches,
-                'attr'          => ['class' => 'admin-bus-layout-add-select'],
+                'class'              => Branch::class,
+                'label'              => 'Gare de Débarquement (Arrivée finale)',
+                'label_attr'         => self::LABEL,
+                'required'           => false,
+                'placeholder'        => '-- Terminus standard de la ville d\'arrivée --',
+                'autocomplete'       => true,
+                'tom_select_options' => self::TOM_SELECT,
+                'choice_label'       => static fn(Branch $br): string => sprintf('%s (%s)', $br->getName(), $br->getCity()?->getName() ?? ''),
+                'query_builder'      => $openedBranches,
+
             ])
             ->add('departureDate', DateType::class, [
                 'label'      => 'Date de Départ',
@@ -178,8 +187,6 @@ class TripPlanningType extends AbstractType
                 'allow_extra_fields' => true,
             ]);
     }
-
-
 
     public function getBlockPrefix(): string
     {

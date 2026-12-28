@@ -1,6 +1,8 @@
 {# templates/admin/agency/reservation/add.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/public/seatmap_selection.js" defer></script>
@@ -58,7 +60,13 @@
 					<div class="field-group">
 						<div class="field">
 							<label>Arrêt de Montée (Départ)</label>
-							<select name="departure_stop_id" id="departure-stop" required>
+							<select
+								name="departure_stop_id"
+								id="departure-stop"
+								data-controller="symfony--ux-autocomplete--autocomplete"
+								data-symfony--ux-autocomplete--autocomplete-tom-select-options-value='{"plugins":["dropdown_input"]}'
+								required
+							>
 								{% for stop in stops %}
 									<option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.first ? 'selected' : '' }}>{{ stop.city }}</option>
 								{% endfor %}
@@ -66,14 +74,20 @@
 						</div>
 						<div class="field">
 							<label>Arrêt de Descente (Arrivée)</label>
-							<select name="arrival_stop_id" id="arrival-stop" required>
+							<select
+								name="arrival_stop_id"
+								id="arrival-stop"
+								data-controller="symfony--ux-autocomplete--autocomplete"
+								data-symfony--ux-autocomplete--autocomplete-tom-select-options-value='{"plugins":["dropdown_input"]}'
+								required
+							>
 								{% for stop in stops %}
 									<option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" {{ loop.last ? 'selected' : '' }}>{{ stop.city }}</option>
 								{% endfor %}
 							</select>
 						</div>
-
 					</div>
+
 				</div>
 
 				{# Étape 2 : Plan des sièges réel #}

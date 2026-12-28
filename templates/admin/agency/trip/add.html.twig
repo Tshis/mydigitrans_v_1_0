@@ -1,6 +1,8 @@
 {# templates/admin/agency/trip/add.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/admin/trip-add.js" defer></script>

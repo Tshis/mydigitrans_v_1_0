@@ -123,6 +123,45 @@ final class AgencyCashierService
             ->getOneOrNullResult();
     }
 
+
+    /**
+     * Retourne la session ouverte utilisable pour une vente directe :
+     * - Pour un agent de guichet : uniquement sa propre session ouverte.
+     * - Pour un administrateur du siège : sa session ouverte ou, à défaut, une session ouverte de l'agence (priorité au siège).
+     */
+    public function findDirectPurchaseSession(User $actor): ?CashSession
+    {
+        $own = $this->findCurrentSessionForCashier($actor);
+        if ($own instanceof CashSession && CashSessionStatus::Opened === $own->getStatus()) {
+            return $own;
+        }
+
+        $branch = $actor->getBranch();
+        $isCentral = null === $branch || AgencyRegistrationService::HEADQUARTERS_CODE === $branch->getCode();
+        $agency = $actor->getAgency();
+
+        if (!$isCentral || null === $agency) {
+            return null;
+        }
+
+        return $this->em->createQueryBuilder()
+            ->select('cs', 'cr', 'br')
+            ->from(CashSession::class, 'cs')
+            ->join('cs.cashRegister', 'cr')
+            ->join('cr.branch', 'br')
+            ->andWhere('cr.agency = :agency')
+            ->andWhere('cs.status = :opened')
+            ->setParameter('agency', $agency)
+            ->setParameter('opened', CashSessionStatus::Opened->value)
+            ->orderBy('CASE WHEN br.code = :hq THEN 0 ELSE 1 END', 'ASC')
+            ->addOrderBy('cs.openedAt', 'DESC')
+            ->setParameter('hq', AgencyRegistrationService::HEADQUARTERS_CODE)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+
     /**
      * Prépare une session de caisse Top-Down (statut Pending) ou ouvre directement la session si l'utilisateur connecté s'auto-attribue le guichet.
      *
@@ -970,7 +1009,8 @@ final class AgencyCashierService
         User $cashier
     ): array {
         $agency = $cashier->getAgency() ?? throw new \DomainException('Agence introuvable.');
-        $session = $this->findCurrentSessionForCashier($cashier);
+        $session = $this->findDirectPurchaseSession($cashier);
+
 
         if (!$session instanceof CashSession || CashSessionStatus::Opened !== $session->getStatus()) {
             throw new \DomainException('Vous devez disposer d\'une session de caisse ouverte pour effectuer une vente directe.');

@@ -37,21 +37,35 @@ final class ReservationController extends AbstractAdminController
     public function index(Request $request): Response
     {
         $this->denyAccessUnlessGranted('reservation.view');
-        $agency = $this->actor()->getAgency();
+        $actor = $this->actor();
+
+        $routeFilterForm = $this->createFormBuilder(null, ['method' => 'GET', 'csrf_protection' => false])
+            ->add('route_filter', \App\Form\agency\AgencyRouteAutocompleteField::class, [
+                'label'    => 'Ligne / Itinéraire',
+                'required' => false,
+            ])
+            ->getForm();
+        $routeFilterForm->handleRequest($request);
+
+        /** @var \App\Entity\Route|null $selectedRoute */
+        $selectedRoute = $routeFilterForm->get('route_filter')->getData();
+        $routeId = $selectedRoute?->getId() ?? (ctype_digit((string) $request->query->get('route_filter'))
+            ? (int) $request->query->get('route_filter')
+            : null);
 
         $filters = [
             'query'   => trim((string) $request->query->get('search_query', '')) ?: null,
             'status'  => trim((string) $request->query->get('ticket_status', '')) ?: null,
-            'routeId' => ctype_digit((string) $request->query->get('route_filter'))
-                ? (int) $request->query->get('route_filter')
-                : null,
+            'routeId' => $routeId,
         ];
 
         return $this->render('admin/agency/reservation/index.html.twig', [
-            'page'    => 'reservation',
-            'filters' => $filters,
-        ] + $this->reservationService->listAgencyReservations($this->actor(), $filters));
+            'page'              => 'reservation',
+            'route_filter_form' => $routeFilterForm->createView(),
+            'filters'           => $filters,
+        ] + $this->reservationService->listAgencyReservations($actor, $filters));
     }
+
 
     #[Route('/admin/agency/reservation/add/{code}', name: 'admin_agency_reservation_add', methods: ['GET', 'POST'])]
     public function add(Request $request, string $code): Response
