@@ -112,6 +112,7 @@ final class AuditLogController extends AbstractAdminController
             'logs'           => $data['logs'],
             'action_choices' => $data['action_choices'],
             'entity_choices' => $data['entity_choices'],
+            'has_filters' => $data['has_filters'],
         ]);
     }
 

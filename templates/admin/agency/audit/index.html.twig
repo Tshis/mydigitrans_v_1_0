@@ -23,7 +23,7 @@
         </header>
 
         <div class="filters-card mb-20">
-            {{ form_start(filter_form, {'action': path('admin_agency_audit_log_index'), 'attr': {'class': 'field-group'}}) }}
+            {{ form_start(filter_form, {'action': path('admin_agency_audit_log_index'), 'method': 'GET', 'attr': {'class': 'field-group', 'data-turbo': 'false'}}) }}
                 <div class="field">
                     <label class="admin-bus-layout-add-label">Action</label>
                     {{ form_widget(filter_form.action) }}
@@ -45,12 +45,17 @@
                     {{ form_widget(filter_form.user_id) }}
                 </div>
                 <div class="field-actions">
+                    {% if has_filters|default(app.request.query.get('action') or app.request.query.get('entity') or app.request.query.get('date_from') or app.request.query.get('date_to') or app.request.query.get('user_id')) %}
+                        <a href="{{ path('admin_agency_audit_log_index') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+                    {% endif %}
                     <button type="submit" class="btn-refined btn-primary-gradient">
                         <i class="fa-solid fa-filter"></i> Filtrer
                     </button>
                 </div>
+
             {{ form_end(filter_form) }}
         </div>
+
 
         <div class="table-responsive-wrapper">
             <h2 class="card-title-fix text-size-14 py-10">

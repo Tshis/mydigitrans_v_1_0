@@ -37,16 +37,15 @@ final class AuditLogger
         'reject'  => 'Rejet',
     ];
 
-    public const ENTITY_LABELS = [
-        // --- Entités Agences ---
+    public const AGENCY_ENTITIES = [
         'Ticket'         => 'Billet passager',
         'Reservation'    => 'Réservation',
         'Shipment'       => 'Colis / Fret',
-        'CashSession'    => 'Session de caisse (Agence)',
-        'CashRegister'   => 'Guichet / Caisse (Agence)',
-        'Expense'        => 'Dépense (Agence)',
+        'CashSession'    => 'Session de caisse',
+        'CashRegister'   => 'Guichet / Caisse',
+        'Expense'        => 'Dépense',
         'FundTransfer'   => 'Transfert de fonds',
-        'AgencyPayment'  => 'Paiement (Agence)',
+        'AgencyPayment'  => 'Paiement agence',
         'Refund'         => 'Remboursement',
         'Trip'           => 'Voyage / Départ',
         'Route'          => 'Trajet / Ligne',
@@ -54,14 +53,16 @@ final class AuditLogger
         'Bus'            => 'Bus / Véhicule',
         'BusDocument'    => 'Document de bord',
         'BusMaintenance' => 'Maintenance / Panne',
-        'Agency'         => 'Compagnie / Agence',
-        'Branch'         => 'Succursale (Agence)',
+        'Agency'         => 'Profil Compagnie',
+        'Branch'         => 'Succursale',
         'ExchangeRate'   => 'Taux de change',
         'CurrencyAgency' => 'Devise agence',
+        'User'           => 'Personnel / Agent',
+        'Role'           => 'Fonction / Rôle',
+    ];
 
-        // --- Entités Plateforme & Transverses ---
-        'User'                       => 'Utilisateur / Agent / Partenaire',
-        'Role'                       => 'Fonction / Rôle',
+    public const PLATFORM_ENTITIES = [
+        'Agency'                     => 'Compagnie / Agence',
         'Subscription'               => 'Abonnement SaaS',
         'SubscriptionPlan'           => 'Forfait / Plan SaaS',
         'PlatformDiscount'           => 'Promotion / Remise',
@@ -76,8 +77,11 @@ final class AuditLogger
         'PlatformBranch'             => 'Direction / Succursale Plateforme',
         'City'                       => 'Ville / Escale',
         'Currency'                   => 'Devise internationale',
+        'User'                       => 'Utilisateur / Partenaire / Admin',
+        'Role'                       => 'Rôle Plateforme',
     ];
 
+    public const ENTITY_LABELS = self::AGENCY_ENTITIES + self::PLATFORM_ENTITIES;
 
     public function translateAction(string $action): string
     {
@@ -91,18 +95,31 @@ final class AuditLogger
 
     /**
      * @param array{user_id?: ?int, action?: ?string, entity?: ?string, date_from?: ?string, date_to?: ?string} $filters
-     * @return array{logs: list<AuditLog>, users: list<User>, action_choices: array<string, string>, entity_choices: array<string, string>}
+     * @return array{logs: list<AuditLog>, users: list<User>, action_choices: array<string, string>, entity_choices: array<string, string>, has_filters: bool}
      */
     public function listAgencyAuditLogs(Agency $agency, array $filters): array
     {
+        $hasFilters = !empty($filters['user_id'])
+            || !empty($filters['action'])
+            || !empty($filters['entity'])
+            || !empty($filters['date_from'])
+            || !empty($filters['date_to']);
+
+        $allowedEntityKeys = array_keys(self::AGENCY_ENTITIES);
+
         $qb = $this->em->createQueryBuilder()
             ->select('al', 'u')
             ->from(AuditLog::class, 'al')
             ->join('al.user', 'u')
             ->andWhere('u.agency = :agency')
+            ->andWhere('u.userType = :agencyType')
+            ->andWhere('al.entityName IN (:allowedEntities)')
             ->setParameter('agency', $agency)
+            ->setParameter('agencyType', \App\Enum\UserType::Agency)
+            ->setParameter('allowedEntities', $allowedEntityKeys)
             ->orderBy('al.createdAt', 'DESC')
-            ->setMaxResults(200);
+            ->addOrderBy('al.id', 'DESC')
+            ->setMaxResults($hasFilters ? 200 : 50);
 
         if (!empty($filters['user_id'])) {
             $qb->andWhere('u.id = :userId')->setParameter('userId', (int) $filters['user_id']);
@@ -110,7 +127,7 @@ final class AuditLogger
         if (!empty($filters['action'])) {
             $qb->andWhere('al.action = :action')->setParameter('action', (string) $filters['action']);
         }
-        if (!empty($filters['entity'])) {
+        if (!empty($filters['entity']) && isset(self::AGENCY_ENTITIES[$filters['entity']])) {
             $qb->andWhere('al.entityName = :entity')->setParameter('entity', (string) $filters['entity']);
         }
         if (!empty($filters['date_from']) && ($from = \DateTimeImmutable::createFromFormat('Y-m-d', (string) $filters['date_from']))) {
@@ -120,33 +137,60 @@ final class AuditLogger
             $qb->andWhere('al.createdAt < :to')->setParameter('to', $to->modify('+1 day')->setTime(0, 0));
         }
 
+        // Actions distinctes réellement enregistrées pour cette agence uniquement
+        $actionRows = $this->em->createQueryBuilder()
+            ->select('DISTINCT al.action AS act')
+            ->from(AuditLog::class, 'al')
+            ->join('al.user', 'u')
+            ->andWhere('u.agency = :agency')
+            ->andWhere('u.userType = :agencyType')
+            ->andWhere('al.entityName IN (:allowedEntities)')
+            ->setParameter('agency', $agency)
+            ->setParameter('agencyType', \App\Enum\UserType::Agency)
+            ->setParameter('allowedEntities', $allowedEntityKeys)
+            ->getQuery()
+            ->getArrayResult();
+
+        $actionChoices = [];
+        foreach (array_column($actionRows, 'act') as $act) {
+            $actVal = $act instanceof \BackedEnum ? $act->value : (string) $act;
+            $actionChoices[$actVal] = $this->translateAction($actVal);
+        }
+        asort($actionChoices);
+
+        // Entités distinctes réellement enregistrées pour cette agence uniquement
         $entityRows = $this->em->createQueryBuilder()
             ->select('DISTINCT al.entityName AS name')
             ->from(AuditLog::class, 'al')
             ->join('al.user', 'u')
             ->andWhere('u.agency = :agency')
+            ->andWhere('u.userType = :agencyType')
+            ->andWhere('al.entityName IN (:allowedEntities)')
             ->setParameter('agency', $agency)
-            ->orderBy('al.entityName', 'ASC')
+            ->setParameter('agencyType', \App\Enum\UserType::Agency)
+            ->setParameter('allowedEntities', $allowedEntityKeys)
             ->getQuery()
             ->getArrayResult();
 
-        $actionChoices = [];
-        foreach (AuditAction::cases() as $act) {
-            $actionChoices[$act->value] = $this->translateAction($act->value);
-        }
-
         $entityChoices = [];
         foreach (array_column($entityRows, 'name') as $ent) {
-            $entityChoices[(string) $ent] = $this->translateEntity((string) $ent);
+            $key = (string) $ent;
+            if (isset(self::AGENCY_ENTITIES[$key])) {
+                $entityChoices[$key] = self::AGENCY_ENTITIES[$key];
+            }
         }
+        asort($entityChoices);
 
         return [
             'logs'           => $qb->getQuery()->getResult(),
-            'users'          => $this->em->getRepository(User::class)->findBy(['agency' => $agency], ['firstname' => 'ASC']),
+            'users'          => $this->em->getRepository(User::class)->findBy(['agency' => $agency, 'userType' => \App\Enum\UserType::Agency], ['firstname' => 'ASC']),
             'action_choices' => $actionChoices,
             'entity_choices' => $entityChoices,
+            'has_filters'    => $hasFilters,
         ];
     }
+
+
 
     /**
      * @param list<AuditLog> $logs
@@ -251,6 +295,7 @@ final class AuditLogger
 
     /**
      * Retourne les logs d'audit formatés et filtrés pour la console Plateforme (Top 50 par défaut, 200 avec filtre).
+     * La plateforme a une visibilité globale sur tous les scopes (Plateforme, Agences, Partenaires).
      *
      * @param array{scope?: ?string, user?: ?User, action?: ?string, entity?: ?string, date_from?: ?string, date_to?: ?string} $filters
      * @return array{
@@ -284,6 +329,8 @@ final class AuditLogger
             $qb->andWhere('u.userType = :uType')->setParameter('uType', \App\Enum\UserType::Platform);
         } elseif ('agency' === $scopeFilter) {
             $qb->andWhere('u.userType = :uType')->setParameter('uType', \App\Enum\UserType::Agency);
+        } elseif ('partner' === $scopeFilter) {
+            $qb->andWhere('u.userType = :uType')->setParameter('uType', \App\Enum\UserType::Partner);
         }
 
         if ($userFilter instanceof User) {
@@ -309,18 +356,31 @@ final class AuditLogger
         foreach (AuditAction::cases() as $act) {
             $actionChoices[$act->value] = $this->translateAction($act->value);
         }
+        asort($actionChoices);
+
+        $baseCatalog = match ($scopeFilter) {
+            'platform' => self::PLATFORM_ENTITIES,
+            'agency'   => self::AGENCY_ENTITIES,
+            'partner'  => ['User' => 'Compte Partenaire', 'CommissionPayment' => 'Paiement commission'],
+            default    => self::ENTITY_LABELS,
+        };
 
         $entityRows = $this->em->createQueryBuilder()
             ->select('DISTINCT al.entityName AS name')
             ->from(AuditLog::class, 'al')
-            ->orderBy('al.entityName', 'ASC')
             ->getQuery()
             ->getArrayResult();
 
         $entityChoices = [];
         foreach (array_column($entityRows, 'name') as $ent) {
-            $entityChoices[(string) $ent] = $this->translateEntity((string) $ent);
+            $key = (string) $ent;
+            if (isset($baseCatalog[$key])) {
+                $entityChoices[$key] = $baseCatalog[$key];
+            } elseif ('' === $scopeFilter) {
+                $entityChoices[$key] = $this->translateEntity($key);
+            }
         }
+        asort($entityChoices);
 
         return [
             'logs'           => $this->formatLogs($logs),
@@ -329,6 +389,7 @@ final class AuditLogger
             'has_filters'    => $hasFilters,
         ];
     }
+
 
 
     /**

@@ -49,14 +49,16 @@ final class AuditLogController extends AbstractAdminController
         ])
             ->add('scope', ChoiceType::class, [
                 'required'           => false,
-                'placeholder'        => '-- Tous (Plateforme & Agences) --',
+                'placeholder'        => '-- Tous (Plateforme, Agences & Partenaires) --',
                 'choices'            => [
-                    'Plateforme uniquement' => 'platform',
-                    'Agences uniquement'    => 'agency',
+                    'Plateforme uniquement'            => 'platform',
+                    'Agences uniquement'               => 'agency',
+                    'Apporteurs d\'affaires uniquement' => 'partner',
                 ],
                 'data'               => $rawFilters['scope'],
                 'attr'               => ['class' => 'admin-bus-layout-add-select'],
             ])
+
             ->add('action', ChoiceType::class, [
                 'required'           => false,
                 'placeholder'        => '-- Toutes les actions --',
