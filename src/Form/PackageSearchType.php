@@ -22,50 +22,62 @@ class PackageSearchType extends AbstractType
     {
         $builder
             ->add('departure', ActiveCityAutocompleteField::class, [
-                'label'       => 'Ville de départ',
-                'placeholder' => 'Ex : Kinshasa',
+                'label'              => 'Ville de départ',
+                'placeholder'        => '-- Ville de départ --',
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Ville de départ --',
+                ],
             ])
             ->add('arrival', ActiveCityAutocompleteField::class, [
-                'label'       => 'Ville d\'arrivée',
-                'placeholder' => 'Ex : Matadi',
+                'label'              => 'Ville d\'arrivée',
+                'placeholder'        => '-- Ville d\'arrivée --',
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Ville d\'arrivée --',
+                ],
             ])
             ->add('date', DateType::class, [
-                'label' => 'Date souhaitée d\'envoi (optionnel)',
+                'label'    => 'Date souhaitée d\'envoi (optionnel)',
                 'required' => false,
-                'widget' => 'single_text',
-                'input' => 'datetime_immutable',
-                'attr' => [
+                'widget'   => 'single_text',
+                'input'    => 'datetime_immutable',
+                'attr'     => [
                     'min' => (new \DateTimeImmutable('today'))->format('Y-m-d'),
                     'max' => (new \DateTimeImmutable('today'))->modify('+90 days')->format('Y-m-d'),
                 ],
             ])
             ->add('packageType', TextType::class, [
-                'label' => 'Type de colis (optionnel)',
+                'label'    => 'Type de colis (optionnel)',
                 'required' => false,
-                'attr' => ['placeholder' => 'Documents, marchandises, effets personnels', 'maxlength' => 100],
+                'attr'     => ['placeholder' => 'Documents, marchandises, effets personnels', 'maxlength' => 100],
             ])
             ->add('weightRange', EnumType::class, [
-                'label' => 'Poids approximatif',
-                'class' => PackageWeightRange::class,
-                'choice_label' => static fn(PackageWeightRange $range): string => $range->label(),
-                'placeholder' => false,
+                'label'              => 'Poids approximatif',
+                'class'              => PackageWeightRange::class,
+                'choice_label'       => static fn(PackageWeightRange $range): string => $range->label(),
+                'placeholder'        => '-- Choisir la tranche de poids --',
+                'autocomplete'       => true,
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Choisir la tranche de poids --',
+                ],
             ]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
-            'data_class' => PackageSearchData::class,
-            // Le formulaire envoie toujours vers la page de résultats.
-            'action' => $this->urlGenerator->generate('public_package_results'),
-            'method' => 'GET',
+            'data_class'      => PackageSearchData::class,
+            'action'          => $this->urlGenerator->generate('public_package_results'),
+            'method'          => 'GET',
             'csrf_protection' => false,
         ]);
     }
 
-    /**
-     * Préfixe vide : l'URL est ?departure=Kinshasa&arrival=Matadi&weightRange=5_to_10
-     */
     public function getBlockPrefix(): string
     {
         return '';
