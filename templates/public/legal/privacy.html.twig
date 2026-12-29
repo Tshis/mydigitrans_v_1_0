@@ -15,40 +15,44 @@
         {# --- CONTENU TEXTUEL SEMANTIQUE --- #}
         <div class="container legal-container">
             <article class="card control-card legal-card">
-                <p class="legal-date">Dernière mise à jour : 13 octobre 2026</p>
+                <p class="legal-date">Dernière mise à jour : 29 décembre 2026</p>
 
                 <section class="legal-section">
                     <h3>Section 1 : Collecte des données</h3>
-                    <p>MyDigitrans collecte les données strictement nécessaires à l'exécution du contrat de transport et à la traçabilité des flux financiers. Ces informations comprennent le nom, le prénom, l'adresse email, le numéro de téléphone (notamment pour les transactions Mobile Money), le numéro de siège attribué, ainsi que la masse exacte des colis enregistrés.</p>
+                    <p>MyDigitrans collecte uniquement les données nécessaires à l'exécution des prestations de transport, à la gestion opérationnelle des compagnies et à la traçabilité des flux financiers. Ces informations comprennent l'identité des voyageurs et expéditeurs (nom, prénom, téléphone), les coordonnées professionnelles des agences (RCCM, IDNAT, contacts), les références de sièges et de colis, ainsi que les journaux techniques d'audit.</p>
                 </section>
 
                 <section class="legal-section">
                     <h3>Section 2 : Traitement et finalités</h3>
-                    <p>Les données recueillies font l'objet d'un traitement informatique destiné à :</p>
+                    <p>Les données recueillies font l'objet d'un traitement informatique strictement encadré pour les finalités suivantes :</p>
                     <div class="table-responsive-wrapper legal-table-spec mb-15">
                         <table class="table">
                             <thead>
                                 <tr>
-                                    <th>Donnée Collectée</th>
+                                    <th>Catégorie de Données</th>
                                     <th>Finalité du Traitement</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td>Nom, Prénom & Téléphone</td>
-                                    <td>Émission des billets d'embarquement nominatifs et suivi SMS voyageurs.</td>
+                                    <td>Nom, Prénom &amp; Téléphone</td>
+                                    <td>Émission des bons de réservation, des billets nominatifs et des bordereaux de colis.</td>
                                 </tr>
                                 <tr>
-                                    <td>Données de Facturation Agences</td>
-                                    <td>Envoi des alertes administratives de relance et gestion des suspensions d'accès.</td>
+                                    <td>Identification Légale &amp; Facturation (RCCM, IDNAT)</td>
+                                    <td>Certification des compagnies de transport, facturation SaaS et gestion des échéances.</td>
                                 </tr>
                                 <tr>
-                                    <td>Masse Fret (Kg)</td>
-                                    <td>Calcul transparent des prix de colisage et optimisation des capacités de soute.</td>
+                                    <td>Masse &amp; Nature du Fret (Kg)</td>
+                                    <td>Tarification transparente des expéditions et suivi de livraison entre gares.</td>
                                 </tr>
                                 <tr>
-                                    <td>Tokens d'Affiliation (MDT...)</td>
-                                    <td>Calcul automatisé et distribution des commissions de parrainage multi-niveaux.</td>
+                                    <td>Codes Sponsor &amp; Émargements</td>
+                                    <td>Calcul automatisé des commissions d'affiliation et preuve comptable des versements.</td>
+                                </tr>
+                                <tr>
+                                    <td>Journaux d'Audit Horodatés</td>
+                                    <td>Prévention de la fraude, contrôle des opérations de caisse et sécurité du système.</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -56,14 +60,15 @@
                 </section>
 
                 <section class="legal-section">
-                    <h3>Section 3 : Conservation et étanchéité multi-tenant</h3>
-                    <p>L'architecture de l'application garantit une étanchéité absolue des données entre les différentes compagnies de transport connectées. Les informations relatives aux passagers et à la trésorerie d'une agence ne sont jamais accessibles aux autres agences du réseau. Les données de facturation souffrantes sont conservées sans limitation de durée dans l'historique comptable tant que la créance n'est pas intégralement soldée.</p>
+                    <h3>Section 3 : Étanchéité multi-tenant et conservation</h3>
+                    <p>L'architecture de MyDigitrans garantit une étanchéité stricte des données entre les différentes compagnies de transport hébergées. Les registres passagers, les mouvements de caisse, les tarifs et les journaux d'audit internes d'une agence ne sont jamais accessibles aux autres agences du réseau.</p>
+                    <p>Les pièces comptables, factures et journaux d'audit financiers sont conservés pendant la durée légale requise par la réglementation commerciale et fiscale applicable, et tant qu'une créance demeure ouverte.</p>
                 </section>
 
                 <section class="legal-section">
-                    <h3>Section 4 : Sécurité des transactions et responsabilité partagée</h3>
-                    <p>Toutes les requêtes de paiement déclenchées par l'API de passerelle Mobile Money font l'objet d'un chiffrement sécurisé. MyDigitrans ne stocke aucun code PIN secret USSD sur ses serveurs, la validation s'effectuent exclusivement sur le terminal physique de l'utilisateur.</p>
-                    <p>La sécurité des données dépend également de la vigilance des utilisateurs. La plateforme ne saurait être tenue pour responsable des intrusions ou des fuites d'informations commerciales confidentielles provoquées par une faille de sécurité sur le terminal personnel d'un agent ou par un mot de passe trop faible ou compromis. Chaque entité multi-tenant est responsable des habilitations et des accès qu'elle délègue à ses propres collaborateurs.</p>
+                    <h3>Section 4 : Sécurité des accès et des paiements</h3>
+                    <p>Les communications avec la plateforme sont protégées par chiffrement HTTPS et les mots de passe utilisateurs sont hachés de manière irréversible. Lors de l'utilisation de passerelles de paiement électronique (Mobile Money), aucun code PIN secret n'est collecté ni stocké par MyDigitrans, la validation s'effectuant exclusivement sur le terminal de l'utilisateur.</p>
+                    <p>La protection des données repose également sur la vigilance de chaque titulaire de compte : chaque compagnie est responsable de la gestion des rôles de ses agents et de la confidentialité de ses accès. Conformément à la réglementation en vigueur, tout utilisateur peut demander la consultation ou la rectification de ses informations personnelles auprès de l'administration de la plateforme.</p>
                 </section>
             </article>
         </div>
