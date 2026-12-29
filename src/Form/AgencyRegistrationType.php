@@ -52,9 +52,16 @@ class AgencyRegistrationType extends AbstractType
                 'attr' => ['class' => self::INPUT . ' monospace', 'placeholder' => 'agency@exemple.com', 'maxlength' => 180],
             ])
             ->add('city', ActiveCityAutocompleteField::class, [
-                'label'      => 'Ville du siège social *',
-                'label_attr' => self::LABEL,
+                'label'              => 'Ville du siège social *',
+                'label_attr'         => self::LABEL,
+                'placeholder'        => '-- Choisir la ville du siège --',
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Choisir la ville du siège --',
+                ],
             ])
+
             ->add('address', TextType::class, [
                 'label' => 'Adresse *',
                 'label_attr' => self::LABEL,

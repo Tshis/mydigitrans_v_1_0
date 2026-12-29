@@ -74,18 +74,12 @@
                     <i class="fa-solid fa-building text-primary"></i> Siège de l'agence
                 </h3>
 
-                <div class="field-group mb-25">
-                    <div class="field">
-                        {{ form_label(form.mainCity) }}
-                        {{ form_widget(form.mainCity) }}
-                        {{ form_errors(form.mainCity) }}
-                    </div>
-                    <div class="field">
-                        {{ form_label(form.country) }}
-                        {{ form_widget(form.country) }}
-                        {{ form_errors(form.country) }}
-                    </div>
+                <div class="field mb-25">
+                    {{ form_label(form.city) }}
+                    {{ form_widget(form.city) }}
+                    {{ form_errors(form.city) }}
                 </div>
+
 
                 <div class="field mb-25">
                     {{ form_label(form.address) }}
