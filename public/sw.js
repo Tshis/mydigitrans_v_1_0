@@ -1,6 +1,6 @@
 // public/sw.js (pour installer le site sur mobile web mobile pwa)
 
-//Modification ce 24 decembre 2026 à 16h41
+//Modification ce 29 decembre 2026 à 15h51
 
 const CACHE_NAME = 'mydigitrans-v1.0-cache';
 

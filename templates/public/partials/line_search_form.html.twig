@@ -1,33 +1,16 @@
-{#
-    Formulaire unique de recherche de trajet.
-
-    Utilisation :
-        Page des trajets (par défaut) :
-            {% include 'public/_partials/line_search_form.html.twig' %}
-        Accueil (hero-card, champs empilés) :
-            {% include 'public/_partials/line_search_form.html.twig' with {variant: 'stack', compact: true} %}
-
-    Options :
-    - variant : 'inline' (défaut, HTML de la page des trajets) ou 'stack' (HTML de l'accueil).
-                Chaque variante reprend la structure d'origine de sa page : le CSS existant s'applique.
-    - compact : true masque le champ "nombre de passagers" (valeur 1 par défaut).
-    - searchForm : si le contrôleur le fournit (formulaire soumis avec ses erreurs), il est affiché ;
-                   sinon un formulaire vierge est créé.
-#}
 {% set searchForm = searchForm ?? line_search_form() %}
 {% set compact = compact ?? false %}
 {% set variant = variant ?? 'inline' %}
 
 {% if variant == 'stack' %}
 
-	{{ form_start(searchForm) }}
+	{{ form_start(searchForm, {'attr': {'data-turbo': 'false'}}) }}
 
 	<div class="field mb-10">
 		{{ form_label(searchForm.departure, null, {'label_attr': {'class': 'text-left'}}) }}
 		{{ form_widget(searchForm.departure) }}
 		{{ form_errors(searchForm.departure) }}
 	</div>
-
 
 	<div class="field mb-10">
 		{{ form_label(searchForm.arrival, null, {'label_attr': {'class': 'text-left'}}) }}
@@ -53,28 +36,25 @@
 
 {% else %}
 
-	{{ form_start(searchForm, {attr: {class: 'search-form'}}) }}
+	{{ form_start(searchForm, {'attr': {'class': 'search-form', 'data-turbo': 'false'}}) }}
 
 	<div class="field-group">
 
 		<div class="field">
-			{{ form_widget(searchForm.departure, {'attr': {'class': 'input-trajet'}}) }}
+			{{ form_widget(searchForm.departure) }}
 			{{ form_errors(searchForm.departure) }}
 		</div>
-
 
 		<div class="field">
 			<button type="button" class="swap-btn" onclick="swapCities()">⇄</button>
 		</div>
 
 		<div class="field">
-			{{ form_widget(searchForm.arrival, {'attr': {'class': 'input-trajet', 'id': 'destination'}}) }}
+			{{ form_widget(searchForm.arrival, {id: 'destination'}) }}
 			{{ form_errors(searchForm.arrival) }}
 		</div>
 
-
 	</div>
-	<!--departure - destination-->
 
 	<div class="field-group row">
 
@@ -98,7 +78,6 @@
 		</div>
 
 	</div>
-	<!--field row-->
 
 	{{ form_end(searchForm, {render_rest: false}) }}
 

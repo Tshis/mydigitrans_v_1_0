@@ -31,16 +31,18 @@
 			<h2 class="text-center">Trajets populaires</h2>
 
 			<div class="suggestion-list">
-
-				<span onclick="fillRoute('Kinshasa','Matadi')">Kinshasa → Matadi</span>
-
-				<span onclick="fillRoute('Lubumbashi','Kolwezi')">Lubumbashi → Kolwezi</span>
-
-				<span onclick="fillRoute('Goma','Bukavu')">Goma → Bukavu</span>
-
-				<span onclick="fillRoute('Kinshasa','Kikwit')">Kinshasa → Kikwit</span>
-
+				{% for item in popular_routes %}
+					<span onclick="fillRoute('{{ item.departure|e('js') }}','{{ item.arrival|e('js') }}')">
+						{{ item.departure }} → {{ item.arrival }}
+					</span>
+				{% else %}
+					<span onclick="fillRoute('Kinshasa','Matadi')">Kinshasa → Matadi</span>
+					<span onclick="fillRoute('Lubumbashi','Kolwezi')">Lubumbashi → Kolwezi</span>
+					<span onclick="fillRoute('Goma','Bukavu')">Goma → Bukavu</span>
+					<span onclick="fillRoute('Kinshasa','Kikwit')">Kinshasa → Kikwit</span>
+				{% endfor %}
 			</div>
+
 
 		</div>
 		<!-- Suggestions -->

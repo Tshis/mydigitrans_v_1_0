@@ -27,15 +27,38 @@ use Symfony\Component\Routing\Attribute\Route;
 final class LinesController extends AbstractController
 {
     #[Route('/public/lines', name: 'public_lines_index')]
-    public function index(): Response
+    public function index(\Doctrine\ORM\EntityManagerInterface $em): Response
     {
         $form = $this->createForm(LineSearchType::class);
 
+        $popularRoutes = $em->createQueryBuilder()
+            ->select('depCity.name AS departure, arrCity.name AS arrival, COUNT(t.id) AS ticketsCount')
+            ->from(\App\Entity\Ticket::class, 't')
+            ->join('t.reservation', 'r')
+            ->join('r.departureStop', 'ds')
+            ->join('ds.city', 'depCity')
+            ->join('r.arrivalStop', 'asStop')
+            ->join('asStop.city', 'arrCity')
+            ->andWhere('t.status != :cancelled')
+            ->andWhere('depCity.status = :active')
+            ->andWhere('arrCity.status = :active')
+            ->setParameter('cancelled', \App\Enum\TicketStatus::Cancelled)
+            ->setParameter('active', \App\Enum\ActiveStatus::Active)
+            ->groupBy('depCity.id, depCity.name, arrCity.id, arrCity.name')
+            ->orderBy('ticketsCount', 'DESC')
+            ->setMaxResults(10)
+            ->getQuery()
+            ->getArrayResult();
+
+
+
         return $this->render('public/lines/index.html.twig', [
-            'page'       => 'lines',
-            'searchForm' => $form->createView(),
+            'page'           => 'lines',
+            'searchForm'     => $form->createView(),
+            'popular_routes' => $popularRoutes,
         ]);
-    }//index
+    }
+    //index
 
 
 

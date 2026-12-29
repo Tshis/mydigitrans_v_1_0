@@ -20,12 +20,22 @@ class LineSearchType extends AbstractType
     {
         $builder
             ->add('departure', ActiveCityAutocompleteField::class, [
-                'label'       => 'Ville de depart',
-                'placeholder' => 'Ville de départ',
+                'label'              => 'Ville de départ',
+                'placeholder'        => '-- Ville de départ --',
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Ville de départ --',
+                ],
             ])
             ->add('arrival', ActiveCityAutocompleteField::class, [
-                'label'       => 'Ville de destination',
-                'placeholder' => 'Destination',
+                'label'              => 'Ville de destination',
+                'placeholder'        => '-- Ville de destination --',
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                    'placeholder'      => '-- Ville de destination --',
+                ],
             ])
             ->add('date', DateType::class, [
                 'label' => false,
@@ -39,13 +49,12 @@ class LineSearchType extends AbstractType
             ->add('passengers', IntegerType::class, [
                 'label' => false,
                 'required' => false,
-                // Le formulaire de l'accueil n'a pas ce champ : valeur 1 par défaut.
                 'empty_data' => '1',
                 'attr' => [
                     'placeholder' => 'Nombre de passagers',
                     'min' => 1,
                     'max' => LineSearchData::MAX_PASSENGERS,
-                    'style' => "width:20rem",
+                    'style' => 'width:20rem',
                 ],
             ]);
     }
@@ -54,18 +63,12 @@ class LineSearchType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => LineSearchData::class,
-            // Le formulaire envoie toujours vers la page de résultats.
             'action' => $this->urlGenerator->generate('public_lines_results'),
-            // Formulaire de recherche : en GET, URL partageable, pas de CSRF.
             'method' => 'GET',
             'csrf_protection' => false,
         ]);
     }
 
-    /**
-     * Préfixe vide : l'URL devient ?departure=Lubumbashi&arrival=Kolwezi&date=2026-10-20
-     * au lieu de ?trip_search[departure]=...
-     */
     public function getBlockPrefix(): string
     {
         return '';
