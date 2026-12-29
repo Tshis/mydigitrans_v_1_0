@@ -40,6 +40,12 @@ final class BusMaintenanceDeclareType extends AbstractType
                 'label'       => 'Véhicule concerné *',
                 'placeholder' => '-- Sélectionner un véhicule en service --',
                 'choices'     => $choices,
+                'autocomplete'       => true,
+                'tom_select_options' => [
+                    'plugins'          => ['dropdown_input'],
+                    'allowEmptyOption' => true,
+                ],
+
             ])
             ->add('severity', EnumType::class, [
                 'label'        => 'Niveau de gravité *',

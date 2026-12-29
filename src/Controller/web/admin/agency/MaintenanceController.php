@@ -27,16 +27,26 @@ final class MaintenanceController extends AbstractAdminController
         return Scope::Agency;
     }
 
+
     #[Route('/admin/agency/maintenance/list', name: 'admin_agency_maintenance_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $this->denyAccessUnlessGranted('maintenance.view');
         $agency = $this->actor()->getAgency();
 
+        $filters = [
+            'bus_id'   => (int) $request->query->get('bus_id', 0),
+            'status'   => trim((string) $request->query->get('status', '')),
+            'severity' => trim((string) $request->query->get('severity', '')),
+            'from'     => trim((string) $request->query->get('from', '')),
+            'to'       => trim((string) $request->query->get('to', '')),
+        ];
+
         return $this->render('admin/agency/maintenance/index.html.twig', [
             'page' => 'maintenance',
-        ] + $this->maintenanceService->listAgencyMaintenances($agency));
+        ] + $this->maintenanceService->listAgencyMaintenances($agency, $filters));
     }
+
 
     #[Route('/admin/agency/maintenance/declare', name: 'admin_agency_maintenance_declare', methods: ['GET', 'POST'])]
     public function declare(Request $request): Response

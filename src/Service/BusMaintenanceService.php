@@ -24,17 +24,77 @@ final class BusMaintenanceService
     ) {}
 
     /**
-     * Liste l'historique complet des pannes de l'agence et calcule les statistiques de l'atelier.
+     * Liste les interventions de l'atelier (mois en cours par défaut, Top 50 ; jusqu'à 200 avec filtre)
+     * et calcule les KPIs de la période.
      *
+     * @param array{bus_id?: int, status?: string, severity?: string, from?: string, to?: string} $filters
      * @return array{
      *     fleet: list<array<string, mixed>>,
-     *     stats: array{total: int, broken: int, resolved: int, cancelled: int}
+     *     buses: list<Bus>,
+     *     stats: array{total: int, broken: int, resolved: int, cancelled: int},
+     *     filters: array{bus_id: int, status: string, severity: string, from: string, to: string, has_active: bool}
      * }
      */
-    public function listAgencyMaintenances(Agency $agency): array
+    public function listAgencyMaintenances(Agency $agency, array $filters = []): array
     {
-        /** @var list<BusMaintenance> $logs */
-        $logs = $this->em->createQueryBuilder()
+        $now = new \DateTimeImmutable();
+        $defaultFrom = $now->modify('first day of this month')->format('Y-m-d');
+        $defaultTo = $now->modify('last day of this month')->format('Y-m-d');
+
+        $busId = (int) ($filters['bus_id'] ?? 0);
+        $statusFilter = trim((string) ($filters['status'] ?? ''));
+        $severityFilter = trim((string) ($filters['severity'] ?? ''));
+        $rawFrom = trim((string) ($filters['from'] ?? ''));
+        $rawTo = trim((string) ($filters['to'] ?? ''));
+
+        $hasActive = $busId > 0 || '' !== $statusFilter || '' !== $severityFilter || '' !== $rawFrom || '' !== $rawTo;
+
+        $fromDate = ('' !== $rawFrom && false !== ($pf = \DateTimeImmutable::createFromFormat('Y-m-d', $rawFrom)))
+            ? $pf->setTime(0, 0, 0)
+            : new \DateTimeImmutable($defaultFrom . ' 00:00:00');
+        $toDate = ('' !== $rawTo && false !== ($pt = \DateTimeImmutable::createFromFormat('Y-m-d', $rawTo)))
+            ? $pt->setTime(23, 59, 59)
+            : new \DateTimeImmutable($defaultTo . ' 23:59:59');
+
+        // 1. Statistiques périodiques (sur la période choisie ou le mois en cours)
+        $statRows = $this->em->createQueryBuilder()
+            ->select('m.status AS st, COUNT(m.id) AS cnt')
+            ->from(BusMaintenance::class, 'm')
+            ->join('m.bus', 'b')
+            ->andWhere('b.agency = :agency')
+            ->andWhere('m.reportedAt >= :from')
+            ->andWhere('m.reportedAt <= :to')
+            ->setParameter('agency', $agency)
+            ->setParameter('from', $fromDate)
+            ->setParameter('to', $toDate)
+            ->groupBy('m.status')
+            ->getQuery()
+            ->getArrayResult();
+
+        $stats = ['total' => 0, 'broken' => 0, 'resolved' => 0, 'cancelled' => 0];
+        foreach ($statRows as $sr) {
+            $stVal = $sr['st'] instanceof \BackedEnum ? $sr['st']->value : (string) $sr['st'];
+            $cnt = (int) $sr['cnt'];
+            $stats['total'] += $cnt;
+            if (isset($stats[$stVal])) {
+                $stats[$stVal] = $cnt;
+            }
+        }
+
+        // Temps réel : véhicules actuellement immobilisés au garage (même entrés le mois précédent)
+        $stats['broken'] = (int) $this->em->createQueryBuilder()
+            ->select('COUNT(m.id)')
+            ->from(BusMaintenance::class, 'm')
+            ->join('m.bus', 'b')
+            ->andWhere('b.agency = :agency')
+            ->andWhere('m.status = :broken')
+            ->setParameter('agency', $agency)
+            ->setParameter('broken', MaintenanceStatus::Broken)
+            ->getQuery()
+            ->getSingleScalarResult();
+
+        // 2. Liste des interventions
+        $qb = $this->em->createQueryBuilder()
             ->select('m', 'b', 'rb', 'ub')
             ->from(BusMaintenance::class, 'm')
             ->join('m.bus', 'b')
@@ -43,27 +103,37 @@ final class BusMaintenanceService
             ->andWhere('b.agency = :agency')
             ->setParameter('agency', $agency)
             ->orderBy('m.reportedAt', 'DESC')
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults($hasActive ? 200 : 50);
 
-        $stats = [
-            'total'     => \count($logs),
-            'broken'    => 0,
-            'resolved'  => 0,
-            'cancelled' => 0,
-        ];
+        if ($busId > 0) {
+            $qb->andWhere('b.id = :busId')->setParameter('busId', $busId);
+        }
+        if ('' !== $statusFilter && null !== ($enumStatus = MaintenanceStatus::tryFrom($statusFilter))) {
+            $qb->andWhere('m.status = :st')->setParameter('st', $enumStatus);
+        }
+        if ('' !== $severityFilter && null !== ($enumSev = \App\Enum\MaintenanceSeverity::tryFrom($severityFilter))) {
+            $qb->andWhere('m.severity = :sev')->setParameter('sev', $enumSev);
+        }
+
+        if (!$hasActive) {
+            // Par défaut : mois en cours + toutes les pannes encore ouvertes
+            $qb->andWhere('((m.reportedAt >= :from AND m.reportedAt <= :to) OR m.status = :openBroken)')
+                ->setParameter('from', $fromDate)
+                ->setParameter('to', $toDate)
+                ->setParameter('openBroken', MaintenanceStatus::Broken);
+        } elseif ('' !== $rawFrom || '' !== $rawTo) {
+            $qb->andWhere('m.reportedAt >= :from')
+                ->andWhere('m.reportedAt <= :to')
+                ->setParameter('from', $fromDate)
+                ->setParameter('to', $toDate);
+        }
+
+        /** @var list<BusMaintenance> $logs */
+        $logs = $qb->getQuery()->getResult();
 
         $fleetLogs = [];
         foreach ($logs as $log) {
             $status = $log->getStatus();
-            if (MaintenanceStatus::Broken === $status) {
-                ++$stats['broken'];
-            } elseif (MaintenanceStatus::Resolved === $status) {
-                ++$stats['resolved'];
-            } elseif (MaintenanceStatus::Cancelled === $status) {
-                ++$stats['cancelled'];
-            }
-
             $statusLabel = match ($status) {
                 MaintenanceStatus::Broken    => 'En Panne',
                 MaintenanceStatus::Resolved  => 'Résolu',
@@ -90,11 +160,27 @@ final class BusMaintenanceService
             ];
         }
 
+        /** @var list<Bus> $buses */
+        $buses = $this->em->getRepository(Bus::class)->findBy(
+            ['agency' => $agency],
+            ['plateNumber' => 'ASC']
+        );
+
         return [
-            'fleet' => $fleetLogs,
-            'stats' => $stats,
+            'fleet'   => $fleetLogs,
+            'buses'   => $buses,
+            'stats'   => $stats,
+            'filters' => [
+                'bus_id'     => $busId,
+                'status'     => $statusFilter,
+                'severity'   => $severityFilter,
+                'from'       => '' !== $rawFrom ? $rawFrom : $defaultFrom,
+                'to'         => '' !== $rawTo ? $rawTo : $defaultTo,
+                'has_active' => $hasActive,
+            ],
         ];
     }
+
 
     /**
      * Retourne les véhicules actifs d'une agence disponibles pour une déclaration de panne.

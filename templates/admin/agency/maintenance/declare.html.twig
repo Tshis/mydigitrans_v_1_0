@@ -1,6 +1,8 @@
 {# templates/admin/agency/maintenance/declare.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block body %}
 	<div class="admin-agency-maintenance-add-scope container">
 		{# --- HEADER --- #}
@@ -38,16 +40,19 @@
 						</h2>
 
 						<div class="fields-row mb-20">
-							<div class="field">
-								{{ form_label(form.busCode) }}
-								{{ form_widget(form.busCode, {'attr': {'class': 'matrix-select'}}) }}
-								<div class="text-danger text-size-12 mt-5">{{ form_errors(form.busCode) }}</div>
+							<div class="fields-row mb-20">
+								<div class="field">
+									{{ form_label(form.busCode) }}
+									{{ form_widget(form.busCode) }}
+									<div class="text-danger text-size-12 mt-5">{{ form_errors(form.busCode) }}</div>
+								</div>
+								<div class="field">
+									{{ form_label(form.severity) }}
+									{{ form_widget(form.severity, {'attr': {'class': 'matrix-select'}}) }}
+									<div class="text-danger text-size-12 mt-5">{{ form_errors(form.severity) }}</div>
+								</div>
 							</div>
-							<div class="field">
-								{{ form_label(form.severity) }}
-								{{ form_widget(form.severity, {'attr': {'class': 'matrix-select'}}) }}
-								<div class="text-danger text-size-12 mt-5">{{ form_errors(form.severity) }}</div>
-							</div>
+
 						</div>
 
 						<div class="fields-row mb-20">

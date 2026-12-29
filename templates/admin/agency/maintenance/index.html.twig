@@ -1,6 +1,8 @@
 {# templates/admin/agency/maintenance/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
@@ -70,6 +72,83 @@
 				</div>
 			</div>
 		</div>
+
+		{# Filtres #}
+		{# --- FILTRES PÉRIODIQUES & VÉHICULE --- #}
+		<div class="filters-card mb-20">
+
+			<form action="{{ path('admin_agency_maintenance_index') }}" method="GET" data-turbo="false">
+				<div class="field-group mb-15">
+					
+
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Statut Atelier</label>
+						<select
+							name="status"
+							class="admin-bus-layout-add-select"
+							placeholder="-- Tous les statuts --"
+							data-controller="symfony--ux-autocomplete--autocomplete"
+							data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+						>
+							<option value="">-- Tous les statuts --</option>
+							<option value="broken" {{ filters.status == 'broken' ? 'selected' : '' }}>En Panne (Garage)</option>
+							<option value="resolved" {{ filters.status == 'resolved' ? 'selected' : '' }}>Résolues</option>
+							<option value="cancelled" {{ filters.status == 'cancelled' ? 'selected' : '' }}>Annulées</option>
+						</select>
+					</div>
+
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Gravité</label>
+						<select name="severity" class="admin-bus-layout-add-select">
+							<option value="">-- Toutes gravités --</option>
+							<option value="critical" {{ filters.severity == 'critical' ? 'selected' : '' }}>Critique (CRITICAL)</option>
+							<option value="medium" {{ filters.severity == 'medium' ? 'selected' : '' }}>Moyenne (MEDIUM)</option>
+							<option value="low" {{ filters.severity == 'low' ? 'selected' : '' }}>Mineure (LOW)</option>
+						</select>
+					</div>
+
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Du</label>
+						<input type="date" name="from" value="{{ filters.from }}" class="admin-bus-layout-add-input">
+					</div>
+
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Au</label>
+						<input type="date" name="to" value="{{ filters.to }}" class="admin-bus-layout-add-input">
+					</div>
+
+					<div class="field">
+						<label class="admin-bus-layout-add-label">Véhicule / Bus</label>
+						<select
+							name="bus_id"
+							class="admin-bus-layout-add-select"
+							placeholder="-- Tous les véhicules --"
+							data-controller="symfony--ux-autocomplete--autocomplete"
+							data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+						>
+							<option value="">-- Tous les véhicules --</option>
+							{% for b in buses %}
+								<option value="{{ b.id }}" {{ filters.bus_id == b.id ? 'selected' : '' }}>
+									{{ b.plateNumber }} — {{ b.brand }} {{ b.model }}
+								</option>
+							{% endfor %}
+						</select>
+					</div>
+
+				</div>
+
+				<div class="field-button-right">
+					{% if filters.has_active %}
+						<a href="{{ path('admin_agency_maintenance_index') }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
+					<button type="submit" class="btn-refined btn-primary-gradient">
+						<i class="fa-solid fa-filter"></i> Filtrer
+					</button>
+				</div>
+			</form>
+		</div>
+
+
 
 		{# --- REGISTRE DES INTERVENTIONS --- #}
 		<div class="table-responsive-wrapper">
