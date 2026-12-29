@@ -4,13 +4,14 @@
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
+	<script src="/js/admin/csv_export.js" defer></script>
 {% endblock %}
 
 {% block body %}
 	<div class="admin-agency-report-scope container">
 		<header class="header mb-25">
 			<div class="header-main-info">
-				<a href="{{ path('admin_agency_report_shipment_index') }}" class="agency-back-action">
+				<a href="{{ path('admin_agency_report_shipment_index', {date_from: date_from, date_to: date_to}) }}" class="agency-back-action" title="Retour au rapport fret">
 					<i class="fa-solid fa-arrow-left"></i>
 				</a>
 				<div class="title">
@@ -22,20 +23,33 @@
 					<h1 class="mt-5">Registre des Marchandises : #{{ branch_code }}</h1>
 				</div>
 			</div>
+			<div class="header-actions">
+				<button
+					type="button"
+					class="btn-refined btn-primary-gradient"
+					onclick="executeAdvancedExport('Colis_{{ branch_code }}_{{ date_from }}_au_{{ date_to }}');"
+				>
+					<i class="fa-solid fa-file-excel"></i>
+					<span>Exporter le rapport</span>
+				</button>
+			</div>
 		</header>
 
 		{# --- FILTRES DE LA PORTÉE --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="#" method="GET" class="field-group">
+			<form action="{{ app.request.pathinfo }}" method="GET" class="field-group" data-turbo="false">
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Période du</label>
-					<input type="date" name="date_from" class="admin-bus-layout-add-input" value="{{ date_from }}">
+					<input type="date" name="date_from" value="{{ date_from }}">
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Au</label>
-					<input type="date" name="date_to" class="admin-bus-layout-add-input" value="{{ date_to }}">
+					<input type="date" name="date_to" value="{{ date_to }}">
 				</div>
 				<div class="field-actions">
+					{% if app.request.query.get('date_from') or app.request.query.get('date_to') %}
+						<a href="{{ app.request.pathinfo }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn-refined btn-primary-gradient">
 						<i class="fa-solid fa-calculator"></i>
 						Filtrer le fret
@@ -45,12 +59,12 @@
 		</div>
 
 		<div class="table-responsive-wrapper">
-			<table class="table table-scrollable table-striped js-datatable">
+			<table class="table table-scrollable table-striped js-datatable js-datatable-export">
 				<thead>
 					<tr>
-						<th>Date de Creation</th>
+						<th>Date de Création</th>
 						<th>Code Colis</th>
-						<th>Expéditeur & Destinataire</th>
+						<th>Expéditeur &amp; Destinataire</th>
 						<th>Nature du Colis</th>
 						<th class="text-right">Poids</th>
 						<th>Type Paiement</th>
@@ -60,34 +74,26 @@
 				<tbody>
 					{% for colis in items %}
 						<tr>
-							<td class="monospace">
-								<strong>{{ colis.createdAt|date('d-m-Y')  }}</strong>
-							</td>
-							<td class="monospace">
-								<strong>{{ colis.code }}</strong>
-							</td>
+							<td class="monospace"><strong>{{ colis.createdAt|date('d-m-Y') }}</strong></td>
+							<td class="monospace"><strong>{{ colis.code }}</strong></td>
 							<td>
-								<div>
-									<small>Exp:</small>
-									{{ colis.sender }}</div>
-								<div>
-									<small>Dest:</small>
-									{{ colis.receiver }}</div>
+								<div><small>Exp:</small> {{ colis.sender }}</div>
+								<div><small>Dest:</small> {{ colis.receiver }}</div>
 							</td>
-							<td>
-								<strong>{{ colis.label }}</strong>
-							</td>
-							<td class="text-right">{{ colis.weight }}
-								Kg</td>
+							<td><strong>{{ colis.label }}</strong></td>
+							<td class="text-right">{{ colis.weight }} Kg</td>
 							<td>
 								<span class="pill-payment-type {{ colis.paymentMethod }}">
 									{{ colis.paymentMethod == 'prepaid' ? 'PAYÉ AU DÉPART' : 'À DESTINATION' }}
 								</span>
 							</td>
 							<td class="text-right font-bold text-primary-mode">
-								{{ colis.price|number_format(0, ',', ' ') }}
-								<small>{{ colis.currency }}</small>
+								{{ colis.price|number_format(0, ',', ' ') }} <small>{{ colis.currency }}</small>
 							</td>
+						</tr>
+					{% else %}
+						<tr>
+							<td colspan="7" class="text-center text-gray italic padding-20">Aucun colis trouvé pour cette période.</td>
 						</tr>
 					{% endfor %}
 				</tbody>

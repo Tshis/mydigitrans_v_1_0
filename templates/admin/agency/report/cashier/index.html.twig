@@ -1,6 +1,8 @@
 {# templates/admin/agency/report/financial/cashier_report.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
@@ -24,7 +26,11 @@
 				</div>
 			</div>
 			<div class="header-actions">
-				<button type="button" class="btn-refined btn-success-gradient" onclick="executeAdvancedExport('Audit Caissiers');">
+				<button
+					type="button"
+					class="btn-refined btn-success-gradient"
+					onclick="executeAdvancedExport('Audit_Caissiers_{{ date_from }}_au_{{ date_to }}');"
+				>
 					<i class="fa-solid fa-file-excel"></i>
 					<span>Exporter le rapport</span>
 				</button>
@@ -33,26 +39,33 @@
 
 		{# --- COMMENCEMENT DE LA ZONE DE FILTRES ALIGNÉS PAR LE BAS --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="#" method="GET" class="field-group">
+			<form action="{{ app.request.pathinfo }}" method="GET" class="field-group" data-turbo="false">
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Période du</label>
-					<input type="date" name="date_from" class="admin-bus-layout-add-input" value="{{ date_from }}">
+					<input type="date" name="date_from" value="{{ date_from }}">
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Au</label>
-					<input type="date" name="date_to" class="admin-bus-layout-add-input" value="{{ date_to }}">
+					<input type="date" name="date_to" value="{{ date_to }}">
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Filtrer par caissier</label>
-					<select name="cashier_code" class="admin-bus-layout-add-select">
+					<select
+						name="cashier_code"
+						placeholder="-- Tous les Caissiers --"
+						data-controller="symfony--ux-autocomplete--autocomplete"
+						data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+					>
 						<option value="">-- Tous les Caissiers --</option>
 						{% for cashier in cashier_matrix %}
-							<option value="{{ cashier.code }}" {% if current_cashier == cashier.code %} selected {% endif %}>{{
-						cashier.cashierName }}</option>
+							<option value="{{ cashier.code }}" {{ current_cashier == cashier.code ? 'selected' : '' }}>{{ cashier.cashierName }}</option>
 						{% endfor %}
 					</select>
 				</div>
 				<div class="field-actions">
+					{% if current_cashier or app.request.query.get('date_from') or app.request.query.get('date_to') %}
+						<a href="{{ app.request.pathinfo }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn-refined btn-primary-gradient">
 						<i class="fa-solid fa-chart-line"></i>
 						Filtrer les flux
@@ -111,10 +124,9 @@
 								{% endfor %}
 							</td>
 
-
 							<td class="text-center">
 								<span class="pill-report-audit {{ row.sessionStatus }}">
-									{{ row.sessionStatus == 'closed' ? 'Clôturée & Versée' : 'Ouverte (En cours)' }}
+									{{ row.sessionStatus == 'closed' ? 'Clôturée &amp; Versée' : 'Ouverte (En cours)' }}
 								</span>
 							</td>
 							<td class="text-right">
@@ -123,6 +135,12 @@
 										<i class="fa-solid fa-eye"></i>
 									</a>
 								</div>
+							</td>
+						</tr>
+					{% else %}
+						<tr>
+							<td colspan="9" class="text-center text-gray italic padding-20">
+								Aucune donnée de caisse trouvée pour cette période.
 							</td>
 						</tr>
 					{% endfor %}

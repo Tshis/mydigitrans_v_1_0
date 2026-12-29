@@ -84,12 +84,37 @@ final class AgencyDocumentReportService
             ];
         }
 
+        $rawTypes = $this->em->createQueryBuilder()
+            ->select('DISTINCT d.type AS docType')
+            ->from(BusDocument::class, 'd')
+            ->join('d.bus', 'b')
+            ->andWhere('b.agency = :agency')
+            ->andWhere('d.type IS NOT NULL')
+            ->setParameter('agency', $agency)
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        $typesSet = [];
+        foreach ($rawTypes as $rt) {
+            $clean = trim((string) $rt);
+            if ('' !== $clean) {
+                $normKey = mb_strtolower($clean);
+                if (!isset($typesSet[$normKey])) {
+                    $typesSet[$normKey] = mb_convert_case($normKey, MB_CASE_TITLE, 'UTF-8');
+                }
+            }
+        }
+        $typesList = array_values($typesSet);
+        sort($typesList, SORT_NATURAL | SORT_FLAG_CASE);
+
+
         return [
             'current_type'     => 'document',
             'current_doc_type' => $docTypeFilter ?? '',
             'current_status'   => $statusFilter ?? '',
             'branches_list'    => $branchesList,
             'documents'        => $documents,
+            'types_list'       => $typesList,
             'date_from'        => $today->modify('first day of January this year')->format('Y-m-d'),
             'date_to'          => $today->modify('last day of December this year')->format('Y-m-d'),
             'current_branch'   => '',

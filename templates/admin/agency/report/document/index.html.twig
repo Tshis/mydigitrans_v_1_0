@@ -1,6 +1,8 @@
 {# templates/admin/agency/report/document/index.html.twig #}
 {% extends "admin/base.html.twig" %}
 
+{% block ux_assets %}{{ importmap('app') }}{% endblock %}
+
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
@@ -8,13 +10,11 @@
 {% endblock %}
 
 {% block body %}
-	<div
-		class="admin-agency-report-scope container"
-	>
+	<div class="admin-agency-report-scope container">
 		{# --- HEADER --- #}
 		<header class="header mb-25">
 			<div class="header-main-info">
-				<a href="{{ path('admin_agency_report_index') }}" class="agency-back-action">
+				<a href="{{ path('admin_agency_report_index') }}" class="agency-back-action" title="Retour aux rapports">
 					<i class="fa-solid fa-arrow-left"></i>
 				</a>
 				<div class="title">
@@ -27,7 +27,11 @@
 				</div>
 			</div>
 			<div class="header-actions">
-				<button type="button" class="btn-refined btn-primary-gradient" onclick="executeAdvancedExport('{{ current_type }}');">
+				<button
+					type="button"
+					class="btn-refined btn-primary-gradient"
+					onclick="executeAdvancedExport('Conformite_Flotte_{{ current_doc_type ?: 'Tous' }}');"
+				>
 					<i class="fa-solid fa-file-excel"></i>
 					<span>Exporter le registre</span>
 				</button>
@@ -36,25 +40,42 @@
 
 		{# --- FILTRES ALIGNÉS PAR LE BAS --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="#" method="GET" class="field-group">
+			<form action="{{ app.request.pathinfo }}" method="GET" class="field-group" data-turbo="false">
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Nature de la pièce</label>
-					<select name="doc_type" class="admin-bus-layout-add-select">
+					<select
+						name="doc_type"
+						placeholder="-- Tous les documents --"
+						data-controller="symfony--ux-autocomplete--autocomplete"
+						data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+					>
 						<option value="">-- Tous les documents --</option>
-						<option value="Assurance" {% if current_doc_type == 'Assurance' %} selected {% endif %}>Assurance Obligatoire (SONAS)</option>
-						<option value="contrôle technique" {% if current_doc_type == 'contrôle technique' %} selected {% endif %}>Contrôle Technique (Feuille Jaune)</option>
-						<option value="Carte Rose" {% if current_doc_type == 'Carte Rose' %} selected {% endif %}>Carte Rose / Certificat</option>
+						<option value="Assurance" {{ current_doc_type|lower == 'assurance' ? 'selected' : '' }}>Assurance Obligatoire (SONAS)</option>
+						<option value="contrôle technique" {{ current_doc_type|lower == 'contrôle technique' ? 'selected' : '' }}>Contrôle Technique (Feuille Jaune)</option>
+						<option value="Carte Rose" {{ current_doc_type|lower == 'carte rose' ? 'selected' : '' }}>Carte Rose / Certificat</option>
 					</select>
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">État Légal</label>
-					<select name="status" class="admin-bus-layout-add-select">
-						<option value="">-- Tous les états --</option>
-						<option value="valid" {% if current_status == 'valid' %} selected {% endif %}>Valid (En règle)</option>
-						<option value="expired" {% if current_status == 'expired' %} selected {% endif %}>Expired (Caduque / Alerte)</option>
+					<select
+						name="status"
+						placeholder="-- Tous les états --"
+						data-controller="symfony--ux-autocomplete--autocomplete"
+						data-symfony--ux-autocomplete--autocomplete-tom-select-options-value="{{ {'plugins': ['dropdown_input'], 'allowEmptyOption': true}|json_encode|e('html_attr') }}"
+					>
+						<option value="">-- Tous les documents --</option>
+						{% for docType in types_list %}
+							<option value="{{ docType }}" {{ current_doc_type|lower == docType|lower ? 'selected' : '' }}>
+								{{ docType }}
+							</option>
+						{% endfor %}
+
 					</select>
 				</div>
 				<div class="field-actions">
+					{% if current_doc_type or current_status %}
+						<a href="{{ app.request.pathinfo }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn-refined btn-success-gradient">
 						<i class="fa-solid fa-filter"></i>
 						Filtrer le portefeuille
@@ -63,11 +84,11 @@
 			</form>
 		</div>
 
-		{# --- TABLEAU TEXTUEL STRICTEMENT PRÉSERVÉ --- #}
+		{# --- TABLEAU DOCUMENTAIRE --- #}
 		<div class="table-responsive-wrapper">
 			<h2 class="card-title-fix text-size-16 py-10">
 				<i class="fa-solid fa-file-shield text-primary"></i>
-				Statut des Pièces Obligatoires & Échéancier Multi-Devises
+				Statut des Pièces Obligatoires &amp; Échéancier Multi-Devises
 			</h2>
 			<table class="table table-scrollable table-striped js-datatable js-datatable-export">
 				<thead>
@@ -85,8 +106,7 @@
 					{% for doc in documents %}
 						<tr>
 							<td>
-								<strong>{{ doc.busBrand }}
-									{{ doc.busModel }}</strong>
+								<strong>{{ doc.busBrand }} {{ doc.busModel }}</strong>
 								<div class="mt-5">
 									<span class="value-badge-plate">{{ doc.busPlate }}</span>
 								</div>
@@ -96,13 +116,12 @@
 							</td>
 							<td class="monospace">{{ doc.referenceNumber|default('Non spécifié') }}</td>
 							<td>{{ doc.issuedAt|date('d/m/Y') }}</td>
-							<td class="font-bold {{ date(doc.expiredAt) > date(" now") ? 'text-success' : 'text-danger' }}">
+							<td class="font-bold {{ date(doc.expiredAt) > date('now') ? 'text-success' : 'text-danger' }}">
 								{{ doc.expiredAt|date('d/m/Y') }}
 							</td>
-
 							<td class="text-center">
-								<span class="pill-report-audit {% if date(doc.expiredAt) > date(" now") %}success{% else %}danger{% endif %}">
-									{{ date(doc.expiredAt) > date(" now") ? 'VALIDE' : 'EXPIRE' }}
+								<span class="pill-report-audit {{ date(doc.expiredAt) > date('now') ? 'success' : 'danger' }}">
+									{{ date(doc.expiredAt) > date('now') ? 'VALIDE' : 'EXPIRÉ' }}
 								</span>
 							</td>
 							<td class="text-center">
@@ -115,7 +134,7 @@
 						</tr>
 					{% else %}
 						<tr>
-							<td colspan="8" class="text-center text-gray italic padding-20">Aucun document ne correspond aux filtres de conformité actuels.</td>
+							<td colspan="7" class="text-center text-gray italic padding-20">Aucun document ne correspond aux filtres de conformité actuels.</td>
 						</tr>
 					{% endfor %}
 				</tbody>
@@ -123,3 +142,4 @@
 		</div>
 	</div>
 {% endblock %}
+

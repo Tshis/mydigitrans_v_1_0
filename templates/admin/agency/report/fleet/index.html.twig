@@ -4,13 +4,14 @@
 {% block javascripts %}
 	{{ parent() }}
 	<script src="/js/datatable.js" defer></script>
+	<script src="/js/admin/csv_export.js" defer></script>
 {% endblock %}
 
 {% block body %}
 	<div class="admin-agency-report-scope container">
 		<header class="header mb-25">
 			<div class="header-main-info">
-				<a href="{{ path('admin_agency_report_index') }}" class="agency-back-action">
+				<a href="{{ path('admin_agency_report_index') }}" class="agency-back-action" title="Retour aux rapports">
 					<i class="fa-solid fa-arrow-left"></i>
 				</a>
 				<div class="title">
@@ -19,24 +20,37 @@
 						<span class="arrow-divider">•</span>
 						<span class="text-primary text-size-13 text-highlight">Rendement Parc</span>
 					</div>
-					<h1 class="mt-5">Rentabilité & Performance Analytique des Bus</h1>
+					<h1 class="mt-5">Rentabilité &amp; Performance Analytique des Bus</h1>
 				</div>
+			</div>
+			<div class="header-actions">
+				<button
+					type="button"
+					class="btn-refined btn-primary-gradient"
+					onclick="executeAdvancedExport('Rentabilite_Flotte_{{ date_from }}_au_{{ date_to }}');"
+				>
+					<i class="fa-solid fa-file-excel"></i>
+					<span>Exporter le rapport</span>
+				</button>
 			</div>
 		</header>
 
-		{# --- COMMENCEMENT DE LA ZONE DE FILTRES ALIGNÉS PAR LE BAS --- #}
+		{# --- ZONE DE FILTRES PÉRIODIQUES --- #}
 		<div class="trip-filters-card mb-20">
-			<form action="#" method="GET" class="field-group">
+			<form action="{{ app.request.pathinfo }}" method="GET" class="field-group" data-turbo="false">
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Période du</label>
-					<input type="date" name="date_from" class="admin-bus-layout-add-input" value="{{ date_from }}">
+					<input type="date" name="date_from" value="{{ date_from }}">
 				</div>
 				<div class="field">
 					<label class="admin-bus-layout-add-label">Au</label>
-					<input type="date" name="date_to" class="admin-bus-layout-add-input" value="{{ date_to }}">
+					<input type="date" name="date_to" value="{{ date_to }}">
 				</div>
 
 				<div class="field-actions">
+					{% if app.request.query.get('date_from') or app.request.query.get('date_to') %}
+						<a href="{{ app.request.pathinfo }}" class="btn-refined btn-gray-gradient mr-10">Réinitialiser</a>
+					{% endif %}
 					<button type="submit" class="btn-refined btn-primary-gradient">
 						<i class="fa-solid fa-chart-line"></i>
 						Filtrer les flux
@@ -50,7 +64,7 @@
 				<i class="fa-solid fa-chart-line text-primary"></i>
 				Bilan Financier par Véhicule (Chiffre d'Affaires vs Dépenses Atelier)
 			</h2>
-			<table class="table table-scrollable table-striped js-datatable">
+			<table class="table table-scrollable table-striped js-datatable js-datatable-export">
 				<thead>
 					<tr>
 						<th>Véhicule</th>
@@ -65,29 +79,34 @@
 					{% for bus in vehicles_matrix %}
 						<tr>
 							<td>
-								<strong>{{ bus.brand }}
-									{{ bus.model }}</strong>
+								<strong>{{ bus.brand }} {{ bus.model }}</strong>
 							</td>
 							<td>
 								<span class="value-badge-plate">{{ bus.plateNumber }}</span>
 							</td>
-							<td class="text-right font-bold">{{ bus.grossRevenue|number_format(0, ',', ' ') }}
+							<td class="text-right font-bold">
+								{{ bus.grossRevenue|number_format(0, ',', ' ') }}
 								<small>{{ bus.currency }}</small>
 							</td>
-							<td class="text-right font-bold text-danger-mode">{{ bus.maintenanceCost|number_format(0, ',', ' ') }}
+							<td class="text-right font-bold text-danger-mode">
+								{{ bus.maintenanceCost|number_format(0, ',', ' ') }}
 								<small>{{ bus.currency }}</small>
 							</td>
-							<td class="text-right font-bold {% if (bus.grossRevenue - bus.maintenanceCost) >= 0 %}text-success-mode{% else %}text-danger-mode{% endif %}">
+							<td class="text-right font-bold {{ (bus.grossRevenue - bus.maintenanceCost) >= 0 ? 'text-success-mode' : 'text-danger-mode' }}">
 								{{ (bus.grossRevenue - bus.maintenanceCost)|number_format(0, ',', ' ') }}
 								<small>{{ bus.currency }}</small>
 							</td>
 							<td class="text-right">
 								<div class="action-group-refined">
-									<a href="{{ path('admin_agency_report_fleet_show', {plate: bus.plateNumber}) }}" class="action-link edit" title="Fiche analytique complète">
+									<a href="{{ path('admin_agency_report_fleet_show', {plate: bus.plateNumber, date_from: date_from, date_to: date_to}) }}" class="action-link edit" title="Fiche analytique complète">
 										<i class="fa-solid fa-eye"></i>
 									</a>
 								</div>
 							</td>
+						</tr>
+					{% else %}
+						<tr>
+							<td colspan="6" class="text-center text-gray italic padding-20">Aucun véhicule ou flux trouvé sur cette période.</td>
 						</tr>
 					{% endfor %}
 				</tbody>
@@ -95,3 +114,4 @@
 		</div>
 	</div>
 {% endblock %}
+
