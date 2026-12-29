@@ -83,8 +83,12 @@ final class BusDocumentService
 
         $typesSet = [];
         foreach ($allDocs as $doc) {
-            if (null !== $doc->getType() && '' !== $doc->getType()) {
-                $typesSet[$doc->getType()] = true;
+            $rawType = trim((string) ($doc->getType() ?? ''));
+            if ('' !== $rawType) {
+                $normKey = mb_strtolower($rawType);
+                if (!isset($typesSet[$normKey])) {
+                    $typesSet[$normKey] = mb_convert_case($normKey, MB_CASE_TITLE, 'UTF-8');
+                }
             }
 
             $expiredAt = $doc->getExpiredAt();
@@ -97,6 +101,7 @@ final class BusDocumentService
                 ++$stats['valid'];
             }
         }
+
 
         $typeFilter   = trim((string) ($filters['type'] ?? ''));
         $statusFilter = trim((string) ($filters['status'] ?? ''));
@@ -130,8 +135,8 @@ final class BusDocumentService
             ];
         }
 
-        $typesList = array_keys($typesSet);
-        sort($typesList);
+        $typesList = array_values($typesSet);
+        sort($typesList, SORT_NATURAL | SORT_FLAG_CASE);
 
         return [
             'documents' => $documents,

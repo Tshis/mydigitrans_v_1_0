@@ -15,9 +15,10 @@
 
 			{# --- EN-TÊTE --- #}
 			<header class="agency-bus-profile-header">
-				<a href="{{ path('admin_agency_bus_index') }}" class="agency-bus-profile-back">
+				<a href="{{ back_url|default(path('admin_agency_bus_index')) }}" class="agency-bus-profile-back" title="Retour">
 					<i class="fa-solid fa-arrow-left"></i>
 				</a>
+
 				<div class="bus-info text-center">
 					<h2 class="agency-bus-profile-title">Fiche Véhicule : {{ bus.code }}</h2>
 					<p class="agency-bus-profile-subtitle">{{ bus.brand }} {{ bus.model }}{% if bus.name %} ({{ bus.name }}){% endif %} — {{ bus.plateNumber }}</p>

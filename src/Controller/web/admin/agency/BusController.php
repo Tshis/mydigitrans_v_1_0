@@ -126,9 +126,17 @@ final class BusController extends AbstractAdminController
             }
         }
 
+        $referer = (string) $request->headers->get('referer', '');
+        $backUrl = str_contains($referer, '/bus-documents')
+            ? $this->generateUrl('admin_agency_bus_document_index')
+            : (str_contains($referer, '/maintenance')
+                ? $this->generateUrl('admin_agency_maintenance_index')
+                : $this->generateUrl('admin_agency_bus_index'));
+
         return $this->render('admin/agency/bus/show.html.twig', [
-            'page' => 'bus',
-            'form' => $form,
+            'page'     => 'bus',
+            'form'     => $form,
+            'back_url' => $backUrl,
         ] + $this->fleetService->getBusProfile($bus));
     }
 

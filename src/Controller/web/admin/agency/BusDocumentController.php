@@ -76,19 +76,25 @@ final class BusDocumentController extends AbstractAdminController
             $dto->busCode = $bus_code;
         }
 
+        $session = $request->getSession();
+        if ($request->isMethod('GET')) {
+            $referer = (string) $request->headers->get('referer', '');
+            $cameFromBus = (!$isEdit && null !== $bus_code) || str_contains($referer, '/details');
+            $session->set('bus_doc_return_to_bus', $cameFromBus);
+        } else {
+            $cameFromBus = (bool) $session->get('bus_doc_return_to_bus', false);
+        }
+
+        $targetBusCode = $isEdit ? $document->getBus()?->getCode() : $bus_code;
+        $backUrl = ($cameFromBus && null !== $targetBusCode)
+            ? $this->generateUrl('admin_agency_bus_show', ['code' => $targetBusCode])
+            : $this->generateUrl('admin_agency_bus_document_index');
+
         $form = $this->createForm(BusDocumentType::class, $dto, [
             'mode'  => $isEdit ? 'edit' : 'create',
             'fleet' => $isEdit ? [] : $this->documentService->agencyBuses($agency),
         ]);
         $form->handleRequest($request);
-
-        $referer = (string) $request->headers->get('referer', '');
-        $cameFromBus = (!$isEdit && null !== $bus_code) || str_contains($referer, '/details');
-        $targetBusCode = $isEdit ? $document->getBus()?->getCode() : $bus_code;
-
-        $backUrl = ($cameFromBus && null !== $targetBusCode)
-            ? $this->generateUrl('admin_agency_bus_show', ['code' => $targetBusCode])
-            : $this->generateUrl('admin_agency_bus_document_index');
 
         if ($form->isSubmitted() && $form->isValid()) {
             try {
@@ -102,7 +108,9 @@ final class BusDocumentController extends AbstractAdminController
                     $redirectBusCode = $createdDoc->getBus()?->getCode();
                 }
 
-                if (null !== $redirectBusCode && '' !== $redirectBusCode) {
+                $session->remove('bus_doc_return_to_bus');
+
+                if ($cameFromBus && null !== $redirectBusCode && '' !== $redirectBusCode) {
                     return $this->redirectToRoute('admin_agency_bus_show', ['code' => $redirectBusCode]);
                 }
 
@@ -112,9 +120,6 @@ final class BusDocumentController extends AbstractAdminController
             }
         }
 
-
-
-
         return $this->render('admin/agency/bus_document/form.html.twig', [
             'page'     => 'document',
             'form'     => $form,
@@ -123,9 +128,10 @@ final class BusDocumentController extends AbstractAdminController
             'isEdit'   => $isEdit,
             'document' => $document,
             'title'    => $title,
-            'back_url' => $backUrl
+            'back_url' => $backUrl,
         ]);
     }
+
 
     #[Route('/admin/agency/bus/{bus_code}/document/{doc_code}/renew', name: 'admin_agency_bus_document_renew', methods: ['GET', 'POST'])]
     public function renewDocument(string $bus_code, string $doc_code, Request $request): Response
@@ -144,8 +150,15 @@ final class BusDocumentController extends AbstractAdminController
             throw $this->createNotFoundException('Document introuvable pour ce véhicule.');
         }
 
-        $referer = (string) $request->headers->get('referer', '');
-        $cameFromBus = str_contains($referer, '/details');
+        $session = $request->getSession();
+        if ($request->isMethod('GET')) {
+            $referer = (string) $request->headers->get('referer', '');
+            $cameFromBus = str_contains($referer, '/details');
+            $session->set('bus_doc_renew_return_to_bus', $cameFromBus);
+        } else {
+            $cameFromBus = (bool) $session->get('bus_doc_renew_return_to_bus', false);
+        }
+
         $backUrl = $cameFromBus
             ? $this->generateUrl('admin_agency_bus_show', ['code' => $bus->getCode()])
             : $this->generateUrl('admin_agency_bus_document_index');
@@ -159,6 +172,7 @@ final class BusDocumentController extends AbstractAdminController
         if ($form->isSubmitted() && $form->isValid()) {
             try {
                 $this->documentService->updateDocument($document, $actor, $dto, true);
+                $session->remove('bus_doc_renew_return_to_bus');
                 $this->addFlash('success', sprintf('Le document « %s » a été renouvelé avec succès.', $document->getType()));
 
                 return $this->redirect($backUrl);
@@ -175,6 +189,7 @@ final class BusDocumentController extends AbstractAdminController
             'back_url' => $backUrl,
         ]);
     }
+
 
 
     #[Route('/admin/agency/bus-documents/download/{code}', name: 'admin_agency_bus_document_download_file', methods: ['GET'])]
