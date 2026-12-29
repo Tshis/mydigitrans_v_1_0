@@ -99,7 +99,8 @@ final class BranchService
                 ? ($manager->getFullName() ?: $manager->getEmail())
                 : 'Non assigné';
 
-            $countryCode = (string) $branch->getCountry();
+            $cityEntity = $branch->getCity();
+            $countryCode = strtoupper(trim((string) ($cityEntity?->getCountryCode() ?? '')));
             $countryName = (2 === \strlen($countryCode) && Countries::exists($countryCode))
                 ? Countries::getName($countryCode, 'fr')
                 : $countryCode;
@@ -109,7 +110,8 @@ final class BranchService
                 'code'        => (string) $branch->getCode(),
                 'slug'        => (string) $branch->getSlug(),
                 'name'        => (string) $branch->getName(),
-                'city' => (string) ($branch->getCity()?->getName() ?? ''),
+                'city'        => (string) ($cityEntity?->getName() ?? ''),
+                'country'     => $countryName,
                 'managerName' => $managerName,
                 'staffCount'  => \count($staff),
                 'status'      => $isOpened ? 'active' : 'inactive',
@@ -122,6 +124,8 @@ final class BranchService
             'stats'    => $stats,
         ];
     }
+
+
 
     public function findAgencyBranchByCode(Agency $agency, string $code): ?Branch
     {
@@ -138,20 +142,15 @@ final class BranchService
      */
     public function createBranch(User $actor, Agency $agency, BranchData $data): Branch
     {
-        $name    = trim((string) $data->name);
-        $city    = trim((string) $data->city);
-        $country = strtoupper(trim((string) $data->country));
+        $name = trim((string) $data->name);
+        $city = $data->city ?? throw new \DomainException('Veuillez sélectionner une ville valide.');
 
         $rawCode = strtoupper(trim((string) $data->code));
-        $code    = '' !== $rawCode ? $rawCode : $this->generateUniqueBranchCode($agency, $city);
+        $code = '' !== $rawCode ? $rawCode : $this->generateUniqueBranchCode($agency, (string) $city->getName());
 
         if (null !== $this->findAgencyBranchByCode($agency, $code)) {
             throw new \DomainException(sprintf('Le code succursale [%s] est déjà utilisé dans votre agence.', $code));
         }
-
-        $city = $data->city ?? throw new \DomainException('Veuillez sélectionner une ville valide.');
-        $rawCode = strtoupper(trim((string) $data->code));
-        $code = '' !== $rawCode ? $rawCode : $this->generateUniqueBranchCode($agency, $city->getName());
 
         $branch = new Branch();
         $branch->setAgency($agency)
@@ -177,6 +176,9 @@ final class BranchService
 
         return $branch;
     }
+
+
+
     /**
      * Met à jour les informations d'une succursale et gère le changement éventuel de gérant.
      *
@@ -186,8 +188,6 @@ final class BranchService
     {
         $agency  = $branch->getAgency() ?? throw new \LogicException('Agence introuvable.');
         $name    = trim((string) $data->name);
-        $city    = trim((string) $data->city);
-        $country = strtoupper(trim((string) $data->country));
         $rawCode = strtoupper(trim((string) $data->code));
 
         if ('' !== $rawCode && $rawCode !== $branch->getCode()) {
@@ -220,6 +220,7 @@ final class BranchService
         $this->em->flush();
     }
 
+
     /**
      * Rassemble les données de la fiche technique d'une succursale et son personnel affecté.
      *
@@ -229,7 +230,8 @@ final class BranchService
     {
         $isOpened = BranchStatus::Opened === $branch->getStatus();
 
-        $countryCode = (string) $branch->getCountry();
+        $cityEntity = $branch->getCity();
+        $countryCode = strtoupper(trim((string) ($cityEntity?->getCountryCode() ?? '')));
         $countryName = (2 === \strlen($countryCode) && Countries::exists($countryCode))
             ? Countries::getName($countryCode, 'fr')
             : $countryCode;
@@ -265,7 +267,8 @@ final class BranchService
                 'code'        => $branch->getCode(),
                 'slug'        => $branch->getSlug(),
                 'name'        => $branch->getName(),
-                'city' => (string) ($branch->getCity()?->getName() ?? ''),
+                'city'        => (string) ($cityEntity?->getName() ?? ''),
+                'country'     => $countryName,
                 'status'      => $isOpened ? 'active' : 'inactive',
                 'statusLabel' => $isOpened ? 'Active' : 'Suspendue',
                 'createdAt'   => $branch->getCreatedAt(),
@@ -274,6 +277,7 @@ final class BranchService
             ],
         ];
     }
+
 
     /**
      * Bascule le statut opérationnel d'une succursale (active <-> inactive).

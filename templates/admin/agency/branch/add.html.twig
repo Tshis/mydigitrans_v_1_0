@@ -28,7 +28,8 @@
 		{# --- FORMULAIRE SYMFONY LIÉ AU DTO BranchData --- #}
 		<div class="c-form-card my-20">
 
-			{{ form_start(form, {'attr': {'class': 'c-form-card_form', 'novalidate': 'novalidate'}}) }}
+			{{ form_start(form, {'attr': {'class': 'c-form-card_form', 'novalidate': 'novalidate', 'data-turbo': 'false'}}) }}
+
 
 				{{ form_errors(form) }}
 
@@ -59,11 +60,7 @@
 							{{ form_widget(form.city) }}
 							<div class="text-danger text-size-12 mt-5">{{ form_errors(form.city) }}</div>
 						</div>
-						<div class="field">
-							{{ form_label(form.country) }}
-							{{ form_widget(form.country) }}
-							<div class="text-danger text-size-12 mt-5">{{ form_errors(form.country) }}</div>
-						</div>
+						
 					</div>
 				</div>
 
