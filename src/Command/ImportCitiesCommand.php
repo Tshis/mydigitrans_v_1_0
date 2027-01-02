@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Entity\City;
+use App\Entity\User;
 use App\Service\SystemActor;
 use App\Enum\ActiveStatus;
 use App\Service\ReferenceGenerator;
@@ -20,9 +21,6 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(
     name: 'app:location:import-cities',
     description: 'Importe des villes depuis un fichier CSV (country_code;region;name;lat;lon) ou GeoNames (cities5000.txt) sans doublon.',
-    /**
- * Command pour charger la base : php bin/console app:location:import-cities cities/cities5000.txt --countries=CD,CG,AO,ZM,RW,BI,UG,TZ,KE,CM,GA,CF,TD,GQ,CI,SN,ML,BF,NE,TG,BJ,GN,MG,MW,ZW,BW,NA,ZA,NG,GH
- */
 )]
 final class ImportCitiesCommand extends Command
 {
@@ -47,6 +45,7 @@ final class ImportCitiesCommand extends Command
         $filePath = (string) $input->getArgument('file');
         $rawCountries = trim((string) $input->getOption('countries'));
         $robot = $this->systemActor->get();
+        $robotId = $robot->getId();
 
         if (!is_file($filePath)) {
             $io->error(sprintf('Fichier introuvable : %s', $filePath));
@@ -135,7 +134,7 @@ final class ImportCitiesCommand extends Command
             if ($batch >= 100) {
                 $this->em->flush();
                 $this->em->clear();
-                $robot = $this->systemActor->get();
+                $robot = $this->em->getReference(User::class, $robotId);
                 $repo = $this->em->getRepository(City::class);
                 $batch = 0;
             }
