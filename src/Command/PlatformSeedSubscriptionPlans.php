@@ -34,13 +34,9 @@ final class PlatformSeedSubscriptionPlans extends Command
         $io = new SymfonyStyle($input, $output);
         $io->title('Initialisation du catalogue des forfaits SaaS MyDigitrans');
 
-        // 1. Récupération de l'acteur système représentant l'autorité Super Admin
         $superAdminRobot = $this->systemActor->get();
         $io->text(sprintf('✓ Actions signées par l\'autorité : <info>%s</info>', $superAdminRobot->getEmail()));
 
-        // =========================================================================
-        // 2. DICTIONNAIRE DES SYNCHRONISATIONS DE LA TABLE "35. Feature"
-        // =========================================================================
         $io->section('1. Alignement des modules techniques applicatifs (Table 35)');
 
         $featuresCatalog = [
@@ -63,11 +59,11 @@ final class PlatformSeedSubscriptionPlans extends Command
             if (!$feature) {
                 $feature = new Feature();
                 $feature->setCode($code);
-                $feature->setCreatedBy($superAdminRobot); // Marqué par le Super Admin
+                $feature->setCreatedBy($superAdminRobot);
             }
             $feature->setName($meta['name']);
             $feature->setDescription($meta['desc']);
-            $feature->setStatus(ActiveStatus::Active); // Statut actif d'usine
+            $feature->setStatus(ActiveStatus::Active);
 
             $this->em->persist($feature);
             $featureEntities[$code] = $feature;
@@ -75,9 +71,6 @@ final class PlatformSeedSubscriptionPlans extends Command
         $this->em->flush();
         $io->writeln('✓ Catalogue mondial des modules applicatifs prêt.');
 
-        // =========================================================================
-        // 3. CATALOGUE OFFICIEL DES PLANS DE LA TABLE "36. subscriptionPlan"
-        // =========================================================================
         $io->section('2. Déploiement des forfaits commerciaux d\'infrastructure (Table 36 & 37)');
 
         $promoStart = new \DateTimeImmutable();
@@ -85,23 +78,28 @@ final class PlatformSeedSubscriptionPlans extends Command
 
         $plansCatalog = [
             'Découverte' => [
-                'price'           => 50.0,
+                'price'           => 29.0,
                 'days'            => 30,
-                'branches'        => 1,
-                'users'           => 10,
+                'branches'        => 2,
+                'users'           => 6,
                 'buses'           => 3,
                 'currency'        => 'USD',
-                'promoTrialDays'  => null,
-                'promoStartsAt'   => null,
-                'promoEndsAt'     => null,
-                'features'        => ['ticketing', 'cash_management', 'online_booking'],
+                'promoTrialDays'  => 30,
+                'promoStartsAt'   => $promoStart,
+                'promoEndsAt'     => $promoEnd,
+                'features'        => [
+                    'ticketing',
+                    'cash_management',
+                    'online_booking',
+                    'shipment_module',
+                ],
             ],
             'Pro Réseau' => [
-                'price'           => 150.0,
+                'price'           => 69.0,
                 'days'            => 30,
-                'branches'        => 5,
+                'branches'        => 6,
                 'users'           => 25,
-                'buses'           => 20,
+                'buses'           => 15,
                 'currency'        => 'USD',
                 'promoTrialDays'  => 30,
                 'promoStartsAt'   => $promoStart,
@@ -113,19 +111,19 @@ final class PlatformSeedSubscriptionPlans extends Command
                     'shipment_module',
                     'multi_branch',
                     'advanced_reports',
-                    /* 'sms_notifications', */
+                    'custom_branding',
                 ],
             ],
             'Entreprise' => [
-                'price'           => 350.0,
+                'price'           => 149.0,
                 'days'            => 30,
                 'branches'        => null,
                 'users'           => null,
                 'buses'           => null,
                 'currency'        => 'USD',
-                'promoTrialDays'  => null,
-                'promoStartsAt'   => null,
-                'promoEndsAt'     => null,
+                'promoTrialDays'  => 30,
+                'promoStartsAt'   => $promoStart,
+                'promoEndsAt'     => $promoEnd,
                 'features'        => [
                     'ticketing',
                     'cash_management',
