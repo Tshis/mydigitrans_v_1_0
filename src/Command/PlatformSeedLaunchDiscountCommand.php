@@ -19,7 +19,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'app:platform:seed-launch-discount',
-    description: 'Crée la remise promotionnelle de lancement (-50% au 2e mois pour les 5 premières agences).'
+    description: 'Crée les remises promotionnelles de lancement (100% gratuit au 1er mois, puis -50% au 2e mois pour les 5 premières agences).'
 )]
 final class PlatformSeedLaunchDiscountCommand extends Command
 {
@@ -42,29 +42,43 @@ final class PlatformSeedLaunchDiscountCommand extends Command
         }
 
         $usd = $this->em->getRepository(Currency::class)->findOneBy(['code' => 'USD']);
-        $promoName = 'Offre Lancement -50% (2e mois)';
 
-        $discount = $this->em->getRepository(PlatformDiscount::class)->findOneBy(['name' => $promoName]);
-        if (!$discount instanceof PlatformDiscount) {
-            $discount = (new PlatformDiscount())
-                ->setName($promoName)
-                ->setCreatedBy($creator);
-        }
+        $promos = [
+            [
+                'name' => 'Offre Lancement -100% (1er mois)',
+                'value' => '100.0000',
+            ],
+            [
+                'name' => 'Offre Lancement -50% (2e mois)',
+                'value' => '50.0000',
+            ],
+        ];
 
         $now = new \DateTimeImmutable();
-        $discount
-            ->setType(FeeType::Percent)
-            ->setValue('50.0000')
-            ->setCurrency($usd)
-            ->setValidFrom($now)
-            ->setValidUntil($now->modify('+6 months'))
-            ->setMaxUses(5)
-            ->setStatus(PlatformDiscountStatus::Active);
 
-        $this->em->persist($discount);
+        foreach ($promos as $promo) {
+            $discount = $this->em->getRepository(PlatformDiscount::class)->findOneBy(['name' => $promo['name']]);
+            if (!$discount instanceof PlatformDiscount) {
+                $discount = (new PlatformDiscount())
+                    ->setName($promo['name'])
+                    ->setCreatedBy($creator);
+            }
+
+            $discount
+                ->setType(FeeType::Percent)
+                ->setValue($promo['value'])
+                ->setCurrency($usd)
+                ->setValidFrom($now)
+                ->setValidUntil($now->modify('+3 months'))
+                ->setMaxUses(5)
+                ->setStatus(PlatformDiscountStatus::Active);
+
+            $this->em->persist($discount);
+        }
+
         $this->em->flush();
 
-        $io->success('La remise promotionnelle [-50% au 2e mois — plafond 5 agences] a été enregistrée.');
+        $io->success('Les 2 remises promotionnelles [-100% au 1er mois, -50% au 2e mois — plafond 5 agences] ont été enregistrées.');
 
         return Command::SUCCESS;
     }
